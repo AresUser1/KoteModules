@@ -1,5 +1,6 @@
 {
   "repository": "AresUser1/Kotogram",
-  "commit": "30dc161",
-  "min_host_version": 113
+  "commit": "1b5cd47",
+  "min_host_version": 119,
+  "sdk_version": "0.4.12"
 }

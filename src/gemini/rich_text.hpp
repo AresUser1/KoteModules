@@ -1,6 +1,7 @@
 #pragma once
-#include "client.hpp"
+#include "https.hpp"
 #include "module_abi.h"
+#include <algorithm>
 #include <cctype>
 #include <tuple>
 

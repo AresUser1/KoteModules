@@ -1,7 +1,7 @@
 {
   "name": "KoteModules Official Repository",
   "version": "2.0.0",
-  "updated": "2026-11-28",
+  "updated": "2026-11-29",
   "modules": [
     {
       "id": "giveaways",
@@ -1348,98 +1348,6 @@
       "verified": true
     },
     {
-      "id": "gemini_web",
-      "name": "gemini_web",
-      "display_name": "Gemini Web AI",
-      "author": "Kote",
-      "description": "[ru] Gemini Web напрямую с Android: свой HTTPS, cookies, фото/файлы и память диалогов. [en] Gemini Web client for Android with direct HTTPS transport, cookie auth, photo/file vision and conversation memory.",
-      "version": "0.2.1",
-      "kind": "so",
-      "abi": "arm64-v8a, armeabi-v7a",
-      "commands": [
-        {
-          "name": "gweblogin",
-          "doc": "[ru] Сохранить cookies из reply на сообщение с PSID [PSIDTS] в Избранном [en] Save cookies from reply to message with PSID [PSIDTS] in Saved Messages.",
-          "usage": "reply на cookies; без аргументов"
-        },
-        {
-          "name": "gweblogout",
-          "doc": "[ru] Удалить cookies и локальную память Gemini Web [en] Clear cookies and local Gemini Web session memory.",
-          "usage": ""
-        },
-        {
-          "name": "gwebcookies",
-          "doc": "[ru] Инструкция по получению cookies Google [en] Instructions for obtaining Google cookies.",
-          "usage": ""
-        },
-        {
-          "name": "gweb",
-          "doc": "[ru] Спросить Gemini Web (текст, reply на фото/файл, память) [en] Ask Gemini Web (text, reply to photo/file, conversation memory).",
-          "usage": "[вопрос]"
-        },
-        {
-          "name": "gw",
-          "doc": "[ru] Быстрый вызов Gemini Web (алиас к .gweb) [en] Short alias for .gweb.",
-          "usage": "[вопрос]"
-        },
-        {
-          "name": "gwebclear",
-          "doc": "[ru] Сбросить локальную память всех моделей в этом чате [en] Clear local memory for all models in this chat.",
-          "usage": ""
-        },
-        {
-          "name": "gwebmodel",
-          "doc": "[ru] Список моделей аккаунта или выбор модели; auto — выбор Google [en] Account model list or select model; auto - Google default.",
-          "usage": "[auto|ключ|id]"
-        },
-        {
-          "name": "gwebstatus",
-          "doc": "[ru] Локальный статус Gemini Web без показа секретов [en] Gemini Web local status without exposing credentials.",
-          "usage": ""
-        },
-        {
-          "name": "gwebtest",
-          "doc": "[ru] Проверить прямой HTTPS, затем вход и модели (без генерации) [en] Test direct HTTPS connection, auth and models without generation.",
-          "usage": ""
-        },
-        {
-          "name": "gwebrefresh",
-          "doc": "[ru] Обновить cookies, токен и модели без сброса диалогов [en] Refresh cookies, token and models without resetting dialogs.",
-          "usage": ""
-        },
-        {
-          "name": "gwebtimeout",
-          "doc": "[ru] Таймаут генерации в секундах (30–300) [en] Generation timeout in seconds (30-300).",
-          "usage": "[секунды]"
-        }
-      ],
-      "size": 5899600,
-      "sha256": "f9486bcb97238b1342383e54084c98628c5991737ad64c0b7bf1d719533e9541",
-      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/gemini_web.so",
-      "git_url": "https://github.com/AresUser1/KoteModules/tree/main/src/gemini_web",
-      "license": "MIT",
-      "min_host_version": 26,
-      "size_arm64": 5899600,
-      "sha256_arm64": "f9486bcb97238b1342383e54084c98628c5991737ad64c0b7bf1d719533e9541",
-      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/gemini_web.so",
-      "size_arm32": 3924772,
-      "sha256_arm32": "05f02dc0acff3985c9e9b4ae1dec1c6b98b7ba7b1d6837b482d0a8889d2f1e46",
-      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/gemini_web.so",
-      "architectures": {
-        "arm64-v8a": {
-          "sha256": "f9486bcb97238b1342383e54084c98628c5991737ad64c0b7bf1d719533e9541",
-          "size": 5899600,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/gemini_web.so"
-        },
-        "armeabi-v7a": {
-          "sha256": "05f02dc0acff3985c9e9b4ae1dec1c6b98b7ba7b1d6837b482d0a8889d2f1e46",
-          "size": 3924772,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/gemini_web.so"
-        }
-      },
-      "verified": true
-    },
-    {
       "id": "id",
       "name": "id",
       "display_name": "User ID & Link",
@@ -1777,8 +1685,8 @@
       "name": "mafia_multitool",
       "display_name": "Мафия Мульти-Тул (Mafia MultiTool)",
       "author": "Kote",
-      "description": "[ru] Боевой комбайн для мафиозных ботов (CombatMafia, TrueMafia, Baku, Koto, Mafioso): мульти-аккаунты (твинки), очеловеченный разброс кликов (.mhuman), авто-голосование Combat (.mcombat, .mlast, .mprelast, .mvesh), скан ролей (.mrole), регистрация (.mreg), линч (.mlike, .mdis), аналитика не проголосовавших (.mbaku, .mkgraf). [en] Mafia game assistant and card tracker for Telegram.",
-      "version": "1.4.0",
+      "description": "[ru] Боевой комбайн для мафиозных ботов (CombatMafia, TrueMafia, Baku, Koto, Mafioso): интерактивная панель настроек (.msettings) с выбором активного бота и тумблерами, мульти-аккаунты (твинки, UID-заморозка .mfreeze), очеловеченный разброс кликов (.mhuman), авто-голосование Combat (.mcombat, .mlast, .mprelast, .mvesh), скан ролей (.mrole), регистрация (.mreg), линч (.mlike, .mdis), аналитика не проголосовавших (.mbaku, .mkgraf). [en] Mafia game assistant for CombatMafia, TrueMafia, Baku, Koto, and Mafioso with interactive .msettings panel, twin freeze, human click jitter, Combat auto-vote, and analytics.",
+      "version": "1.4.1",
       "kind": "so",
       "abi": "arm64-v8a, armeabi-v7a",
       "commands": [
@@ -1799,7 +1707,7 @@
         },
         {
           "name": "msettings",
-          "doc": "[ru] Текущие настройки и статус твинков [en] Current settings and twin status.",
+          "doc": "[ru] Интерактивная панель настроек и выбора активного бота [en] Interactive settings & active bot selector panel",
           "usage": ""
         },
         {
@@ -1824,8 +1732,8 @@
         },
         {
           "name": "mvesh",
-          "doc": "[ru] Combat: голос в конкретного игрока [en] Mafioso: vote for player via PM",
-          "usage": "<имя>"
+          "doc": "[ru] Combat: выбор цели для авто-голоса [en] Combat: set auto-vote target",
+          "usage": "<ник|off>"
         },
         {
           "name": "mreg",
@@ -1904,8 +1812,8 @@
         },
         {
           "name": "mvesh",
-          "doc": "Mafioso: vote for player via PM",
-          "usage": ""
+          "doc": "[ru] Combat: выбор цели для авто-голоса [en] Combat: set auto-vote target",
+          "usage": "<ник|off>"
         },
         {
           "name": "vesh",
@@ -1918,27 +1826,27 @@
           "usage": ""
         }
       ],
-      "size": 227736,
-      "sha256": "80cf6cdaa416ced70cbcced08c965e5ceb5bd6c47f2c5223f9709d1939dcddf9",
+      "size": 1100600,
+      "sha256": "ffeb91fe586f29bfdc1b88c184fe71b60362a8a55ff93471e15ac2c0c1a05ede",
       "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/mafia_multitool.so",
       "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/mafia_multitool.cpp",
       "license": "MIT",
       "min_host_version": 28,
-      "size_arm64": 227736,
-      "sha256_arm64": "80cf6cdaa416ced70cbcced08c965e5ceb5bd6c47f2c5223f9709d1939dcddf9",
+      "size_arm64": 1100600,
+      "sha256_arm64": "ffeb91fe586f29bfdc1b88c184fe71b60362a8a55ff93471e15ac2c0c1a05ede",
       "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/mafia_multitool.so",
-      "size_arm32": 185964,
-      "sha256_arm32": "0b7d8cf26f74bf7631389ebc4f5292a7455aa86679b092866ad39ff35bcd6b52",
+      "size_arm32": 757888,
+      "sha256_arm32": "de5f589e3b4ab1186d72cb557f81a2481ba82010cf003911e8a867832dd6c814",
       "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/mafia_multitool.so",
       "architectures": {
         "arm64-v8a": {
-          "sha256": "80cf6cdaa416ced70cbcced08c965e5ceb5bd6c47f2c5223f9709d1939dcddf9",
-          "size": 227736,
+          "sha256": "ffeb91fe586f29bfdc1b88c184fe71b60362a8a55ff93471e15ac2c0c1a05ede",
+          "size": 1100600,
           "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/mafia_multitool.so"
         },
         "armeabi-v7a": {
-          "sha256": "0b7d8cf26f74bf7631389ebc4f5292a7455aa86679b092866ad39ff35bcd6b52",
-          "size": 185964,
+          "sha256": "de5f589e3b4ab1186d72cb557f81a2481ba82010cf003911e8a867832dd6c814",
+          "size": 757888,
           "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/mafia_multitool.so"
         }
       },
@@ -4224,8 +4132,8 @@
       "name": "giftgif",
       "display_name": "GiftGif (Карточки подарков)",
       "author": "Kote",
-      "description": "[ru] Нативный рендер Telegram-подарков (NFT) в анимированные карточки MP4/GIF с градиентом, узором, своей подписью (.gifttext) и сеткой до 9 плиток (rlottie + libwebp + NDK H.264). [en] Native renderer for Telegram collectible gifts into animated MP4/GIF cards with gradient, pattern, custom caption, and 9-tile grids.",
-      "version": "1.0.0",
+      "description": "[ru] Нативный рендер Telegram-подарков (NFT) в анимированные карточки GIF89a/MP4 с градиентом, узором, своей подписью (.gifttext), поддержкой реплаев на сервисные сообщения подарков и сеткой до 9 плиток (rlottie + libwebp + NDK H.264). [en] Native renderer for Telegram collectible gifts into animated GIF89a/MP4 cards with gradient, pattern, custom caption, gift service-message replies, and 9-tile grids.",
+      "version": "1.0.2",
       "kind": "so",
       "abi": "arm64-v8a, armeabi-v7a",
       "commands": [
@@ -4249,23 +4157,23 @@
       "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/giftgif.cpp",
       "license": "MIT",
       "min_host_version": 26,
-      "size": 1097192,
-      "sha256": "14667f425764df7cc9dff55c537a71ce2833f7dc9cd71cd558e8557400b0ba68",
-      "size_arm64": 1097192,
-      "sha256_arm64": "14667f425764df7cc9dff55c537a71ce2833f7dc9cd71cd558e8557400b0ba68",
+      "size": 1955608,
+      "sha256": "d2359d3721e5bf18b133382eb548bea363f907f94ce7705eaf3f961d53c4a012",
+      "size_arm64": 1955608,
+      "sha256_arm64": "d2359d3721e5bf18b133382eb548bea363f907f94ce7705eaf3f961d53c4a012",
       "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/giftgif.so",
-      "size_arm32": 883524,
-      "sha256_arm32": "7ea96c55995126aa55fe7f142ad2553c94c7fcb3278c49eb9032121dc893ebc2",
+      "size_arm32": 1420548,
+      "sha256_arm32": "3527014c488b223a003bac27e9cb67836d39788207c450da01fe9399fbdfdc2f",
       "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/giftgif.so",
       "architectures": {
         "arm64-v8a": {
-          "sha256": "14667f425764df7cc9dff55c537a71ce2833f7dc9cd71cd558e8557400b0ba68",
-          "size": 1097192,
+          "sha256": "d2359d3721e5bf18b133382eb548bea363f907f94ce7705eaf3f961d53c4a012",
+          "size": 1955608,
           "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/giftgif.so"
         },
         "armeabi-v7a": {
-          "sha256": "7ea96c55995126aa55fe7f142ad2553c94c7fcb3278c49eb9032121dc893ebc2",
-          "size": 883524,
+          "sha256": "3527014c488b223a003bac27e9cb67836d39788207c450da01fe9399fbdfdc2f",
+          "size": 1420548,
           "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/giftgif.so"
         }
       },
@@ -4993,6 +4901,217 @@
           "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/wikisearch.so"
         }
       }
+    },
+    {
+      "id": "petpet",
+      "name": "petpet",
+      "display_name": "PetPet GIF",
+      "author": "Kote",
+      "description": "[ru] Создаёт нативную petpet GIF-анимацию (рука гладит фото, стикер WebP/TGS, аватарку по @username/ID или картинку по URL) с настройкой разрешения и скорости в .cfg (Host 119+ для аватарок). [en] Generates native petpet GIF animations from reply photo/sticker, user/chat avatar (@username/ID), or image URL with configurable resolution and frame delay.",
+      "version": "1.0.0",
+      "kind": "so",
+      "commands": [
+        {
+          "name": "petpet",
+          "doc": "[ru] Сделать petpet GIF (рука гладит фото, стикер, аватарку или URL) [en] Create petpet GIF from photo, sticker, avatar or URL",
+          "usage": "[@user|id|url] (или реплай)"
+        },
+        {
+          "name": "петпет",
+          "doc": "[ru] Алиас .petpet — сделать petpet GIF [en] Alias for .petpet",
+          "usage": "[@user|id|url] (или реплай)"
+        }
+      ],
+      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/petpet.cpp",
+      "license": "MIT",
+      "min_host_version": 26,
+      "size": 1823856,
+      "sha256": "56473fa0c7d722874b25520ad7dc7ddf7e6f129fb6ff72cebc55ffe2eff2dc6e",
+      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/petpet.so",
+      "size_arm64": 1823856,
+      "sha256_arm64": "56473fa0c7d722874b25520ad7dc7ddf7e6f129fb6ff72cebc55ffe2eff2dc6e",
+      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/petpet.so",
+      "size_arm32": 1313428,
+      "sha256_arm32": "9fdf5f198ecd3176313c946cf574f9302fcb4950d5d782c450f03dd747ccd30b",
+      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/petpet.so",
+      "architectures": {
+        "arm64-v8a": {
+          "sha256": "56473fa0c7d722874b25520ad7dc7ddf7e6f129fb6ff72cebc55ffe2eff2dc6e",
+          "size": 1823856,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/petpet.so"
+        },
+        "armeabi-v7a": {
+          "sha256": "9fdf5f198ecd3176313c946cf574f9302fcb4950d5d782c450f03dd747ccd30b",
+          "size": 1313428,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/petpet.so"
+        }
+      },
+      "abi": "arm64-v8a, armeabi-v7a",
+      "verified": true
+    },
+    {
+      "id": "mute_ls",
+      "name": "mute_ls",
+      "display_name": "Мут в ЛС (Mute LS)",
+      "author": "Kote",
+      "description": "[ru] Мут собеседников в личных сообщениях: автоматически удаляет все входящие сообщения от замьюченных пользователей с поддержкой таймеров (30m/2h/1d/1w/навсегда), списка и опциональных уведомлений. [en] Private chat mute: auto-deletes incoming PMs from muted users with timed or permanent duration and list management.",
+      "version": "1.0.0",
+      "kind": "so",
+      "commands": [
+        {
+          "name": "mutels",
+          "doc": "[ru] Замутить собеседника в ЛС (автоудаление входящих) [en] Mute a user in PM (auto-delete incoming messages)",
+          "usage": "[30m|2h|1d|1w|навсегда] [@user|id]"
+        },
+        {
+          "name": "unmutels",
+          "doc": "[ru] Размутить собеседника в ЛС (или all для сброса всех) [en] Unmute a user in PM (or all)",
+          "usage": "[@user|id|all]"
+        },
+        {
+          "name": "mutelsstatus",
+          "doc": "[ru] Показать статус мута в текущем ЛС или по пользователю [en] Show PM mute status",
+          "usage": "[@user|id]"
+        },
+        {
+          "name": "mutelslist",
+          "doc": "[ru] Список всех замьюченных в ЛС пользователей [en] List all muted PM users",
+          "usage": ""
+        }
+      ],
+      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/mute_ls.cpp",
+      "license": "MIT",
+      "min_host_version": 60,
+      "size": 1080128,
+      "sha256": "9de6c8a1deb4455b9b1bb6eae3497a3684d19ffdc04730ac85bd898930f95f0f",
+      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/mute_ls.so",
+      "size_arm64": 1080128,
+      "sha256_arm64": "9de6c8a1deb4455b9b1bb6eae3497a3684d19ffdc04730ac85bd898930f95f0f",
+      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/mute_ls.so",
+      "size_arm32": 730140,
+      "sha256_arm32": "57cfa96b382edaa8bf429d9ba1c6a6ba511937d95d3eabcde83fbc9c5a666f4f",
+      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/mute_ls.so",
+      "architectures": {
+        "arm64-v8a": {
+          "sha256": "9de6c8a1deb4455b9b1bb6eae3497a3684d19ffdc04730ac85bd898930f95f0f",
+          "size": 1080128,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/mute_ls.so"
+        },
+        "armeabi-v7a": {
+          "sha256": "57cfa96b382edaa8bf429d9ba1c6a6ba511937d95d3eabcde83fbc9c5a666f4f",
+          "size": 730140,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/mute_ls.so"
+        }
+      },
+      "abi": "arm64-v8a, armeabi-v7a",
+      "verified": true
+    },
+    {
+      "id": "gemini",
+      "name": "gemini",
+      "display_name": "Google Gemini AI",
+      "author": "Kote",
+      "description": "[ru] Официальный Google Gemini API на C++/OpenSSL: прямые запросы, поддержка SOCKS5 / HTTP CONNECT / HTTPS-зеркал (.gproxy), Google Search grounding, мультимодальный reply (фото, аудио, PDF, код), память диалогов с кнопками «Очистить» / «Другой ответ», сохранённые промпты и статистика токенов. [en] Native Google Gemini API client over OpenSSL: SOCKS5/HTTP/HTTPS mirror proxy, Search grounding, multimodal reply, conversation memory with inline buttons, saved prompts, and token stats.",
+      "version": "2.1.0",
+      "kind": "so",
+      "commands": [
+        {
+          "name": "g",
+          "doc": "[ru] Спросить Gemini API (текст, reply на фото/аудио/PDF/код, Search grounding) [en] Ask Gemini API (text, multimodal reply, Search grounding)",
+          "usage": "[вопрос]"
+        },
+        {
+          "name": "gclear",
+          "doc": "[ru] Очистить память диалога с Gemini в текущем чате [en] Clear Gemini dialog history in current chat",
+          "usage": ""
+        },
+        {
+          "name": "gmem",
+          "doc": "[ru] Вкл/выкл сохранение памяти в текущем чате [en] Toggle dialog memory in current chat",
+          "usage": ""
+        },
+        {
+          "name": "gkey",
+          "doc": "[ru] Установить Gemini API ключ (аргументом или reply) [en] Set Gemini API key (arg or reply)",
+          "usage": "<ключ>"
+        },
+        {
+          "name": "gmodel",
+          "doc": "[ru] Показать или сменить модель Gemini [en] Show or set Gemini model",
+          "usage": "[модель]"
+        },
+        {
+          "name": "gmodels",
+          "doc": "[ru] Список доступных моделей Gemini для ключа [en] List available Gemini models",
+          "usage": ""
+        },
+        {
+          "name": "gsearch",
+          "doc": "[ru] Вкл/выкл Google Search grounding [en] Toggle Google Search grounding",
+          "usage": ""
+        },
+        {
+          "name": "gproxy",
+          "doc": "[ru] Прокси (socks5://, http://, https://-зеркало, test, off) [en] Proxy (socks5://, http://, https:// mirror, test, off)",
+          "usage": "[url|test|off]"
+        },
+        {
+          "name": "gsys",
+          "doc": "[ru] Установить или сбросить системный промпт [en] Set or clear system prompt",
+          "usage": "[текст|clear]"
+        },
+        {
+          "name": "gprompt",
+          "doc": "[ru] Применить сохранённый промпт (вкл. persona_kote) [en] Apply saved prompt",
+          "usage": "[имя|list]"
+        },
+        {
+          "name": "gsaveprompt",
+          "doc": "[ru] Сохранить системный промпт [en] Save a system prompt",
+          "usage": "<имя> | <текст>"
+        },
+        {
+          "name": "ginfo",
+          "doc": "[ru] Текущие настройки Gemini API [en] Show Gemini API settings",
+          "usage": ""
+        },
+        {
+          "name": "gstats",
+          "doc": "[ru] Локальная статистика запросов и токенов [en] Local request & token statistics",
+          "usage": "[reset]"
+        },
+        {
+          "name": "glimits",
+          "doc": "[ru] Справка по лимитам Free Tier (RPM/TPM/RPD) [en] Free Tier rate limits reference",
+          "usage": ""
+        }
+      ],
+      "git_url": "https://github.com/AresUser1/KoteModules/tree/main/src/gemini",
+      "license": "MIT",
+      "min_host_version": 26,
+      "size": 5648280,
+      "sha256": "ab8dcba87a44817f0f260a3f2347c2bd76f8d9550734cfa8f164f95ab930389d",
+      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/gemini.so",
+      "size_arm64": 5648280,
+      "sha256_arm64": "ab8dcba87a44817f0f260a3f2347c2bd76f8d9550734cfa8f164f95ab930389d",
+      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/gemini.so",
+      "size_arm32": 3785544,
+      "sha256_arm32": "cc619022a0dbd3ff52c88e264eee1dc67e98468abf4c4929ff856ec1017b9359",
+      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/gemini.so",
+      "architectures": {
+        "arm64-v8a": {
+          "sha256": "ab8dcba87a44817f0f260a3f2347c2bd76f8d9550734cfa8f164f95ab930389d",
+          "size": 5648280,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/gemini.so"
+        },
+        "armeabi-v7a": {
+          "sha256": "cc619022a0dbd3ff52c88e264eee1dc67e98468abf4c4929ff856ec1017b9359",
+          "size": 3785544,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/gemini.so"
+        }
+      },
+      "abi": "arm64-v8a, armeabi-v7a",
+      "verified": true
     }
   ]
 }

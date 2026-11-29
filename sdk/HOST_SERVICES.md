@@ -1,11 +1,11 @@
-# Host Services — Kotogram / KoteLoader (Host versionCode 112)
+# Host Services — Kotogram / KoteLoader (Host versionCode 119)
 
-В KoteLoader и Kotogram архитектура C-ABI 3 расширяется версионируемыми системными сервисами хоста через функции `host_call_json` и `host_action_json` в структуре `koto_api`. Это позволяет модулям вызывать высокоуровневые операции MTProto (управление каналами, чтение розыгрышей, парсинг опросов, управление контактами, уникальные подарки, статистика подарков/Stars и поиск контактов) без изменения бинарного ABI.
+В KoteLoader и Kotogram архитектура C-ABI 3 расширяется версионируемыми системными сервисами хоста через функции `host_call_json` и `host_action_json` в структуре `koto_api`. Это позволяет модулям вызывать высокоуровневые операции MTProto (управление каналами, чтение розыгрышей, парсинг опросов, управление контактами, уникальные подарки, статистика подарков/Stars, поиск контактов и скачивание аватарок) без изменения бинарного ABI.
 
-* **Текущая версия хоста:** `versionCode 112` (Kotogram v0.4.18+)
+* **Текущая версия хоста:** `versionCode 119` (Kotogram v0.4.22+)
 * **Обратная совместимость:** ABI 3 полностью сохранён; старые модули работают без изменений.
-* **Gating совместимости:** Модули, использующие базовые сервисы, указывают `min_host_version=74`. Модули каналов и розыгрышей — `min_host_version=110`. Модули уникальных подарков — `min_host_version=111`. Модули сохранённых подарков и статистики Stars — `min_host_version=112`.
-* **Динамическая проверка:** Перед вызовом новых функций проверяйте `api->host_version(ctx) >= 112`.
+* **Gating совместимости:** Модули, использующие базовые сервисы, указывают `min_host_version=74`. Модули каналов и розыгрышей — `min_host_version=110`. Модули уникальных подарков — `min_host_version=111`. Модули сохранённых подарков и статистики Stars — `min_host_version=112`. Модули скачивания аватарок (`telegram.peer.avatar.v1`) — `min_host_version=119` (или проверяют `api->host_version(ctx) >= 119` в рантайме).
+* **Динамическая проверка:** Перед вызовом новых функций проверяйте `api->host_version(ctx) >= 119`.
 
 ---
 
@@ -77,6 +77,7 @@ koto.host_action_json("telegram.channel.leave.v1", '{"channel_id":123456789}')
 | **`telegram.join_requests.list.v1`** | **112+** | `chat_id`, `limit` (1..100) | Список заявок на вступление в чат/канал (`count`, `requests[]`) |
 | **`telegram.join_requests.resolve_all.v1`** | **112+** | `chat_id`, `approved` (bool), `link` (опц.) | Массовое одобрение или отклонение всех заявок на вступление |
 | **`telegram.chat.participants.v1`** | **112+** | `chat_id`, `offset`, `limit` (1..200) | Список участников супергруппы с датой вступления (`date`), ролью и флагами (`is_bot`, `deleted`) |
+| **`telegram.peer.avatar.v1`** | **119+** | `out_path` (путь сохранения JPEG), опционально `username` (`@user`/канал), `user_id` или `chat_id` (иначе текущий чат) | Скачивание аватарки пользователя/чата/канала через MTProto: `path`, `size` (или `error`: `no_avatar`, `avatar_download_failed`) |
 
 ---
 
@@ -118,28 +119,6 @@ static void cmd_join(koto_ctx* ctx, const koto_api* api) {
     std::string resp = koto::services::channel_join(ctx, api, args, /*mute=*/true, /*archive=*/true);
     // resp: {"schema":1,"ok":true}
     api->c_text(ctx, "✅ Успешно вступили в канал (заглушен и перемещён в архив)");
-    api->c_edit(ctx, KOTO_NO_LINK_PREVIEW);
-}
-```
-
-### 3. Получение информации об уникальном подарке (Host 111)
-```cpp
-#include "module_abi.h"
-#include "koto_services.hpp"
-#include "nlohmann/json.hpp"
-
-static void cmd_nft(koto_ctx* ctx, const koto_api* api) {
-    std::string slug = "SnakeBox-190727";
-    std::string res = koto::services::stargift_info(ctx, api, slug);
-    auto j = nlohmann::json::parse(res, nullptr, false);
-    if (j.is_object() && j.value("ok", false)) {
-        std::string title = j.value("title", "");
-        int num = j.value("num", 0);
-        std::string owner = j.value("owner_name", "Скрыт");
-        api->c_text(ctx, ("🎁 Подарок: " + title + " #" + std::to_string(num) + "\nВладелец: " + owner).c_str());
-    } else {
-        api->c_text(ctx, "Подарок не найден или скрыт.");
-    }
     api->c_edit(ctx, KOTO_NO_LINK_PREVIEW);
 }
 ```
@@ -192,4 +171,35 @@ static void cmd_nft(koto_ctx* ctx, const koto_api* api) {
     }
     api->c_edit(ctx, KOTO_NO_LINK_PREVIEW);
 }
+```
+
+### 4. Скачивание аватарки пользователя или чата (Host 119)
+```cpp
+#include "module_abi.h"
+#include "koto_services.hpp"
+#include "nlohmann/json.hpp"
+
+static void cmd_ava(koto_ctx* ctx, const koto_api* api) {
+    if (!koto::services::available(ctx, api, 119)) {
+        api->c_text(ctx, "Требуется KoteLoader Host 119+.");
+        api->c_edit(ctx, KOTO_NO_LINK_PREVIEW);
+        return;
+    }
+    std::string out = std::string(api->cache_dir(ctx)) + "/peer_avatar.jpg";
+    std::string res = koto::services::peer_avatar_username(ctx, api, out, "@durov");
+    auto j = nlohmann::json::parse(res, nullptr, false);
+    if (j.is_object() && j.value("ok", false)) {
+        api->c_send_file(ctx, api->chat_id(ctx), out.c_str(), KOTO_SEND_AS_PHOTO);
+    } else {
+        api->c_text(ctx, "Аватарка недоступна.");
+        api->c_edit(ctx, KOTO_NO_LINK_PREVIEW);
+    }
+}
+```
+
+Из Lua (Host 119+):
+```lua
+local path = koto.cache_dir() .. "/avatar.jpg"
+local res = koto.host_call_json("telegram.peer.avatar.v1",
+    '{"out_path":"' .. path .. '","username":"durov"}')
 ```

@@ -43,6 +43,44 @@ std::string encode(std::string_view s) {
     }
     return out;
 }
+std::string base64_encode(const unsigned char* data, size_t len) {
+    static constexpr char table[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    std::string out;
+    out.reserve(((len + 2) / 3) * 4);
+    for (size_t i = 0; i < len; i += 3) {
+        unsigned v = static_cast<unsigned>(data[i]) << 16;
+        if (i + 1 < len) v |= static_cast<unsigned>(data[i + 1]) << 8;
+        if (i + 2 < len) v |= static_cast<unsigned>(data[i + 2]);
+        out += table[(v >> 18) & 63];
+        out += table[(v >> 12) & 63];
+        out += (i + 1 < len) ? table[(v >> 6) & 63] : '=';
+        out += (i + 2 < len) ? table[v & 63] : '=';
+    }
+    return out;
+}
+std::string base64_encode(std::string_view data) {
+    return base64_encode(reinterpret_cast<const unsigned char*>(data.data()), data.size());
+}
+std::vector<std::string> split_text(std::string_view text, size_t limit) {
+    if (limit < 2) throw Error("text", "Лимит сообщения слишком мал.");
+    std::vector<std::string> chunks;
+    size_t begin = 0;
+    while (begin < text.size()) {
+        size_t pos = begin, units = 0, preferred = begin;
+        while (pos < text.size()) {
+            unsigned char c = static_cast<unsigned char>(text[pos]);
+            size_t n = c < 128 ? 1 : c < 224 ? 2 : c < 240 ? 3 : 4;
+            size_t cost = n == 4 ? 2 : 1;
+            if (units + cost > limit) break;
+            if (pos + n > text.size()) throw Error("text", "Повреждённый UTF-8 в ответе.");
+            pos += n; units += cost;
+            if (c == '\n' || c == ' ') preferred = pos;
+        }
+        if (pos < text.size() && preferred > begin && preferred - begin > (pos - begin) / 2) pos = preferred;
+        chunks.emplace_back(text.substr(begin, pos - begin)); begin = pos;
+    }
+    return chunks;
+}
 std::string uuid() {
     std::array<unsigned char, 16> bytes{};
     if (RAND_bytes(bytes.data(), bytes.size()) != 1) throw Error("random", "Не удалось получить случайные данные.");
@@ -57,6 +95,29 @@ std::string uuid() {
     return out;
 }
 
+static std::string percent_decode(std::string_view s) {
+    auto hex_val = [](char c) -> int {
+        if (c >= '0' && c <= '9') return c - '0';
+        if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+        if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+        return -1;
+    };
+    std::string out;
+    out.reserve(s.size());
+    for (size_t i = 0; i < s.size(); ++i) {
+        if (s[i] == '%' && i + 2 < s.size()) {
+            int hi = hex_val(s[i + 1]), lo = hex_val(s[i + 2]);
+            if (hi >= 0 && lo >= 0) {
+                out += static_cast<char>((hi << 4) | lo);
+                i += 2;
+                continue;
+            }
+        }
+        out += s[i];
+    }
+    return out;
+}
+
 Url Url::parse(const std::string& url) {
     if (url.rfind("https://", 0) != 0 || url.find_first_of("\r\n\t ") != std::string::npos)
         throw Error("url", "Допускаются только корректные HTTPS-адреса.");
@@ -67,7 +128,7 @@ Url Url::parse(const std::string& url) {
     Url result;
     size_t colon = authority.find(':');
     result.host = lower(authority.substr(0, colon));
-    if (result.host.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789.-") != std::string::npos)
+    if (result.host.empty() || result.host.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789.-") != std::string::npos)
         throw Error("url", "Некорректное имя HTTPS-сервера.");
     if (colon != std::string::npos) {
         unsigned port = 0;
@@ -85,6 +146,114 @@ Url Url::parse(const std::string& url) {
 std::string Url::origin() const {
     return "https://" + host + (port == 443 ? "" : ":" + std::to_string(port));
 }
+
+ProxyConfig ProxyConfig::parse(std::string_view input, bool allow_https_mirror) {
+    std::string s = trim(input);
+    std::string low = lower(s);
+    if (s.empty() || low == "off" || low == "none" || low == "disable" || low == "disabled" || low == "false" || low == "0") {
+        return {};
+    }
+    if (s.find_first_of("\r\n\t ") != std::string::npos) {
+        throw Error("proxy", "Адрес прокси не должен содержать пробелы или переносы строк.");
+    }
+    size_t sep = s.find("://");
+    if (sep == std::string::npos || sep == 0) {
+        throw Error("proxy", "Укажи схему прокси: socks5://[user:pass@]host:port или http://[user:pass@]host:port" +
+                             std::string(allow_https_mirror ? " или https://mirror.workers.dev" : "") + ".");
+    }
+    std::string scheme = lower(s.substr(0, sep));
+    if (scheme == "socks4" || scheme == "socks4a") {
+        throw Error("proxy", "SOCKS4 не поддерживается. Используй socks5:// (с удалённым DNS) или http://.");
+    }
+    if (scheme == "https") {
+        if (!allow_https_mirror) {
+            throw Error("proxy", "Здесь поддерживаются только туннели socks5:// и http:// (HTTPS-зеркало доступно для Gemini API).");
+        }
+        Url u = Url::parse(s);
+        std::string full = u.origin() + (u.path == "/" ? "" : u.path);
+        while (full.size() > 8 && full.back() == '/') full.pop_back();
+        ProxyConfig cfg;
+        cfg.enabled = true;
+        cfg.scheme = "https";
+        cfg.host = u.host;
+        cfg.port = u.port;
+        cfg.raw = full;
+        return cfg;
+    }
+    if (scheme == "socks5h") scheme = "socks5";
+    if (scheme != "socks5" && scheme != "http") {
+        throw Error("proxy", "Неподдерживаемый протокол прокси «" + scheme + "». Используй socks5:// или http://" +
+                             std::string(allow_https_mirror ? " или https://" : "") + ".");
+    }
+
+    std::string rest = s.substr(sep + 3);
+    size_t slash = rest.find('/');
+    if (slash != std::string::npos) {
+        if (slash + 1 < rest.size()) throw Error("proxy", "Туннельный прокси не должен содержать путь после порта.");
+        rest.resize(slash);
+    }
+    if (rest.empty()) throw Error("proxy", "Не указан хост прокси.");
+
+    ProxyConfig cfg;
+    cfg.scheme = scheme;
+    cfg.raw = s;
+
+    std::string hostport = rest;
+    size_t at = rest.rfind('@');
+    if (at != std::string::npos) {
+        std::string userinfo = rest.substr(0, at);
+        hostport = rest.substr(at + 1);
+        size_t colon = userinfo.find(':');
+        if (colon == std::string::npos) {
+            cfg.user = percent_decode(userinfo);
+        } else {
+            cfg.user = percent_decode(userinfo.substr(0, colon));
+            cfg.pass = percent_decode(userinfo.substr(colon + 1));
+        }
+        if (cfg.user.find_first_of("\r\n") != std::string::npos || cfg.pass.find_first_of("\r\n") != std::string::npos)
+            throw Error("proxy", "Недопустимые символы в логине/пароле прокси.");
+    }
+
+    std::string host, port_str;
+    if (!hostport.empty() && hostport.front() == '[') {
+        size_t close_br = hostport.find(']');
+        if (close_br == std::string::npos || close_br + 2 >= hostport.size() || hostport[close_br + 1] != ':')
+            throw Error("proxy", "Некорректный IPv6-адрес прокси. Пример: socks5://[::1]:1080");
+        host = lower(hostport.substr(1, close_br - 1));
+        port_str = hostport.substr(close_br + 2);
+        if (host.empty() || host.find_first_not_of("0123456789abcdef:.") != std::string::npos)
+            throw Error("proxy", "Некорректный IPv6-хост прокси.");
+    } else {
+        size_t colon = hostport.rfind(':');
+        if (colon == std::string::npos || colon == 0 || colon + 1 >= hostport.size())
+            throw Error("proxy", "Укажи порт прокси. Пример: socks5://user:pass@host:1080");
+        host = lower(hostport.substr(0, colon));
+        port_str = hostport.substr(colon + 1);
+        if (host.empty() || host.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789.-") != std::string::npos)
+            throw Error("proxy", "Некорректный хост прокси.");
+    }
+
+    unsigned port_val = 0;
+    auto [ptr, ec] = std::from_chars(port_str.data(), port_str.data() + port_str.size(), port_val);
+    if (ec != std::errc{} || ptr != port_str.data() + port_str.size() || !port_val || port_val > 65535)
+        throw Error("proxy", "Некорректный порт прокси (1–65535).");
+
+    if (cfg.scheme == "socks5" && (cfg.user.size() > 255 || cfg.pass.size() > 255))
+        throw Error("proxy", "Логин и пароль SOCKS5 не могут превышать 255 байт.");
+
+    cfg.host = std::move(host);
+    cfg.port = static_cast<unsigned short>(port_val);
+    cfg.enabled = true;
+    return cfg;
+}
+
+std::string ProxyConfig::display() const {
+    if (!enabled) return "выкл";
+    if (scheme == "https") return raw;
+    std::string h = host.find(':') != std::string::npos ? ("[" + host + "]") : host;
+    return scheme + "://" + (user.empty() ? "" : "***@") + h + ":" + std::to_string(port);
+}
+
 std::string Response::header(std::string_view name) const {
     for (const auto& [key, value] : headers) if (lower(key) == lower(std::string(name))) return value;
     return {};
@@ -109,13 +278,14 @@ void HttpDecoder::feed(std::string_view data) {
     consume();
 }
 void HttpDecoder::consume() {
+    constexpr size_t max_header_bytes = 131072;
     if (!headers_) {
         size_t end = buffer_.find("\r\n\r\n");
         if (end == std::string::npos) {
-            if (buffer_.size() > 65536) throw Error("http", "Слишком большие HTTP-заголовки.");
+            if (buffer_.size() > max_header_bytes) throw Error("http", "Слишком большие HTTP-заголовки.");
             return;
         }
-        if (end > 65536) throw Error("http", "Слишком большие HTTP-заголовки.");
+        if (end > max_header_bytes) throw Error("http", "Слишком большие HTTP-заголовки.");
         size_t line = buffer_.find("\r\n");
         if (line < 12 || (buffer_.compare(0, 9, "HTTP/1.1 ") && buffer_.compare(0, 9, "HTTP/1.0 ")))
             throw Error("http", "Сервер вернул некорректный HTTP-ответ.");
@@ -201,10 +371,10 @@ void HttpDecoder::eof() {
 Response HttpDecoder::take() {
     if (!done_) throw Error("http", "HTTP-ответ ещё не завершён.");
     std::string encoding = lower(response_.header("content-encoding"));
-    if (!encoding.empty() && encoding != "identity") {
+    if (!encoding.empty() && encoding != "identity" && !response_.body.empty()) {
         if (encoding != "gzip" && encoding != "deflate") throw Error("http", "Неподдерживаемое сжатие ответа.");
         z_stream stream{};
-        if (inflateInit2(&stream, encoding == "gzip" ? 31 : 15) != Z_OK) throw Error("http", "Ошибка декомпрессии.");
+        if (inflateInit2(&stream, encoding == "gzip" ? 31 : 47) != Z_OK) throw Error("http", "Ошибка декомпрессии.");
         struct End { z_stream* s; ~End() { inflateEnd(s); } } end{&stream};
         stream.next_in = reinterpret_cast<Bytef*>(response_.body.data());
         stream.avail_in = static_cast<uInt>(response_.body.size());
@@ -242,11 +412,39 @@ void wait_fd(int fd, bool write, Clock::time_point deadline) {
         if (rc < 0 && errno != EINTR) throw Error("socket", "Ошибка ожидания сетевого соединения.");
     }
 }
-int connect_host(const Url& url, Clock::time_point deadline) {
+void send_all_fd(int fd, const void* data, size_t len, Clock::time_point deadline) {
+    const auto* ptr = static_cast<const unsigned char*>(data);
+    size_t sent = 0;
+    while (sent < len) {
+        wait_fd(fd, true, deadline);
+        ssize_t n;
+#ifdef GWEB_TESTING
+        n = write(fd, ptr + sent, len - sent);
+#else
+        n = send(fd, ptr + sent, len - sent, MSG_NOSIGNAL);
+#endif
+        if (n > 0) { sent += static_cast<size_t>(n); continue; }
+        if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR)) continue;
+        throw Error("proxy", "Прокси разорвал соединение при отправке handshake.");
+    }
+}
+void recv_exact_fd(int fd, void* data, size_t len, Clock::time_point deadline) {
+    auto* ptr = static_cast<unsigned char*>(data);
+    size_t got = 0;
+    while (got < len) {
+        wait_fd(fd, false, deadline);
+        ssize_t n = recv(fd, ptr + got, len - got, 0);
+        if (n > 0) { got += static_cast<size_t>(n); continue; }
+        if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR)) continue;
+        throw Error("proxy", "Прокси закрыл соединение во время handshake.");
+    }
+}
+int connect_tcp(const std::string& host, unsigned short port, Clock::time_point deadline, bool is_proxy) {
     addrinfo hints{}; hints.ai_socktype = SOCK_STREAM; hints.ai_family = AF_UNSPEC;
     addrinfo* raw = nullptr;
-    int rc = getaddrinfo(url.host.c_str(), std::to_string(url.port).c_str(), &hints, &raw);
-    if (rc != 0) throw Error("dns", "Не удалось разрешить имя " + url.host + ". Проверь VPN или сеть.");
+    int rc = getaddrinfo(host.c_str(), std::to_string(port).c_str(), &hints, &raw);
+    if (rc != 0) throw Error(is_proxy ? "proxy" : "dns",
+                             "Не удалось разрешить имя " + host + (is_proxy ? " (прокси)." : ". Проверь VPN, прокси или сеть."));
     std::unique_ptr<addrinfo, decltype(&freeaddrinfo)> addresses(raw, freeaddrinfo);
     int last_errno = 0;
     for (auto* a = raw; a; a = a->ai_next) {
@@ -265,8 +463,98 @@ int connect_host(const Url& url, Clock::time_point deadline) {
         if (Clock::now() >= deadline) break;
     }
     if (last_errno == EACCES || last_errno == EPERM)
-        throw Error("permission", "Android запретил модулю сеть в этом APK. Тест без обновления APK не пройден.");
-    throw Error("connect", "Не удалось подключиться к " + url.host + ". Проверь VPN или сеть.");
+        throw Error("permission", "Android запретил модулю сеть в этом APK.");
+    throw Error(is_proxy ? "proxy" : "connect",
+                "Не удалось подключиться к " + host + ":" + std::to_string(port) + (is_proxy ? " (прокси)." : ". Проверь VPN, прокси или сеть."));
+}
+
+// RFC 1928 + RFC 1929 SOCKS5 with ATYP=0x03 (remote DNS resolution on the proxy).
+void socks5_handshake(int fd, const ProxyConfig& proxy, const Url& target, Clock::time_point deadline) {
+    if (target.host.size() > 255) throw Error("proxy", "Слишком длинное имя целевого хоста для SOCKS5.");
+    std::vector<unsigned char> greeting;
+    if (!proxy.user.empty()) greeting = {0x05, 0x02, 0x00, 0x02};
+    else greeting = {0x05, 0x01, 0x00};
+    send_all_fd(fd, greeting.data(), greeting.size(), deadline);
+
+    unsigned char sel[2]{};
+    recv_exact_fd(fd, sel, 2, deadline);
+    if (sel[0] != 0x05) throw Error("proxy", "Сервер не является SOCKS5 прокси.");
+    if (sel[1] == 0x02) {
+        if (proxy.user.empty()) throw Error("proxy", "SOCKS5 прокси требует логин и пароль.");
+        std::vector<unsigned char> auth;
+        auth.reserve(3 + proxy.user.size() + proxy.pass.size());
+        auth.push_back(0x01);
+        auth.push_back(static_cast<unsigned char>(proxy.user.size()));
+        auth.insert(auth.end(), proxy.user.begin(), proxy.user.end());
+        auth.push_back(static_cast<unsigned char>(proxy.pass.size()));
+        auth.insert(auth.end(), proxy.pass.begin(), proxy.pass.end());
+        send_all_fd(fd, auth.data(), auth.size(), deadline);
+        unsigned char ares[2]{};
+        recv_exact_fd(fd, ares, 2, deadline);
+        if (ares[1] != 0x00) throw Error("proxy", "SOCKS5 прокси отклонил логин или пароль.");
+    } else if (sel[1] != 0x00) {
+        throw Error("proxy", "SOCKS5 прокси требует неподдерживаемый метод авторизации.");
+    }
+
+    std::vector<unsigned char> req;
+    req.reserve(7 + target.host.size());
+    req.push_back(0x05); // VER
+    req.push_back(0x01); // CMD = CONNECT
+    req.push_back(0x00); // RSV
+    req.push_back(0x03); // ATYP = DOMAINNAME (remote DNS)
+    req.push_back(static_cast<unsigned char>(target.host.size()));
+    req.insert(req.end(), target.host.begin(), target.host.end());
+    req.push_back(static_cast<unsigned char>((target.port >> 8) & 0xFF));
+    req.push_back(static_cast<unsigned char>(target.port & 0xFF));
+    send_all_fd(fd, req.data(), req.size(), deadline);
+
+    unsigned char hdr[4]{};
+    recv_exact_fd(fd, hdr, 4, deadline);
+    if (hdr[0] != 0x05) throw Error("proxy", "Некорректный ответ SOCKS5 прокси.");
+    if (hdr[1] != 0x00) {
+        throw Error("proxy", "SOCKS5 прокси не смог открыть туннель к " + target.host + " (код " + std::to_string(hdr[1]) + ").");
+    }
+    if (hdr[3] == 0x01) {
+        unsigned char rest[6]{}; recv_exact_fd(fd, rest, 6, deadline);
+    } else if (hdr[3] == 0x03) {
+        unsigned char dlen = 0; recv_exact_fd(fd, &dlen, 1, deadline);
+        std::vector<unsigned char> rest(static_cast<size_t>(dlen) + 2);
+        recv_exact_fd(fd, rest.data(), rest.size(), deadline);
+    } else if (hdr[3] == 0x04) {
+        unsigned char rest[18]{}; recv_exact_fd(fd, rest, 18, deadline);
+    } else {
+        throw Error("proxy", "SOCKS5 прокси вернул неизвестный тип адреса.");
+    }
+}
+
+void http_connect_handshake(int fd, const ProxyConfig& proxy, const Url& target, Clock::time_point deadline) {
+    std::string authority = target.host + ":" + std::to_string(target.port);
+    std::string req = "CONNECT " + authority + " HTTP/1.1\r\nHost: " + authority + "\r\nProxy-Connection: keep-alive\r\n";
+    if (!proxy.user.empty() || !proxy.pass.empty()) {
+        req += "Proxy-Authorization: Basic " + base64_encode(proxy.user + ":" + proxy.pass) + "\r\n";
+    }
+    req += "\r\n";
+    send_all_fd(fd, req.data(), req.size(), deadline);
+
+    // Read 1 byte at a time until \r\n\r\n so we never over-read TLS bytes.
+    std::string resp;
+    resp.reserve(256);
+    while (resp.size() < 16384) {
+        char ch = 0;
+        recv_exact_fd(fd, &ch, 1, deadline);
+        resp.push_back(ch);
+        if (resp.size() >= 4 && resp.compare(resp.size() - 4, 4, "\r\n\r\n") == 0) break;
+    }
+    if (resp.size() < 12 || (resp.compare(0, 9, "HTTP/1.1 ") != 0 && resp.compare(0, 9, "HTTP/1.0 ") != 0))
+        throw Error("proxy", "HTTP прокси вернул некорректный ответ на CONNECT.");
+    int code = 0;
+    auto st = std::string_view(resp).substr(9, 3);
+    auto [p, ec] = std::from_chars(st.data(), st.data() + st.size(), code);
+    if (ec != std::errc{} || p != st.data() + 3)
+        throw Error("proxy", "HTTP прокси вернул некорректный код статуса.");
+    if (code == 407) throw Error("proxy", "HTTP прокси требует логин и пароль (HTTP 407).");
+    if (code < 200 || code >= 300)
+        throw Error("proxy", "HTTP прокси отклонил CONNECT (HTTP " + std::to_string(code) + ").");
 }
 
 // MSG_NOSIGNAL prevents a disconnected peer from terminating the Android process.
@@ -376,7 +664,7 @@ Response exchange(const Url& url, const Request& request, int fd,
     while ((rc = SSL_connect(ssl.get())) != 1) retry(rc, "handshake");
     std::string wire = request.method + " " + url.path + " HTTP/1.1\r\nHost: " + url.host;
     if (url.port != 443) wire += ":" + std::to_string(url.port);
-    wire += "\r\nConnection: close\r\nAccept-Encoding: identity\r\n";
+    wire += "\r\nConnection: close\r\nAccept-Encoding: gzip, deflate\r\n";
     for (const auto& [name, value] : request.headers) {
         if (name.empty() || name.find_first_of("\r\n: ") != std::string::npos || value.find_first_of("\r\n") != std::string::npos)
             throw Error("http", "Недопустимый HTTP-заголовок.");
@@ -396,7 +684,7 @@ Response exchange(const Url& url, const Request& request, int fd,
     HttpDecoder decoder;
     std::array<char, 16384> buffer{};
     while (!decoder.done()) {
-        if (Clock::now() >= deadline) throw Error("timeout", "Gemini не завершил ответ за отведённое время. История сохранена.");
+        if (Clock::now() >= deadline) throw Error("timeout", "Сервер не завершил ответ за отведённое время.");
         rc = SSL_read(ssl.get(), buffer.data(), buffer.size());
         if (rc > 0) decoder.feed(std::string_view(buffer.data(), static_cast<size_t>(rc)));
         else if (SSL_get_error(ssl.get(), rc) == SSL_ERROR_ZERO_RETURN) { decoder.eof(); break; }
@@ -409,7 +697,13 @@ Response exchange(const Url& url, const Request& request, int fd,
 Response HttpsTransport::operator()(const std::string& target, const Request& request) const {
     Url url = Url::parse(target);
     auto deadline = Clock::now() + std::chrono::seconds(std::clamp(request.timeout_seconds, 5, 300));
-    Fd fd(connect_host(url, deadline));
+    if (proxy.enabled && (proxy.scheme == "socks5" || proxy.scheme == "http")) {
+        Fd fd(connect_tcp(proxy.host, proxy.port, deadline, true));
+        if (proxy.scheme == "socks5") socks5_handshake(fd.value, proxy, url, deadline);
+        else http_connect_handshake(fd.value, proxy, url, deadline);
+        return exchange(url, request, fd.value, deadline);
+    }
+    Fd fd(connect_tcp(url.host, url.port, deadline, false));
     return exchange(url, request, fd.value, deadline);
 }
 #ifdef GWEB_TESTING
@@ -420,6 +714,18 @@ Response HttpsTransport::connected(const std::string& target, const Request& req
     if (flags < 0 || fcntl(fd.value, F_SETFL, flags | O_NONBLOCK) < 0) throw Error("socket", "fcntl failed");
     return exchange(Url::parse(target), request, fd.value,
                     Clock::now() + std::chrono::seconds(request.timeout_seconds), trusted_ca_file);
+}
+Response HttpsTransport::connected_proxy(const std::string& target, const Request& request,
+                                        int owned_fd, const std::string& trusted_ca_file) const {
+    Fd fd(owned_fd);
+    int flags = fcntl(fd.value, F_GETFL, 0);
+    if (flags < 0 || fcntl(fd.value, F_SETFL, flags | O_NONBLOCK) < 0) throw Error("socket", "fcntl failed");
+    Url url = Url::parse(target);
+    auto deadline = Clock::now() + std::chrono::seconds(request.timeout_seconds);
+    if (proxy.scheme == "socks5") socks5_handshake(fd.value, proxy, url, deadline);
+    else if (proxy.scheme == "http") http_connect_handshake(fd.value, proxy, url, deadline);
+    else throw Error("proxy", "Unsupported test proxy scheme");
+    return exchange(url, request, fd.value, deadline, trusted_ca_file);
 }
 #endif
 } // namespace gweb

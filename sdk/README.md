@@ -1,14 +1,69 @@
-# Kote Module SDK 0.4.9 (Host versionCode 113)
+# Kote Module SDK 0.4.12 (Host versionCode 119)
 
 Официальный набор инструментов для разработки нативных (C/C++) и Lua-модулей юзербота KoteLoader / Kotogram.
 
-* **Целевая версия хоста:** `versionCode 113` (Kotogram / KoteLoader v0.4.19+)
+* **Целевая версия хоста:** `versionCode 119` (Kotogram / KoteLoader v0.4.22+)
 * **Архитектуры:** `arm64-v8a` (64-бит) и `armeabi-v7a` (32-бит)
 * **Минимальный Android:** API 26+ (Android 8.0+)
 * **Стандарты:** C11 / C++20, Module ABI 3
 * **Мультиязычность:** Полная поддержка русского и английского языков (RU / EN)
 * **Руководство по 32-битным модулям:** [GUIDE_32BIT.md](GUIDE_32BIT.md)
-* **Руководство по сервисам хоста (112+):** [HOST_SERVICES.md](HOST_SERVICES.md)
+* **Руководство по сервисам хоста (119+):** [HOST_SERVICES.md](HOST_SERVICES.md)
+* **Руководство по Lua-модулям (v0.4.22):** [LUA_GUIDE.md](LUA_GUIDE.md)
+
+---
+
+## 🚀 Что нового в SDK 0.4.12 (Host 119)
+
+1. 🖼️ **Новый MTProto хост-сервис скачивания аватарок (`telegram.peer.avatar.v1`, `Host 119+`):**
+   - Скачивает аватарку пользователя, чата или канала (по `@username`, `user_id`, `chat_id` или текущему диалогу) в указанный `out_path` с автоматическим фоллбэком на миниатюру.
+   - В `koto_services.hpp` добавлены C++20 обёртки `peer_avatar_username`, `peer_avatar_user`, `peer_avatar_chat`; подробнее см. [HOST_SERVICES.md](HOST_SERVICES.md).
+
+2. ✨ **Инлайн-панели, Telegram Premium эмодзи и удаление сообщений в callback:**
+   - Кастомные анимированные эмодзи Telegram Premium (`c_emoji` / `[✨](tg://emoji?id=...)`) теперь отображаются сразу при первичной отправке сообщений с инлайн-кнопками.
+   - Улучшена маршрутизация callback-токенов (`k<hex>:`): вызов `api->delete_msg(ctx)` / `cb:delete()` в обработчиках кнопок надёжно удаляет исходную инлайн-панель независимо от формата `callback_data`.
+
+3. 🎁 **Подарки Telegram (StarGifts) и нативные GIF:**
+   - `Client::get_messages()` и `msg.reply.text` / `api->reply_text()` автоматически распознают сервисные сообщения о подарках Telegram и подставляют название, номер и ссылку `https://t.me/nft/<slug>`.
+   - В `Client::send_gif()` добавлена корректная передача нативных метаданных GIF89a и MP4-анимаций.
+
+4. 🌙 **Обновлённый Lua 5.4 рантайм и документация (`LUA_GUIDE.md` v0.4.22, Host 119):**
+   - Задокументирована изолированная стандартная среда Lua 5.4 (`base`, `coroutine`, `table`, `string`, `utf8`, `math`, `os.time/date/clock/difftime`), вызовы `koto.host_call_json` / `koto.host_action_json`, обновлены примеры (удалены устаревшие вызовы `os.remove`) и таблица `min_host_version`.
+
+---
+
+## 🚀 Что нового в SDK 0.4.11 (Host 118)
+
+1. 🎙️ **Новые флаги отправки медиа (`c_send_file` / `c_send_bytes`):**
+   - `KOTO_SEND_AS_VOICE` — отправка аудио как нативного голосового сообщения Telegram (voice wave).
+   - `KOTO_SEND_AS_PHOTO` — отправка изображений как фото с автоматической хостовой конвертацией `WebP → PNG` через Android `BitmapFactory` (работает начиная с Android 8+).
+   - `KOTO_REPLY_TO_TARGET` и `KOTO_NO_REPLY` — точное управление `reply_to` при отправке файлов/байтов (ответ на реплай-сообщение вместо команды).
+
+2. 📢 **Нативные RPC каналов и юзернеймов в `koto_api` (секция 36, `min_host_version >= 118`):**
+   - `check_username(ctx, username)` — проверка доступности юзернейма (`account.checkUsername`).
+   - `create_channel(ctx, title, about, megagroup, err_buf, err_len)` — создание канала или супергруппы (`channels.createChannel`).
+   - `update_channel_username(ctx, chat_id, username, err_buf, err_len)` — привязка публичного юзернейма к каналу (`channels.updateUsername`).
+   - `edit_channel_photo(ctx, chat_id, path_or_url, err_buf, err_len)` — установка аватарки канала по локальному пути или HTTP(S) URL (`channels.editPhoto`) с автоматической очисткой сервисного сообщения.
+
+3. 🌐 **Расширенный HTTP-стек (`http_get_ex` + автоопределение кодировки):**
+   - Добавлена функция `http_get_ex(ctx, url, headers, buf, buflen)` (поддержана и в `:modsandbox` через `OP_HTTP_GET_EX` с чанковой передачей) и автоматическая поддержка кастомных заголовков в `koto_utils::http_get`.
+   - `NativeBridge.httpGet` автоматически определяет `charset` из заголовка `Content-Type` (корректная работа с `windows-1251` и др. кодировками).
+
+---
+
+## 🚀 Что нового в SDK 0.4.10 (Host 114)
+
+1. 📦 **Чанковая передача крупных HTTP-ответов в IPC песочницы (`:modsandbox`):**
+   - В `OP_HTTP_GET` и `OP_HTTP_POST` снято ограничение Binder `TransactionTooLargeException`: ответы размером >256 КБ (вплоть до многомегабайтных HTML-страниц) передаются чанками без обрыва.
+   - Поддержан лёгкий маркер финального URL при HTTP-редиректах (`<!--KOTO_FINAL_URL:...-->`, до 7 перенаправлений в `NativeBridge`).
+
+2. ⚡ **Приоритетный пул команд/колбэков (`command_workers`) и разгрузка `epoll`:**
+   - В хост добавлен отдельный пул `command_workers` (8 потоков), а общий пул `module_workers` увеличен до 12 потоков — команды и inline callback-запросы больше не ждут фоновых обработчиков.
+   - Обработка событий удаления сообщений и загрузка входящих медиа вынесены из сетевого цикла `epoll` в неблокирующий фоновый режим.
+   - Добавлена изоляция `access_hash` каналов по `user_id` аккаунта и автоматический negative backoff для недоступных чатов.
+
+3. 🌙 **Обновление Lua 5.4 рантайма и документации (`LUA_GUIDE.md` v0.4.20):**
+   - Расширена документация по инлайн-кнопкам, баннерам, обработчику `on_callback` и интерактивному меню настроек `.cfg` (`settings`), обновлены примеры модулей в `examples/`.
 
 ---
 

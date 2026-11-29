@@ -4,10 +4,30 @@
 #include <string>
 #include <vector>
 
-// Host 74+ / 110+: JSON strings keep future named services independent of ABI layout.
-// Declare module.min_host_version=74 (or 110 for channel/giveaway services),
+// Host 74+ / 110+ / 119+: JSON strings keep future named services independent of ABI layout.
+// Declare module.min_host_version=74 (110 for channel/giveaway, 112 for stars/chat, 119 for peer.avatar),
 // then discover methods with capabilities().
 namespace koto::services {
+
+namespace detail {
+inline std::string json_escape(const std::string& s) {
+    std::string out;
+    out.reserve(s.size() + 8);
+    for (unsigned char c : s) {
+        switch (c) {
+            case '"':  out += "\\\""; break;
+            case '\\': out += "\\\\"; break;
+            case '\n': out += "\\n";  break;
+            case '\r': out += "\\r";  break;
+            case '\t': out += "\\t";  break;
+            default:
+                if (c >= 0x20) out.push_back(static_cast<char>(c));
+                break;
+        }
+    }
+    return out;
+}
+} // namespace detail
 
 inline bool available(koto_ctx* ctx, const koto_api* api, int min_version = 74) {
     return api && api->host_version && api->host_version(ctx) >= min_version;
@@ -209,6 +229,30 @@ inline std::string join_requests_resolve_all(koto_ctx* ctx, const koto_api* api,
 inline std::string chat_participants(koto_ctx* ctx, const koto_api* api, long long chat_id, int offset = 0, int limit = 100) {
     std::string req = "{\"chat_id\":" + std::to_string(chat_id) + ",\"offset\":" + std::to_string(offset) + ",\"limit\":" + std::to_string(limit) + "}";
     return call(ctx, api, "telegram.chat.participants.v1", req);
+}
+
+// ─── Host 119+: Peer Avatar Download ──────────────────────────────────────
+
+// Download profile/chat avatar JPEG into out_path by @username (strips leading '@')
+inline std::string peer_avatar_username(koto_ctx* ctx, const koto_api* api, const std::string& out_path, const std::string& username) {
+    std::string u = username;
+    while (!u.empty() && u.front() == '@') u.erase(u.begin());
+    std::string req = "{\"out_path\":\"" + detail::json_escape(out_path) + "\",\"username\":\"" + detail::json_escape(u) + "\"}";
+    return call(ctx, api, "telegram.peer.avatar.v1", req);
+}
+
+// Download user profile avatar JPEG into out_path by numeric user_id
+inline std::string peer_avatar_user(koto_ctx* ctx, const koto_api* api, const std::string& out_path, long long user_id) {
+    std::string req = "{\"out_path\":\"" + detail::json_escape(out_path) + "\",\"user_id\":" + std::to_string(user_id) + "}";
+    return call(ctx, api, "telegram.peer.avatar.v1", req);
+}
+
+// Download chat/channel avatar JPEG into out_path by chat_id (0 = current chat)
+inline std::string peer_avatar_chat(koto_ctx* ctx, const koto_api* api, const std::string& out_path, long long chat_id = 0) {
+    std::string req = "{\"out_path\":\"" + detail::json_escape(out_path) + "\"";
+    if (chat_id != 0) req += ",\"chat_id\":" + std::to_string(chat_id);
+    req += "}";
+    return call(ctx, api, "telegram.peer.avatar.v1", req);
 }
 
 } // namespace koto::services

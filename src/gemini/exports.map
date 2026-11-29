@@ -1,4 +1,4 @@
-GWEB_0.1 {
+GEMINI_2.1 {
     global: koto_module_register;
     local: *;
 };

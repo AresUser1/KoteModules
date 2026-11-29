@@ -80,7 +80,7 @@ namespace {
 namespace fs = std::filesystem;
 using json = nlohmann::ordered_json;
 
-static constexpr const char* MOD_VERSION = "1.0.0";
+static constexpr const char* MOD_VERSION = "1.0.2";
 
 // ── Премиум эмодзи ───────────────────────────────────────────────────────────
 static constexpr long long EMO_DIAMOND   = 5471952986970267163LL; // 💎
@@ -1762,10 +1762,34 @@ static std::vector<std::string> extract_gift_refs(koto_ctx* ctx, const koto_api*
         const char* rt = api->reply_text(ctx);
         if (rt && rt[0]) collect_urls(std::string(rt));
     }
+    if (api && api->reply_entity_count && api->reply_entity) {
+        int ecnt = api->reply_entity_count(ctx);
+        for (int i = 0; i < ecnt; ++i) {
+            int et = 0, eo = 0, el = 0;
+            long long edoc = 0;
+            char eurl[512] = {0};
+            if (api->reply_entity(ctx, i, &et, &eo, &el, &edoc, eurl, sizeof(eurl)) &&
+                et == KOTO_ENT_URL && eurl[0]) {
+                collect_urls(std::string(eurl));
+            }
+        }
+    }
+    if (api && api->msg_entity_count && api->msg_entity) {
+        int ecnt = api->msg_entity_count(ctx);
+        for (int i = 0; i < ecnt; ++i) {
+            int et = 0, eo = 0, el = 0;
+            long long edoc = 0;
+            char eurl[512] = {0};
+            if (api->msg_entity(ctx, i, &et, &eo, &el, &edoc, eurl, sizeof(eurl)) &&
+                et == KOTO_ENT_URL && eurl[0]) {
+                collect_urls(std::string(eurl));
+            }
+        }
+    }
     return refs;
 }
 
-static std::string normalize_fmt(const std::string& v, const std::string& def = "mp4") {
+static std::string normalize_fmt(const std::string& v, const std::string& def = "gif") {
     std::string l = to_lower_utf8_ru(koto_utils::trim(v));
     if (l.rfind("mp4", 0) == 0 || l.rfind("vid", 0) == 0 || l.find("виде") != std::string::npos) return "mp4";
     if (l.rfind("gif", 0) == 0 || l.find("гиф") != std::string::npos) return "gif";
@@ -1839,7 +1863,7 @@ static void prune_cache_dir(const std::string& dir, int cache_minutes) {
 
 static void send_status(koto_ctx* ctx, const koto_api* api) {
     std::string pfx = get_prefix(ctx, api);
-    std::string fmt = normalize_fmt(get_cfg_str(ctx, api, "format", "mp4"));
+    std::string fmt = normalize_fmt(get_cfg_str(ctx, api, "format", "gif"));
     int sz = get_cfg_int(ctx, api, "size", 512, CARD_SIZE_MIN, CARD_SIZE_MAX);
     int fps = get_cfg_int(ctx, api, "fps", 30, 5, 60);
     int pat = get_cfg_int(ctx, api, "pattern", 100, 40, 250);
@@ -1988,7 +2012,7 @@ static void cmd_gif(koto_ctx* ctx, const koto_api* api) {
     }
 
     // Парсим опции из аргументов
-    std::string fmt = normalize_fmt(get_cfg_str(ctx, api, "format", "mp4"));
+    std::string fmt = normalize_fmt(get_cfg_str(ctx, api, "format", "gif"));
     int size = get_cfg_int(ctx, api, "size", 512, CARD_SIZE_MIN, CARD_SIZE_MAX);
     int fps = get_cfg_int(ctx, api, "fps", 30, 5, 60);
     int pat_pct = get_cfg_int(ctx, api, "pattern", 100, 40, 250);
@@ -2023,7 +2047,8 @@ static void cmd_gif(koto_ctx* ctx, const koto_api* api) {
     float pat_boost = static_cast<float>(pat_pct) / 100.0f;
     long long cid = api->chat_id ? api->chat_id(ctx) : 0;
     bool is_out = api->is_outgoing && api->is_outgoing(ctx);
-    bool has_reply = api->reply_text && api->reply_text(ctx) && api->reply_text(ctx)[0];
+    bool has_reply = (api->reply_msg_id && api->reply_msg_id(ctx) > 0) ||
+                     (api->reply_text && api->reply_text(ctx) && api->reply_text(ctx)[0]);
     int send_flags = 0;
     if (api->host_version && api->host_version(ctx) >= 118 && is_out) {
         send_flags = has_reply ? KOTO_REPLY_TO_TARGET : KOTO_NO_REPLY;
@@ -2158,7 +2183,7 @@ static const koto_command COMMANDS[] = {
 };
 
 static const koto_setting_field SETTINGS[] = {
-    {"format",        "Формат (mp4 / gif)",                KOTO_FIELD_CHOICE, "mp4", "mp4,gif"},
+    {"format",        "Формат (gif / mp4)",                KOTO_FIELD_CHOICE, "gif", "gif,mp4"},
     {"size",          "Размер карточки (64..1536 px)",     KOTO_FIELD_INT,    "512", nullptr},
     {"fps",           "Кадров в секунду (5..60)",          KOTO_FIELD_INT,    "30",  nullptr},
     {"pattern",       "Яркость узора (40..250 %)",         KOTO_FIELD_INT,    "100", nullptr},
@@ -2187,6 +2212,6 @@ static const koto_module MODULE = {
 
 } // namespace
 
-extern "C" const koto_module* koto_module_register(void) {
+extern "C" __attribute__((visibility("default"))) const koto_module* koto_module_register(void) {
     return &MODULE;
 }

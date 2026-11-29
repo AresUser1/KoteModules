@@ -22,8 +22,10 @@
 #include <chrono>
 #include <thread>
 #include <random>
+#include <mutex>
 
 static const char* MODULE_NAME = "mafia_multitool";
+static const char* MODULE_VERSION = "1.4.1";
 
 static const char* COMBAT_BOT = "CombatMafiaSOBot";
 static const char* TRUE_BOT   = "TrueMafiaBlackBot";
@@ -474,6 +476,7 @@ struct Settings {
     bool enabled_combat = false;
     bool enabled_true = false;
     int vote_delay_ms = 0;
+    std::string active_bot = "auto"; // "auto", "combat", "true", "baku", "koto", "oso"
     std::string combat_mode = "last"; // "last", "prelast", "name"
     std::string combat_target_name;
     std::string combat_direction;
@@ -487,6 +490,40 @@ struct Settings {
     std::set<std::string> frozen_twins;
 };
 
+struct LynchCacheEntry {
+    long long chat_id = 0;
+    int msg_id = 0;
+    time_t seen_at = 0;
+    std::vector<MsgButton> buttons;
+};
+
+static std::mutex g_cache_mu;
+static bool g_settings_cached = false;
+static time_t g_settings_cached_at = 0;
+static Settings g_cached_settings;
+static std::map<long long, std::string> g_cached_colors;
+static LynchCacheEntry g_lynch_cache;
+
+static std::string normalize_bot_key(std::string key) {
+    key = to_lower(trim(key));
+    if (key == "combat" || key == "combatmafia" || key == "combatmafiasobot") return "combat";
+    if (key == "true" || key == "truemafia" || key == "truemafiablackbot") return "true";
+    if (key == "baku" || key == "mafiabaku" || key == "mafiabakublackbot") return "baku";
+    if (key == "koto" || key == "kotomafia" || key == "kotemafiabot") return "koto";
+    if (key == "oso" || key == "mafioso" || key == "mafiososbot" || key == "mafiozi") return "oso";
+    if (key == "auto" || key == "авто") return "auto";
+    return "";
+}
+
+static std::string bot_display_label(const std::string& key) {
+    if (key == "combat") return "⚔️ Combat";
+    if (key == "true")   return "🎩 TrueMafia";
+    if (key == "baku")   return "🏙 Baku";
+    if (key == "koto")   return "🐱 KotoMafia";
+    if (key == "oso")    return "🕶 Mafioso";
+    return "🤖 Авто";
+}
+
 static Settings load_settings(koto_ctx* ctx, const koto_api* api) {
     Settings s;
     s.tourney_chat_id = api->db_get_int(ctx, "tourney_chat_id", 0);
@@ -496,6 +533,10 @@ static Settings load_settings(koto_ctx* ctx, const koto_api* api) {
     s.vote_delay_ms   = (int)api->db_get_int(ctx, "vote_delay_ms", 0);
 
     char buf[512];
+    if (api->db_get(ctx, "active_bot", buf, sizeof(buf)) > 0) {
+        std::string nb = normalize_bot_key(buf);
+        if (!nb.empty()) s.active_bot = nb;
+    }
     if (api->db_get(ctx, "combat_mode", buf, sizeof(buf)) > 0) s.combat_mode = buf;
     if (api->db_get(ctx, "combat_target_name", buf, sizeof(buf)) > 0) s.combat_target_name = buf;
     if (api->db_get(ctx, "combat_direction", buf, sizeof(buf)) > 0) s.combat_direction = buf;
@@ -516,7 +557,24 @@ static Settings load_settings(koto_ctx* ctx, const koto_api* api) {
             if (!token.empty()) s.frozen_twins.insert(token);
         }
     }
+    {
+        std::lock_guard<std::mutex> lk(g_cache_mu);
+        g_cached_settings = s;
+        g_settings_cached = true;
+        g_settings_cached_at = std::time(nullptr);
+    }
     return s;
+}
+
+static Settings load_settings_fast(koto_ctx* ctx, const koto_api* api) {
+    time_t now = std::time(nullptr);
+    {
+        std::lock_guard<std::mutex> lk(g_cache_mu);
+        if (g_settings_cached && now >= g_settings_cached_at && (now - g_settings_cached_at) < 30) {
+            return g_cached_settings;
+        }
+    }
+    return load_settings(ctx, api);
 }
 
 static void save_settings(koto_ctx* ctx, const koto_api* api, const Settings& s) {
@@ -526,6 +584,7 @@ static void save_settings(koto_ctx* ctx, const koto_api* api, const Settings& s)
     api->db_set_int(ctx, "enabled_true", s.enabled_true ? 1 : 0);
     api->db_set_int(ctx, "vote_delay_ms", s.vote_delay_ms);
 
+    api->db_set(ctx, "active_bot", s.active_bot.c_str());
     api->db_set(ctx, "combat_mode", s.combat_mode.c_str());
     api->db_set(ctx, "combat_target_name", s.combat_target_name.c_str());
     api->db_set(ctx, "combat_direction", s.combat_direction.c_str());
@@ -542,6 +601,12 @@ static void save_settings(koto_ctx* ctx, const koto_api* api, const Settings& s)
         fstr += name;
     }
     api->db_set(ctx, "frozen_twins", fstr.c_str());
+    {
+        std::lock_guard<std::mutex> lk(g_cache_mu);
+        g_cached_settings = s;
+        g_settings_cached = true;
+        g_settings_cached_at = std::time(nullptr);
+    }
 }
 
 // ── Получение списка активных аккаунтов ───────────────────────────────────────
@@ -829,10 +894,12 @@ static void cmd_mhuman(koto_ctx* ctx, const koto_api* api) {
     api->c_edit(ctx, 0);
 }
 
-// ── .msettings ───────────────────────────────────────────────────────────────
-static void cmd_msettings(koto_ctx* ctx, const koto_api* api) {
-    if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
-    Settings s = load_settings(ctx, api);
+static void add_btn(koto_ctx* ctx, const koto_api* api, const std::string& label, const std::string& cb, int new_row, int color) {
+    if (api->c_button_ex) api->c_button_ex(ctx, label.c_str(), cb.c_str(), new_row, color, 0);
+    else api->c_button(ctx, label.c_str(), cb.c_str(), new_row);
+}
+
+static void render_msettings(koto_ctx* ctx, const koto_api* api, const Settings& s) {
     auto accounts = get_all_accounts(ctx, api, s);
 
     std::string tourney_name = get_chat_title(ctx, api, s.tourney_chat_id);
@@ -842,7 +909,9 @@ static void cmd_msettings(koto_ctx* ctx, const koto_api* api) {
     if (s.combat_mode == "name") strat += " → " + s.combat_target_name;
 
     api->c_reset(ctx);
-    api->c_fmt(ctx, "⚙️ Мафия Мульти-Тул\n\n", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, ("⚙️ Мафия Мульти-Тул v" + std::string(MODULE_VERSION) + "\n\n").c_str(), KOTO_ENT_BOLD);
+    api->c_text(ctx, "Активный бот: ");
+    api->c_fmt(ctx, (bot_display_label(s.active_bot) + "\n").c_str(), KOTO_ENT_BOLD);
     api->c_text(ctx, ("Combat:    " + std::string(s.enabled_combat ? "✅ ВКЛ" : "❌ ВЫКЛ") + "\n").c_str());
     api->c_text(ctx, ("TrueMafia: " + std::string(s.enabled_true ? "✅ ВКЛ" : "❌ ВЫКЛ") + "\n\n").c_str());
     api->c_text(ctx, ("Стратегия: " + strat + "\n").c_str());
@@ -861,6 +930,34 @@ static void cmd_msettings(koto_ctx* ctx, const koto_api* api) {
                            (a.frozen ? " [заморожен]" : "") + "\n";
         api->c_text(ctx, line.c_str());
     }
+    api->c_text(ctx, "\nВыбери активного бота ниже (тогда .mlike / .mdis / .mrole работают без аргумента):");
+
+    auto bot_btn = [&](const char* key, const char* label, int new_row) {
+        bool sel = (s.active_bot == key);
+        std::string txt = sel ? (std::string("✅ ") + label) : std::string(label);
+        add_btn(ctx, api, txt, std::string("mcfg:bot:") + key, new_row, sel ? KOTO_BTN_SUCCESS : KOTO_BTN_PRIMARY);
+    };
+    bot_btn("auto",   "🤖 Авто",   1);
+    bot_btn("combat", "⚔️ Combat", 0);
+    bot_btn("true",   "🎩 True",   0);
+    bot_btn("baku",   "🏙 Baku",   1);
+    bot_btn("koto",   "🐱 Koto",   0);
+    bot_btn("oso",    "🕶 Oso",    0);
+
+    add_btn(ctx, api, s.enabled_combat ? "⚔️ Combat: ВКЛ" : "⚔️ Combat: ВЫКЛ", "mcfg:combat", 1,
+            s.enabled_combat ? KOTO_BTN_SUCCESS : KOTO_BTN_DEFAULT);
+    add_btn(ctx, api, s.human_mode ? "🎭 Живые: ВКЛ" : "🎭 Живые: ВЫКЛ", "mcfg:human", 0,
+            s.human_mode ? KOTO_BTN_SUCCESS : KOTO_BTN_DEFAULT);
+
+    add_btn(ctx, api, "❄️ Заморозка", "mcfg:freeze", 1, KOTO_BTN_PRIMARY);
+    add_btn(ctx, api, "❌ Закрыть", "mcfg:close", 0, KOTO_BTN_DANGER);
+}
+
+// ── .msettings ───────────────────────────────────────────────────────────────
+static void cmd_msettings(koto_ctx* ctx, const koto_api* api) {
+    if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    Settings s = load_settings(ctx, api);
+    render_msettings(ctx, api, s);
     api->c_edit(ctx, 0);
 }
 
@@ -877,24 +974,16 @@ static void render_mfreeze(koto_ctx* ctx, const koto_api* api, const Settings& s
         api->c_text(ctx, ("• " + icon + " " + a.name + " — " + st + "\n").c_str());
     }
 
-    // Инлайн-кнопки управления заморозкой для каждого аккаунта
+    // Инлайн-кнопки управления заморозкой для каждого аккаунта (по UID — компактно и безопасно до 64 байт)
     for (const auto& a : accounts) {
         std::string btn_label = (a.frozen ? "🟢 Разморозить: " : "❄️ Заморозить: ") + a.name;
-        std::string cb = "mfz:toggle:" + a.name;
+        std::string cb = "mfz:toggle:" + (a.uid > 0 ? std::to_string(a.uid) : a.name);
         int color = a.frozen ? KOTO_BTN_SUCCESS : KOTO_BTN_PRIMARY;
-        if (api->c_button_ex) {
-            api->c_button_ex(ctx, btn_label.c_str(), cb.c_str(), 1, color, 0);
-        } else {
-            api->c_button(ctx, btn_label.c_str(), cb.c_str(), 1);
-        }
+        add_btn(ctx, api, btn_label, cb, 1, color);
     }
 
-    // Кнопка закрытия
-    if (api->c_button_ex) {
-        api->c_button_ex(ctx, "❌ Закрыть", "mfz:close", 1, KOTO_BTN_DANGER, 0);
-    } else {
-        api->c_button(ctx, "❌ Закрыть", "mfz:close", 1);
-    }
+    add_btn(ctx, api, "⚙️ Настройки", "mcfg:open", 1, KOTO_BTN_DEFAULT);
+    add_btn(ctx, api, "❌ Закрыть", "mfz:close", 0, KOTO_BTN_DANGER);
 }
 
 // ── .mfreeze [имя/ник] ───────────────────────────────────────────────────────
@@ -1266,28 +1355,63 @@ static void cmd_mbvesh(koto_ctx* ctx, const koto_api* api) {
     api->c_edit(ctx, 0);
 }
 
+static bool match_confirm_button(const MsgButton& btn, const std::string& target_bot, bool is_like);
+
 // ── .mblike / .mbdis ─────────────────────────────────────────────────────────
 static void baku_confirm(koto_ctx* ctx, const koto_api* api, const Settings& s, const std::string& action) {
     long long arena_id = s.arena_id ? s.arena_id : api->chat_id(ctx);
     auto accounts = get_active_accounts(ctx, api, s);
 
-    api->c_reset(ctx);
-    api->c_text(ctx, ("⏳ Baku " + (action == "like" ? std::string("👍") : std::string("👎")) + "...").c_str());
-    api->c_edit(ctx, 0);
-
     int target_msg_id = 0;
     std::string target_btn_data;
     long long rep_id = api->reply_msg_id ? api->reply_msg_id(ctx) : 0;
 
-    char hbuf[65536];
-    int hlen = api->get_history_json ? api->get_history_json(ctx, arena_id, 0, 15, 0, hbuf, sizeof(hbuf)) : 0;
-    if (hlen > 0) {
-        auto msgs = parse_history_json(std::string(hbuf, hlen));
-        if (rep_id != 0) {
-            for (const auto& m : msgs) {
-                if (m.id == rep_id) {
+    if (rep_id == 0) {
+        time_t now = std::time(nullptr);
+        std::lock_guard<std::mutex> lk(g_cache_mu);
+        if (g_lynch_cache.chat_id == arena_id && g_lynch_cache.msg_id > 0 &&
+            now >= g_lynch_cache.seen_at && (now - g_lynch_cache.seen_at) <= 60) {
+            for (const auto& btn : g_lynch_cache.buttons) {
+                if (match_confirm_button(btn, "baku", action == "like")) {
+                    target_msg_id = g_lynch_cache.msg_id;
+                    target_btn_data = btn.data;
+                    break;
+                }
+            }
+        }
+    }
+
+    if (target_msg_id == 0) {
+        api->c_reset(ctx);
+        api->c_text(ctx, ("⏳ Baku " + (action == "like" ? std::string("👍") : std::string("👎")) + "...").c_str());
+        api->c_edit(ctx, 0);
+
+        char hbuf[65536];
+        int hlen = api->get_history_json ? api->get_history_json(ctx, arena_id, 0, 15, 0, hbuf, sizeof(hbuf)) : 0;
+        if (hlen > 0) {
+            auto msgs = parse_history_json(std::string(hbuf, hlen));
+            if (rep_id != 0) {
+                for (const auto& m : msgs) {
+                    if (m.id == rep_id) {
+                        for (const auto& btn : m.buttons) {
+                            if (btn.data.rfind(action + ":", 0) == 0 ||
+                                (action == "like" && btn.text.find("👍") != std::string::npos) ||
+                                (action != "like" && btn.text.find("👎") != std::string::npos)) {
+                                target_msg_id = m.id;
+                                target_btn_data = btn.data;
+                                break;
+                            }
+                        }
+                        break;
+                    }
+                }
+            }
+
+            if (target_msg_id == 0) {
+                for (const auto& m : msgs) {
                     for (const auto& btn : m.buttons) {
                         if (btn.data.rfind(action + ":", 0) == 0 ||
+                            btn.data.find(action) != std::string::npos ||
                             (action == "like" && btn.text.find("👍") != std::string::npos) ||
                             (action != "like" && btn.text.find("👎") != std::string::npos)) {
                             target_msg_id = m.id;
@@ -1295,24 +1419,8 @@ static void baku_confirm(koto_ctx* ctx, const koto_api* api, const Settings& s, 
                             break;
                         }
                     }
-                    break;
+                    if (target_msg_id != 0) break;
                 }
-            }
-        }
-
-        if (target_msg_id == 0) {
-            for (const auto& m : msgs) {
-                for (const auto& btn : m.buttons) {
-                    if (btn.data.rfind(action + ":", 0) == 0 ||
-                        btn.data.find(action) != std::string::npos ||
-                        (action == "like" && btn.text.find("👍") != std::string::npos) ||
-                        (action != "like" && btn.text.find("👎") != std::string::npos)) {
-                        target_msg_id = m.id;
-                        target_btn_data = btn.data;
-                        break;
-                    }
-                }
-                if (target_msg_id != 0) break;
             }
         }
     }
@@ -1328,7 +1436,8 @@ static void baku_confirm(koto_ctx* ctx, const koto_api* api, const Settings& s, 
     int count = (int)accounts.size();
 
     api->c_reset(ctx);
-    api->c_text(ctx, ("✅ [MultiTool v1.3.11] Baku " + (action == "like" ? std::string("линч 👍") : std::string("отмена 👎")) +
+    api->c_text(ctx, ("✅ [MultiTool v" + std::string(MODULE_VERSION) + "] Baku " +
+                      (action == "like" ? std::string("линч 👍") : std::string("отмена 👎")) +
                       ": нажато с " + std::to_string(count) + " акк.").c_str());
     api->c_edit(ctx, 0);
 }
@@ -1406,6 +1515,9 @@ static void cmd_mrole(koto_ctx* ctx, const koto_api* api) {
 
     const char* args_ptr = api->cmd_args(ctx);
     std::string bot_choice = args_ptr ? to_lower(trim(args_ptr)) : "";
+    if (bot_choice.empty() && !s.active_bot.empty() && s.active_bot != "auto") {
+        bot_choice = s.active_bot;
+    }
 
     std::string target_bot_username;
     std::string target_bot_key;
@@ -1544,89 +1656,95 @@ static void cmd_mrole(koto_ctx* ctx, const koto_api* api) {
     api->c_edit(ctx, 0);
 }
 
+static bool match_confirm_button(const MsgButton& btn, const std::string& target_bot, bool is_like) {
+    if (btn.data.empty()) return false;
+    bool emoji_match = (is_like && btn.text.find("👍") != std::string::npos) ||
+                       (!is_like && btn.text.find("👎") != std::string::npos);
+    if (target_bot == "oso") {
+        std::string pfx = is_like ? "like_" : "dislike_";
+        return btn.data.rfind(pfx, 0) == 0 || emoji_match;
+    }
+    if (target_bot == "true") {
+        std::string sub = is_like ? "yes" : "no";
+        return (btn.data.find("lynch_confirm") != std::string::npos && btn.data.find(sub) != std::string::npos) || emoji_match;
+    }
+    if (target_bot == "koto") {
+        std::string suf = is_like ? ":like" : ":dislike";
+        return (btn.data.size() >= suf.size() && btn.data.compare(btn.data.size() - suf.size(), suf.size(), suf) == 0) || emoji_match;
+    }
+    if (target_bot == "baku") {
+        std::string pfx = is_like ? "like:" : "dislike:";
+        return btn.data.rfind(pfx, 0) == 0 || emoji_match;
+    }
+    std::string key = is_like ? "like_" : "diss_";
+    return btn.data.find(key) != std::string::npos || emoji_match;
+}
+
 // ── .mlike / .mdis ───────────────────────────────────────────────────────────
 static void combat_or_bot_confirm(koto_ctx* ctx, const koto_api* api, const Settings& s, bool is_like, const std::string& target_bot) {
     long long arena = s.arena_id ? s.arena_id : api->chat_id(ctx);
     if (arena == 0) arena = api->chat_id(ctx);
     auto accounts = get_active_accounts(ctx, api, s);
 
-    api->c_reset(ctx);
-    api->c_text(ctx, ("⏳ Нажимаю " + (is_like ? std::string("👍") : std::string("👎")) + "...").c_str());
-    api->c_edit(ctx, 0);
-
     int target_msg_id = 0;
     std::string target_btn_data;
     long long rep_id = api->reply_msg_id ? api->reply_msg_id(ctx) : 0;
 
-    // Сканируем последние сообщения арены ОДИН РАЗ через историю основного клиента
-    char hbuf[65536];
-    int hlen = api->get_history_json ? api->get_history_json(ctx, arena, 0, 15, 0, hbuf, sizeof(hbuf)) : 0;
-    if (hlen > 0) {
-        auto msgs = parse_history_json(std::string(hbuf, hlen));
+    // Fast-path: если команда без reply и свежее сообщение с кнопками 👍/👎 уже в RAM-кэше арены — жмём сразу (0 сетевых запросов на историю!)
+    if (rep_id == 0) {
+        time_t now = std::time(nullptr);
+        std::lock_guard<std::mutex> lk(g_cache_mu);
+        if (g_lynch_cache.chat_id == arena && g_lynch_cache.msg_id > 0 &&
+            now >= g_lynch_cache.seen_at && (now - g_lynch_cache.seen_at) <= 60) {
+            for (const auto& btn : g_lynch_cache.buttons) {
+                if (match_confirm_button(btn, target_bot, is_like)) {
+                    target_msg_id = g_lynch_cache.msg_id;
+                    target_btn_data = btn.data;
+                    break;
+                }
+            }
+        }
+    }
 
-        // Если команда отправлена в ответ на сообщение бота, ищем сначала в нём
-        if (rep_id != 0) {
-            for (const auto& m : msgs) {
-                if (m.id == rep_id) {
-                    for (const auto& btn : m.buttons) {
-                        bool match = false;
-                        if (target_bot == "oso") {
-                            std::string pfx = is_like ? "like_" : "dislike_";
-                            if (btn.data.rfind(pfx, 0) == 0 || (is_like && btn.text.find("👍") != std::string::npos) || (!is_like && btn.text.find("👎") != std::string::npos)) match = true;
-                        } else if (target_bot == "true") {
-                            std::string sub = is_like ? "yes" : "no";
-                            if ((btn.data.find("lynch_confirm") != std::string::npos && btn.data.find(sub) != std::string::npos) ||
-                                (is_like && btn.text.find("👍") != std::string::npos) || (!is_like && btn.text.find("👎") != std::string::npos)) match = true;
-                        } else if (target_bot == "koto") {
-                            std::string suf = is_like ? ":like" : ":dislike";
-                            if ((btn.data.size() >= suf.size() && btn.data.compare(btn.data.size() - suf.size(), suf.size(), suf) == 0) ||
-                                (is_like && btn.text.find("👍") != std::string::npos) || (!is_like && btn.text.find("👎") != std::string::npos)) match = true;
-                        } else if (target_bot == "baku") {
-                            std::string pfx = is_like ? "like:" : "dislike:";
-                            if (btn.data.rfind(pfx, 0) == 0 || (is_like && btn.text.find("👍") != std::string::npos) || (!is_like && btn.text.find("👎") != std::string::npos)) match = true;
-                        } else {
-                            std::string key = is_like ? "like_" : "diss_";
-                            if (btn.data.find(key) != std::string::npos || (is_like && btn.text.find("👍") != std::string::npos) || (!is_like && btn.text.find("👎") != std::string::npos)) match = true;
+    if (target_msg_id == 0) {
+        api->c_reset(ctx);
+        api->c_text(ctx, ("⏳ Нажимаю " + (is_like ? std::string("👍") : std::string("👎")) + "...").c_str());
+        api->c_edit(ctx, 0);
+
+        // Сканируем последние сообщения арены ОДИН РАЗ через историю основного клиента
+        char hbuf[65536];
+        int hlen = api->get_history_json ? api->get_history_json(ctx, arena, 0, 15, 0, hbuf, sizeof(hbuf)) : 0;
+        if (hlen > 0) {
+            auto msgs = parse_history_json(std::string(hbuf, hlen));
+
+            // Если команда отправлена в ответ на сообщение бота, ищем сначала в нём
+            if (rep_id != 0) {
+                for (const auto& m : msgs) {
+                    if (m.id == rep_id) {
+                        for (const auto& btn : m.buttons) {
+                            if (match_confirm_button(btn, target_bot, is_like)) {
+                                target_msg_id = m.id;
+                                target_btn_data = btn.data;
+                                break;
+                            }
                         }
-                        if (match) {
+                        break;
+                    }
+                }
+            }
+
+            // Если не реплай или в реплае кнопки не нашлись, ищем в последних сообщениях
+            if (target_msg_id == 0) {
+                for (const auto& m : msgs) {
+                    for (const auto& btn : m.buttons) {
+                        if (match_confirm_button(btn, target_bot, is_like)) {
                             target_msg_id = m.id;
                             target_btn_data = btn.data;
                             break;
                         }
                     }
-                    break;
+                    if (target_msg_id != 0) break;
                 }
-            }
-        }
-
-        // Если не реплай или в реплае кнопки не нашлись, ищем в последних сообщениях
-        if (target_msg_id == 0) {
-            for (const auto& m : msgs) {
-                for (const auto& btn : m.buttons) {
-                    bool match = false;
-                    if (target_bot == "oso") {
-                        std::string pfx = is_like ? "like_" : "dislike_";
-                        if (btn.data.rfind(pfx, 0) == 0 || (is_like && btn.text.find("👍") != std::string::npos) || (!is_like && btn.text.find("👎") != std::string::npos)) match = true;
-                    } else if (target_bot == "true") {
-                        std::string sub = is_like ? "yes" : "no";
-                        if ((btn.data.find("lynch_confirm") != std::string::npos && btn.data.find(sub) != std::string::npos) ||
-                            (is_like && btn.text.find("👍") != std::string::npos) || (!is_like && btn.text.find("👎") != std::string::npos)) match = true;
-                    } else if (target_bot == "koto") {
-                        std::string suf = is_like ? ":like" : ":dislike";
-                        if ((btn.data.size() >= suf.size() && btn.data.compare(btn.data.size() - suf.size(), suf.size(), suf) == 0) ||
-                            (is_like && btn.text.find("👍") != std::string::npos) || (!is_like && btn.text.find("👎") != std::string::npos)) match = true;
-                    } else {
-                        // Combat default
-                        std::string key = is_like ? "like_" : "diss_";
-                        if (btn.data.find(key) != std::string::npos || (is_like && btn.text.find("👍") != std::string::npos) || (!is_like && btn.text.find("👎") != std::string::npos)) match = true;
-                    }
-                    if (match) {
-                        target_msg_id = m.id;
-                        target_btn_data = btn.data;
-                        break;
-                    }
-                }
-                if (target_msg_id != 0) break;
             }
         }
     }
@@ -1642,12 +1760,20 @@ static void combat_or_bot_confirm(koto_ctx* ctx, const koto_api* api, const Sett
     int count = (int)accounts.size();
 
     api->c_reset(ctx);
-    api->c_text(ctx, ("✅ [MultiTool v1.3.11] Нажато " + (is_like ? std::string("👍") : std::string("👎")) + " с " + std::to_string(count) + " акк.").c_str());
+    api->c_text(ctx, ("✅ [MultiTool v" + std::string(MODULE_VERSION) + "] " + bot_display_label(target_bot) +
+                      ": нажато " + (is_like ? std::string("👍") : std::string("👎")) +
+                      " с " + std::to_string(count) + " акк.").c_str());
     api->c_edit(ctx, 0);
 }
 
-static std::string detect_target_bot(koto_ctx* ctx, const koto_api* api, const std::string& explicit_arg) {
-    if (!explicit_arg.empty()) return explicit_arg;
+static std::string detect_target_bot(koto_ctx* ctx, const koto_api* api, const Settings& s, const std::string& explicit_arg) {
+    if (!explicit_arg.empty()) {
+        std::string norm = normalize_bot_key(explicit_arg);
+        return norm.empty() ? explicit_arg : norm;
+    }
+    if (!s.active_bot.empty() && s.active_bot != "auto") {
+        return s.active_bot;
+    }
     char reg_bot_buf[128] = {0};
     int rlen = api->db_get ? api->db_get(ctx, "last_registered_bot", reg_bot_buf, sizeof(reg_bot_buf)) : 0;
     std::string reg_bot = (rlen > 0) ? to_lower(trim(reg_bot_buf)) : "";
@@ -1666,7 +1792,7 @@ static void cmd_mlike(koto_ctx* ctx, const koto_api* api) {
     Settings s = load_settings(ctx, api);
     if (!check_tourney(ctx, api, s)) return;
     const char* args_ptr = api->cmd_args(ctx);
-    std::string arg = detect_target_bot(ctx, api, args_ptr ? to_lower(trim(args_ptr)) : "");
+    std::string arg = detect_target_bot(ctx, api, s, args_ptr ? to_lower(trim(args_ptr)) : "");
     combat_or_bot_confirm(ctx, api, s, true, arg);
 }
 
@@ -1675,7 +1801,7 @@ static void cmd_mdis(koto_ctx* ctx, const koto_api* api) {
     Settings s = load_settings(ctx, api);
     if (!check_tourney(ctx, api, s)) return;
     const char* args_ptr = api->cmd_args(ctx);
-    std::string arg = detect_target_bot(ctx, api, args_ptr ? to_lower(trim(args_ptr)) : "");
+    std::string arg = detect_target_bot(ctx, api, s, args_ptr ? to_lower(trim(args_ptr)) : "");
     combat_or_bot_confirm(ctx, api, s, false, arg);
 }
 
@@ -2314,17 +2440,45 @@ static void cmd_mbaku(koto_ctx* ctx, const koto_api* api) {
 // ════════════════════════════════════════════════════════════════════════════
 
 static int on_watch(koto_ctx* ctx, const koto_api* api) {
-    Settings s = load_settings(ctx, api);
+    const char* txt_ptr = api->msg_text(ctx);
     long long cur_chat = api->chat_id(ctx);
+    std::string text = (txt_ptr && *txt_ptr) ? std::string(txt_ptr) : std::string();
+
+    bool is_alive_list  = !text.empty() && text.find("Живые игроки:") != std::string::npos;
+    bool is_combat_vote = !text.empty() && text.find("Кого бы хотел убить?") != std::string::npos;
+
+    Settings s = load_settings_fast(ctx, api);
+    bool in_arena = (s.arena_id != 0 && cur_chat == s.arena_id);
+
+    // 0. Безопасное кэширование свежих кнопок 👍/👎 (линч) в арене для мгновенного .mlike / .mdis
+    if (in_arena && !is_alive_list && !is_combat_vote && api->msg_buttons_json) {
+        char bbuf[8192];
+        int blen = api->msg_buttons_json(ctx, bbuf, sizeof(bbuf));
+        if (blen > 2) {
+            auto btns = parse_buttons_json(std::string(bbuf, blen));
+            bool has_confirm = false;
+            for (const auto& b : btns) {
+                if (b.text.find("👍") != std::string::npos || b.text.find("👎") != std::string::npos ||
+                    b.data.find("lynch_confirm") != std::string::npos ||
+                    b.data.rfind("like_", 0) == 0 || b.data.rfind("diss_", 0) == 0 ||
+                    b.data.rfind("like:", 0) == 0 || b.data.rfind("dislike:", 0) == 0) {
+                    has_confirm = true;
+                    break;
+                }
+            }
+            if (has_confirm) {
+                std::lock_guard<std::mutex> lk(g_cache_mu);
+                g_lynch_cache = { cur_chat, (int)api->msg_id(ctx), std::time(nullptr), std::move(btns) };
+            }
+        }
+    }
+
+    if (!is_alive_list && !is_combat_vote) return 0;
     if (!s.enabled_combat) return 0;
     if (s.arena_id != 0 && cur_chat != s.arena_id) return 0;
 
-    const char* txt_ptr = api->msg_text(ctx);
-    if (!txt_ptr || !*txt_ptr) return 0;
-    std::string text = txt_ptr;
-
     // 1. Определение своего цвета ("Живые игроки:")
-    if (text.find("Живые игроки:") != std::string::npos) {
+    if (is_alive_list) {
         auto accounts = get_active_accounts(ctx, api, s);
         size_t start = text.find("Живые игроки:");
         size_t end = text.find("Из них:");
@@ -2345,6 +2499,10 @@ static int on_watch(koto_ctx* ctx, const koto_api* api) {
                     if (is_same_player(acc.name, line)) {
                         std::string k = "combat_color_" + std::to_string(acc.uid);
                         api->db_set(ctx, k.c_str(), color.c_str());
+                        {
+                            std::lock_guard<std::mutex> lk(g_cache_mu);
+                            g_cached_colors[acc.uid] = color;
+                        }
                         if (acc.is_main) {
                             api->db_set(ctx, "my_combat_color", color.c_str());
                         }
@@ -2354,7 +2512,7 @@ static int on_watch(koto_ctx* ctx, const koto_api* api) {
         }
     }
     // 2. Голосование ("Кого бы хотел убить?")
-    else if (text.find("Кого бы хотел убить?") != std::string::npos) {
+    else if (is_combat_vote) {
         char bbuf[16384];
         int blen = api->msg_buttons_json ? api->msg_buttons_json(ctx, bbuf, sizeof(bbuf)) : 0;
         if (blen <= 0) return 0;
@@ -2372,19 +2530,23 @@ static int on_watch(koto_ctx* ctx, const koto_api* api) {
             else if (btn.text.find("🌚") != std::string::npos) black_btns.push_back(&btn);
         }
 
-        // Определяем команду каждого аккаунта
+        // Определяем команду каждого аккаунта (кнопки -> RAM-кэш -> БД fallback)
         std::map<long long, std::string> acc_colors;
         for (const auto& acc : accounts) {
             std::string c;
             std::string uid_str = std::to_string(acc.uid);
             for (const auto& btn : buttons) {
-                // Если callback_data содержит UID аккаунта или ник совпадает
                 if ((!btn.data.empty() && btn.data.find(uid_str) != std::string::npos) ||
                     is_same_player(acc.name, btn.text)) {
                     if (btn.text.find("🌝") != std::string::npos) c = "🌝";
                     else if (btn.text.find("🌚") != std::string::npos) c = "🌚";
                     break;
                 }
+            }
+            if (c.empty()) {
+                std::lock_guard<std::mutex> lk(g_cache_mu);
+                auto it = g_cached_colors.find(acc.uid);
+                if (it != g_cached_colors.end()) c = it->second;
             }
             if (c.empty()) {
                 char cbuf[32] = {0};
@@ -2489,14 +2651,16 @@ static const koto_command MAFIA_COMMANDS[] = {
     {"movesh",    cmd_movesh,    KOTO_LEVEL_TRUSTED, "Mafioso: голос за игрока через ЛС", "<ник/номер/UID/callback>"},
     {"mosh",      cmd_movesh,    KOTO_LEVEL_TRUSTED, "Mafioso: голос за игрока (алиас .movesh)", "<ник/номер/UID/callback>"},
     {"bpvote",    cmd_movesh,    KOTO_LEVEL_TRUSTED, "Mafioso: голос по callback/UID (алиас .movesh)", "<callback/UID/ник>"},
-    {"mvesh",     cmd_movesh,    KOTO_LEVEL_TRUSTED, "Mafioso: голос за игрока (алиас .movesh)", "<ник/номер/UID/callback>"},
     {"oso",       cmd_movesh,    KOTO_LEVEL_TRUSTED, "Mafioso: голос за игрока (алиас .movesh)", "<ник/номер/UID/callback>"}
 };
 
 // ── Обработчик нажатий inline-кнопок (on_callback) ───────────────────────────
 static void on_callback(koto_ctx* ctx, const koto_api* api) {
     const char* data_ptr = api->cb_data(ctx);
-    if (!data_ptr || strncmp(data_ptr, "mfz:", 4) != 0) return;
+    if (!data_ptr) return;
+    bool is_mfz  = (strncmp(data_ptr, "mfz:", 4) == 0);
+    bool is_mcfg = (strncmp(data_ptr, "mcfg:", 5) == 0);
+    if (!is_mfz && !is_mcfg) return;
 
     long long sender = api->sender_id ? api->sender_id(ctx) : 0;
     long long me = api->get_me ? api->get_me(ctx) : 0;
@@ -2512,26 +2676,89 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
     }
     std::string data = data_ptr;
 
-    if (data == "mfz:close") {
+    if (data == "mfz:close" || data == "mcfg:close") {
         api->cb_answer(ctx, "Закрыто", 0);
         api->delete_msg(ctx);
+        return;
+    }
+
+    if (data == "mcfg:open") {
+        Settings s = load_settings(ctx, api);
+        api->cb_answer(ctx, "Настройки", 0);
+        render_msettings(ctx, api, s);
+        api->c_edit(ctx, 0);
+        return;
+    }
+
+    if (data == "mcfg:freeze") {
+        Settings s = load_settings(ctx, api);
+        api->cb_answer(ctx, "Заморозка твинков", 0);
+        render_mfreeze(ctx, api, s);
+        api->c_edit(ctx, 0);
+        return;
+    }
+
+    if (data.rfind("mcfg:bot:", 0) == 0) {
+        std::string key = normalize_bot_key(data.substr(9));
+        if (key.empty()) key = "auto";
+        Settings s = load_settings(ctx, api);
+        s.active_bot = key;
+        if (key == "true") s.enabled_true = true;
+        save_settings(ctx, api, s);
+        api->cb_answer(ctx, ("Бот: " + bot_display_label(key)).c_str(), 0);
+        render_msettings(ctx, api, s);
+        api->c_edit(ctx, 0);
+        return;
+    }
+
+    if (data == "mcfg:combat") {
+        Settings s = load_settings(ctx, api);
+        s.enabled_combat = !s.enabled_combat;
+        save_settings(ctx, api, s);
+        api->cb_answer(ctx, s.enabled_combat ? "Combat авто-голос: ВКЛ ✅" : "Combat авто-голос: ВЫКЛ ❌", 0);
+        render_msettings(ctx, api, s);
+        api->c_edit(ctx, 0);
+        return;
+    }
+
+    if (data == "mcfg:human") {
+        Settings s = load_settings(ctx, api);
+        s.human_mode = !s.human_mode;
+        save_settings(ctx, api, s);
+        api->cb_answer(ctx, s.human_mode ? "Режим живых: ВКЛ ✅" : "Режим живых: ВЫКЛ ❌", 0);
+        render_msettings(ctx, api, s);
+        api->c_edit(ctx, 0);
         return;
     }
 
     if (data.rfind("mfz:toggle:", 0) == 0) {
         std::string target = data.substr(11);
         Settings s = load_settings(ctx, api);
-        bool now_frozen = false;
-        if (s.frozen_twins.count(target) > 0) {
+        auto accounts = get_all_accounts(ctx, api, s);
+
+        std::string display_name = target;
+        std::string alt_key;
+        for (const auto& a : accounts) {
+            std::string uid_s = std::to_string(a.uid);
+            if (target == uid_s || target == a.name) {
+                display_name = a.name;
+                alt_key = (target == uid_s) ? a.name : uid_s;
+                break;
+            }
+        }
+
+        bool was_frozen = (s.frozen_twins.count(target) > 0) ||
+                          (!alt_key.empty() && s.frozen_twins.count(alt_key) > 0);
+        bool now_frozen = !was_frozen;
+        if (was_frozen) {
             s.frozen_twins.erase(target);
-            now_frozen = false;
+            if (!alt_key.empty()) s.frozen_twins.erase(alt_key);
         } else {
             s.frozen_twins.insert(target);
-            now_frozen = true;
         }
         save_settings(ctx, api, s);
 
-        std::string toast = target + (now_frozen ? " заморожен ❄️" : " разморожен 🟢");
+        std::string toast = display_name + (now_frozen ? " заморожен ❄️" : " разморожен 🟢");
         api->cb_answer(ctx, toast.c_str(), 0);
 
         render_mfreeze(ctx, api, s);
@@ -2544,7 +2771,7 @@ static const koto_module MAFIA_MODULE = {
     KOTO_MODULE_ABI,
     MODULE_NAME,
     "Мафия Мульти-Тул — боевой комбайн для мафиозных ботов (Combat, TrueMafia, Baku, Koto, Mafioso).",
-    "1.4.0",
+    MODULE_VERSION,
     28, // min_host_version 28 (0.3.8+)
     0,
     MAFIA_COMMANDS,
@@ -2557,6 +2784,6 @@ static const koto_module MAFIA_MODULE = {
     "https://t.me/KoteModulesMint"
 };
 
-extern "C" const koto_module* koto_module_register(void) {
+extern "C" __attribute__((visibility("default"))) const koto_module* koto_module_register(void) {
     return &MAFIA_MODULE;
 }
