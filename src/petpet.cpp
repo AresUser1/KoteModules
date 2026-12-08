@@ -682,11 +682,11 @@ private:
 // ── Генерация petpet GIF (точная геометрия squish_box из petpet.plugin) ──────
 
 static bool render_petpet_gif(const RGBAImage& avatar_in, int resolution, int delay_ms,
-                              const std::string& out_path, std::string& err) {
-    if (avatar_in.empty()) { err = "пустое изображение"; return false; }
+                              const std::string& out_path, std::string& err, bool en) {
+    if (avatar_in.empty()) { err = en ? "empty image" : "пустое изображение"; return false; }
     const auto& src_hands = get_hand_frames();
     if (src_hands.size() != PETPET_FRAMES || src_hands[0].empty()) {
-        err = "не удалось декодировать встроенные кадры руки";
+        err = en ? "failed to decode built-in hand frames" : "не удалось декодировать встроенные кадры руки";
         return false;
     }
 
@@ -727,7 +727,7 @@ static bool render_petpet_gif(const RGBAImage& avatar_in, int resolution, int de
 
     TransparentGifEncoder enc;
     if (!enc.open(out_path, resolution, resolution, delay_ms, pal)) {
-        err = "не удалось создать файл GIF";
+        err = en ? "failed to create GIF file" : "не удалось создать файл GIF";
         return false;
     }
 
@@ -750,7 +750,7 @@ static bool render_petpet_gif(const RGBAImage& avatar_in, int resolution, int de
     }
 
     if (!enc.close()) {
-        err = "ошибка записи GIF";
+        err = en ? "GIF write error" : "ошибка записи GIF";
         return false;
     }
     return true;
@@ -816,8 +816,10 @@ static bool parse_numeric_id(const std::string& s, long long& out_id) {
 static bool fetch_peer_avatar(koto_ctx* ctx, const koto_api* api,
                               const std::string& username, long long user_id, long long chat_id,
                               const std::string& cache_dir, RGBAImage& out, std::string& err) {
+    bool en = koto_is_lang_en(ctx, api) != 0;
     if (!api || !api->host_call_json || !api->host_version || api->host_version(ctx) < 119) {
-        err = "для скачивания аватарок требуется KoteLoader 0.4.22+ (ответьте на фото/стикер или передайте URL)";
+        err = en ? "KoteLoader 0.4.22+ is required to download avatars (reply to a photo/sticker or pass a URL)"
+                 : "для скачивания аватарок требуется KoteLoader 0.4.22+ (ответьте на фото/стикер или передайте URL)";
         return false;
     }
     std::string tmp_path = cache_dir + "/av_" + std::to_string(std::time(nullptr))
@@ -832,31 +834,32 @@ static bool fetch_peer_avatar(koto_ctx* ctx, const koto_api* api,
     int n = api->host_call_json(ctx, "telegram.peer.avatar.v1", req_str.c_str(),
                                 resp_buf.data(), static_cast<int>(resp_buf.size()));
     if (n <= 0) {
-        err = "не удалось запросить аватарку у Telegram";
+        err = en ? "failed to request avatar from Telegram" : "не удалось запросить аватарку у Telegram";
         return false;
     }
     try {
         json r = json::parse(std::string(resp_buf.data(), static_cast<size_t>(std::min<int>(n, static_cast<int>(resp_buf.size()) - 1))));
         if (!r.value("ok", false)) {
             std::string code = r.value("error", std::string("unknown"));
-            if (code == "no_avatar") err = "у пользователя или чата нет аватарки";
-            else if (code == "peer_not_resolved") err = "не удалось найти пользователя";
-            else err = "ошибка загрузки аватарки (" + code + ")";
+            if (code == "no_avatar") err = en ? "user or chat has no avatar" : "у пользователя или чата нет аватарки";
+            else if (code == "peer_not_resolved") err = en ? "user not found" : "не удалось найти пользователя";
+            else err = (en ? "avatar download error (" : "ошибка загрузки аватарки (") + code + ")";
             return false;
         }
     } catch (...) {
-        err = "некорректный ответ сервиса аватарок";
+        err = en ? "invalid avatar service response" : "некорректный ответ сервиса аватарок";
         return false;
     }
     bool ok = decode_image_file(tmp_path, out);
     std::error_code ec;
     fs::remove(tmp_path, ec);
-    if (!ok) err = "не удалось декодировать файл аватарки";
+    if (!ok) err = en ? "failed to decode avatar file" : "не удалось декодировать файл аватарки";
     return ok;
 }
 
 static bool fetch_url_image(koto_ctx* ctx, const koto_api* api, const std::string& url,
                             const std::string& cache_dir, RGBAImage& out, std::string& err) {
+    bool en = koto_is_lang_en(ctx, api) != 0;
     std::string tmp_path = cache_dir + "/url_" + std::to_string(std::time(nullptr))
                          + "_" + std::to_string(g_seq.fetch_add(1)) + ".bin";
     if (api && api->download_file && api->download_file(ctx, url.c_str(), tmp_path.c_str()) != 0) {
@@ -872,7 +875,7 @@ static bool fetch_url_image(koto_ctx* ctx, const koto_api* api, const std::strin
             return true;
         }
     }
-    err = "не удалось загрузить картинку по ссылке";
+    err = en ? "failed to download image from URL" : "не удалось загрузить картинку по ссылке";
     return false;
 }
 
@@ -880,6 +883,7 @@ static bool fetch_url_image(koto_ctx* ctx, const koto_api* api, const std::strin
 
 static void cmd_petpet(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     std::string args = koto_utils::trim(api->cmd_args ? (api->cmd_args(ctx) ? api->cmd_args(ctx) : "") : "");
     long long cid = api->chat_id ? api->chat_id(ctx) : 0;
@@ -900,7 +904,7 @@ static void cmd_petpet(koto_ctx* ctx, const koto_api* api) {
     if (is_out) {
         api->c_reset(ctx);
         api->c_emoji(ctx, "⌛", EMO_HOURGLASS);
-        api->c_text(ctx, " Делаю petpet…");
+        api->c_text(ctx, en ? " Making petpet…" : " Делаю petpet…");
         api->c_edit(ctx, 0);
     }
 
@@ -923,7 +927,8 @@ static void cmd_petpet(koto_ctx* ctx, const koto_api* api) {
             if (target_id > 0) fetch_peer_avatar(ctx, api, "", target_id, 0, cache_dir, src_img, err);
             else fetch_peer_avatar(ctx, api, "", 0, target_id, cache_dir, src_img, err);
         } else {
-            err = "использование: .petpet [@user|id|url] — или ответом на фото/стикер/сообщение";
+            err = en ? "usage: .petpet [@user|id|url] — or reply to a photo/sticker/message"
+                     : "использование: .petpet [@user|id|url] — или ответом на фото/стикер/сообщение";
         }
     } else {
         // 2. Без аргумента: сначала медиа в реплае (если prefer_media=1), затем аватарка автора реплая, затем аватарка чата
@@ -942,7 +947,8 @@ static void cmd_petpet(koto_ctx* ctx, const koto_api* api) {
                 if (cid > 0) fetch_peer_avatar(ctx, api, "", cid, 0, cache_dir, src_img, err);
                 else fetch_peer_avatar(ctx, api, "", 0, cid, cache_dir, src_img, err);
             } else {
-                err = "нет картинки: ответьте на фото/стикер, укажите @user или URL";
+                err = en ? "no image: reply to a photo/sticker, specify @user or URL"
+                         : "нет картинки: ответьте на фото/стикер, укажите @user или URL";
             }
         }
     }
@@ -950,7 +956,7 @@ static void cmd_petpet(koto_ctx* ctx, const koto_api* api) {
     if (src_img.empty()) {
         api->c_reset(ctx);
         api->c_emoji(ctx, "❌", EMO_CROSS);
-        api->c_text(ctx, (" Не удалось сделать petpet: " + (err.empty() ? "нет подходящего изображения" : err)).c_str());
+        api->c_text(ctx, ((en ? " Failed to make petpet: " : " Не удалось сделать petpet: ") + (err.empty() ? (en ? "no suitable image" : "нет подходящего изображения") : err)).c_str());
         respond(ctx, api);
         return;
     }
@@ -960,14 +966,14 @@ static void cmd_petpet(koto_ctx* ctx, const koto_api* api) {
     bool ok = false;
     {
         std::lock_guard<std::mutex> lk(g_render_mtx);
-        ok = render_petpet_gif(src_img, resolution, delay_ms, out_path, err);
+        ok = render_petpet_gif(src_img, resolution, delay_ms, out_path, err, en);
     }
 
     if (!ok) {
         fs::remove(out_path, ec);
         api->c_reset(ctx);
         api->c_emoji(ctx, "❌", EMO_CROSS);
-        api->c_text(ctx, (" Ошибка рендера petpet: " + err).c_str());
+        api->c_text(ctx, ((en ? " Petpet render error: " : " Ошибка рендера petpet: ") + err).c_str());
         respond(ctx, api);
         return;
     }
@@ -998,29 +1004,29 @@ static const koto_command COMMANDS[] = {
         "petpet",
         &cmd_petpet,
         KOTO_LEVEL_TRUSTED,
-        "Сделать petpet GIF (рука гладит фото, стикер, аватарку или картинку по URL).",
-        "[@user|id|url] (или реплай)"
+        "[ru] Сделать petpet GIF (рука гладит фото, стикер, аватарку или картинку по URL). [en] Create a petpet GIF (hand petting a photo, sticker, avatar, or image URL).",
+        "[@user|id|url]"
     },
     {
         "петпет",
         &cmd_petpet,
         KOTO_LEVEL_TRUSTED,
-        "Алиас .petpet — сделать гифку, где рука гладит картинку или аватарку.",
-        "[@user|id|url] (или реплай)"
+        "[ru] Алиас .petpet — сделать гифку, где рука гладит картинку или аватарку. [en] Alias for .petpet — create a hand-petting GIF.",
+        "[@user|id|url]"
     }
 };
 
 static const koto_setting_field SETTINGS[] = {
-    {"delay",        "Задержка кадра (мс)",                KOTO_FIELD_CHOICE, "40",  "20,30,40,50,70,100"},
-    {"resolution",   "Разрешение гифки (px)",              KOTO_FIELD_CHOICE, "128", "64,128,256,512"},
-    {"prefer_media", "Брать фото/стикер из реплая",        KOTO_FIELD_BOOL,   "1",   nullptr},
-    {"reply",        "Отправлять гифку ответом на реплай", KOTO_FIELD_BOOL,   "1",   nullptr},
+    {"delay",        "[ru] Задержка кадра (мс) [en] Frame delay (ms)",                   KOTO_FIELD_CHOICE, "40",  "20,30,40,50,70,100"},
+    {"resolution",   "[ru] Разрешение гифки (px) [en] GIF resolution (px)",              KOTO_FIELD_CHOICE, "128", "64,128,256,512"},
+    {"prefer_media", "[ru] Брать фото/стикер из реплая [en] Use photo/sticker from reply", KOTO_FIELD_BOOL, "1",   nullptr},
+    {"reply",        "[ru] Отправлять гифку ответом на реплай [en] Send GIF as reply",   KOTO_FIELD_BOOL,   "1",   nullptr},
 };
 
 static const koto_module MODULE = {
     KOTO_MODULE_ABI,
     "petpet",
-    "Создаёт petpet GIF (рука гладит аватарку, фото, стикер WebP/.tgs или картинку по URL, by Kote).",
+    "[ru] Создаёт petpet GIF (рука гладит аватарку, фото, стикер WebP/.tgs или картинку по URL, by Kote). [en] Creates a petpet GIF (hand petting an avatar, photo, WebP/.tgs sticker, or image URL, by Kote).",
     MOD_VERSION,
     26,
     0,

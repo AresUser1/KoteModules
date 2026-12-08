@@ -30,11 +30,12 @@ static void send_res(koto_ctx* ctx, const koto_api* api) {
 // ── Command: .amnesty — разблокирует всех забаненных в текущем чате ─────────────
 void cmd_amnesty(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     int type = api->chat_type(ctx);
     if (type != KOTO_CHAT_GROUP && type != KOTO_CHAT_CHANNEL) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "🚫 Команда доступна только в супергруппах и каналах!", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "🚫 This command is only available in supergroups and channels!" : "🚫 Команда доступна только в супергруппах и каналах!", KOTO_ENT_BOLD);
         send_res(ctx, api);
         return;
     }
@@ -70,13 +71,13 @@ void cmd_amnesty(koto_ctx* ctx, const koto_api* api) {
 
     if (target_ids.empty()) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "ℹ️ Черный список чата пуст или укажите ID: .amnesty <id1> <id2>…", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "ℹ️ Chat ban list is empty, or specify IDs: .amnesty <id1> <id2>…" : "ℹ️ Черный список чата пуст или укажите ID: .amnesty <id1> <id2>…", KOTO_ENT_BOLD);
         send_res(ctx, api);
         return;
     }
 
     api->c_reset(ctx);
-    api->c_fmt(ctx, "♻️ Начинаю процесс амнистии в чате…", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? "♻️ Starting amnesty process in chat…" : "♻️ Начинаю процесс амнистии в чате…", KOTO_ENT_BOLD);
     send_res(ctx, api);
 
     int unbanned = 0;
@@ -88,7 +89,7 @@ void cmd_amnesty(koto_ctx* ctx, const koto_api* api) {
         }
         if ((i + 1) % 5 == 0 || i + 1 == target_ids.size()) {
             api->c_reset(ctx);
-            std::string progress = "♻️ Разбанено пользователей: " + std::to_string(unbanned) + "/" + std::to_string(target_ids.size());
+            std::string progress = std::string(en ? "♻️ Unbanned users: " : "♻️ Разбанено пользователей: ") + std::to_string(unbanned) + "/" + std::to_string(target_ids.size());
             api->c_fmt(ctx, progress.c_str(), KOTO_ENT_BOLD);
             send_res(ctx, api);
             std::this_thread::sleep_for(std::chrono::milliseconds(200));
@@ -96,7 +97,7 @@ void cmd_amnesty(koto_ctx* ctx, const koto_api* api) {
     }
 
     api->c_reset(ctx);
-    std::string done_text = "✅ Успешно! " + std::to_string(unbanned) + " пользователей разблокировано!";
+    std::string done_text = en ? ("✅ Success! " + std::to_string(unbanned) + " users unbanned!") : ("✅ Успешно! " + std::to_string(unbanned) + " пользователей разблокировано!");
     api->c_fmt(ctx, done_text.c_str(), KOTO_ENT_BOLD);
     send_res(ctx, api);
 }
@@ -104,6 +105,7 @@ void cmd_amnesty(koto_ctx* ctx, const koto_api* api) {
 // ── Command: .amnistia — разблокирует пользователей в ЛС ───────────────────────
 void cmd_amnistia(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_OWNER)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     std::vector<long long> target_ids;
     const char* raw_args = api->cmd_args(ctx);
@@ -122,7 +124,7 @@ void cmd_amnistia(koto_ctx* ctx, const koto_api* api) {
 
     if (target_ids.empty()) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "ℹ️ Укажите ID пользователей или ответьте на сообщение: .amnistia <id1> <id2>…", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "ℹ️ Specify user IDs or reply to a message: .amnistia <id1> <id2>…" : "ℹ️ Укажите ID пользователей или ответьте на сообщение: .amnistia <id1> <id2>…", KOTO_ENT_BOLD);
         send_res(ctx, api);
         return;
     }
@@ -137,7 +139,7 @@ void cmd_amnistia(koto_ctx* ctx, const koto_api* api) {
     }
 
     api->c_reset(ctx);
-    std::string done_text = "✅ Успешно! Разблокировано в ЛС: " + std::to_string(unbanned) + " пользователей.";
+    std::string done_text = en ? ("✅ Success! Unblocked in PM: " + std::to_string(unbanned) + " users.") : ("✅ Успешно! Разблокировано в ЛС: " + std::to_string(unbanned) + " пользователей.");
     api->c_fmt(ctx, done_text.c_str(), KOTO_ENT_BOLD);
     send_res(ctx, api);
 }

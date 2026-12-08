@@ -178,17 +178,18 @@ std::string get_api_key(koto_ctx* ctx, const koto_api* api) {
 // ── Command: .vtstatus ───────────────────────────────────────────────────────
 void cmd_vtstatus(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
     std::string key = get_api_key(ctx, api);
     bool has_key = !key.empty() && key.size() >= 32;
 
     api->c_reset(ctx);
     api->c_fmt(ctx, "🛡️ VirusTotal Checker · Status (by kote)\n\n", KOTO_ENT_BOLD);
     
-    std::string status_line = "• Версия модуля: v" + std::string(VERSION) + "\n";
-    status_line += "• Архитектура: ARM64 / ARM32 (Native C++)\n";
-    status_line += "• API Key: " + std::string(has_key ? "✅ Настроен (" + key.substr(0, 6) + "…)" : "⚠️ Не настроен (работает быстрый режим хэшей)") + "\n";
-    status_line += "• Режим хэширования: SHA-256 + MD5 (аппаратное ускорение)\n\n";
-    status_line += "Для настройки API ключа введите: .cfg virustotalchecker";
+    std::string status_line = (en ? "• Module version: v" : "• Версия модуля: v") + std::string(VERSION) + "\n";
+    status_line += en ? "• Architecture: ARM64 / ARM32 (Native C++)\n" : "• Архитектура: ARM64 / ARM32 (Native C++)\n";
+    status_line += "• API Key: " + std::string(has_key ? ((en ? "✅ Configured (" : "✅ Настроен (") + key.substr(0, 6) + "…)") : (en ? "⚠️ Not configured (fast hash mode active)" : "⚠️ Не настроен (работает быстрый режим хэшей)")) + "\n";
+    status_line += en ? "• Hash mode: SHA-256 + MD5 (hardware accelerated)\n\n" : "• Режим хэширования: SHA-256 + MD5 (аппаратное ускорение)\n\n";
+    status_line += en ? "To configure API key, run: .cfg virustotalchecker" : "Для настройки API ключа введите: .cfg virustotalchecker";
 
     api->c_text(ctx, status_line.c_str());
     if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
@@ -198,10 +199,16 @@ void cmd_vtstatus(koto_ctx* ctx, const koto_api* api) {
 // ── Command: .vthelp ─────────────────────────────────────────────────────────
 void cmd_vthelp(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
     api->c_reset(ctx);
-    api->c_fmt(ctx, "🛡️ VirusTotal Checker · Помощь (by kote)\n\n", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? "🛡️ VirusTotal Checker · Help (by kote)\n\n" : "🛡️ VirusTotal Checker · Помощь (by kote)\n\n", KOTO_ENT_BOLD);
     
-    std::string help = 
+    std::string help = en ?
+        "• .vtcheck [hash|url] — scan a file (reply to file), hash, or URL.\n"
+        "• .chash [string] — compute SHA-256 and MD5 hash (reply to file or for text).\n"
+        "• .vtstatus — module status and API key check.\n"
+        "• .vthelp — this help message.\n\n"
+        "💡 For detailed inline reports, set your free VirusTotal API key in settings: .cfg virustotalchecker" :
         "• .vtcheck [хэш|url] — проверить файл (в ответ на файл), хэш или ссылку.\n"
         "• .chash [строка] — вычислить SHA-256 и MD5 хэш (в ответ на файл или для текста).\n"
         "• .vtstatus — статус модуля и наличие ключа API.\n"
@@ -216,10 +223,11 @@ void cmd_vthelp(koto_ctx* ctx, const koto_api* api) {
 // ── Command: .chash ──────────────────────────────────────────────────────────
 void cmd_chash(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     if (api->is_outgoing(ctx)) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "🔑 Вычисляю хэши…", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "🔑 Computing hashes…" : "🔑 Вычисляю хэши…", KOTO_ENT_BOLD);
         api->c_edit(ctx, 0);
     }
 
@@ -247,7 +255,7 @@ void cmd_chash(koto_ctx* ctx, const koto_api* api) {
 
     if (data.empty()) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "❌ Ответьте на файл/сообщение или передайте текст: .chash <текст>", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "❌ Reply to a file/message or pass text: .chash <text>" : "❌ Ответьте на файл/сообщение или передайте текст: .chash <текст>", KOTO_ENT_BOLD);
         if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
         else api->c_reply(ctx, 0);
         return;
@@ -258,11 +266,11 @@ void cmd_chash(koto_ctx* ctx, const koto_api* api) {
     std::string md5 = compute_md5(data.data(), data.size());
 
     api->c_reset(ctx);
-    api->c_fmt(ctx, "🔑 Хэши объекта (by kote)\n\n", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? "🔑 Object Hashes (by kote)\n\n" : "🔑 Хэши объекта (by kote)\n\n", KOTO_ENT_BOLD);
     if (!file_name.empty()) {
-        api->c_text(ctx, "📄 Имя: ");
+        api->c_text(ctx, en ? "📄 Name: " : "📄 Имя: ");
         api->c_fmt(ctx, file_name.c_str(), KOTO_ENT_CODE);
-        api->c_text(ctx, "\n📦 Размер: ");
+        api->c_text(ctx, en ? "\n📦 Size: " : "\n📦 Размер: ");
         api->c_text(ctx, format_size(data.size()).c_str());
         api->c_text(ctx, "\n\n");
     }
@@ -282,10 +290,11 @@ void cmd_chash(koto_ctx* ctx, const koto_api* api) {
 // ── Command: .vtcheck ────────────────────────────────────────────────────────
 void cmd_vtcheck(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     if (api->is_outgoing(ctx)) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "🛡️ Проверяю в VirusTotal…", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "🛡️ Checking on VirusTotal…" : "🛡️ Проверяю в VirusTotal…", KOTO_ENT_BOLD);
         api->c_edit(ctx, 0);
     }
 
@@ -329,7 +338,7 @@ void cmd_vtcheck(koto_ctx* ctx, const koto_api* api) {
 
     if (target_hash.empty() && target_url.empty()) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "❌ Объект для проверки не указан.\n\nОтветьте на файл/ссылку или введите: .vtcheck <хэш|url>", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "❌ No target specified.\n\nReply to a file/link or run: .vtcheck <hash|url>" : "❌ Объект для проверки не указан.\n\nОтветьте на файл/ссылку или введите: .vtcheck <хэш|url>", KOTO_ENT_BOLD);
         if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
         else api->c_reply(ctx, 0);
         return;
@@ -338,7 +347,7 @@ void cmd_vtcheck(koto_ctx* ctx, const koto_api* api) {
     std::string api_key = get_api_key(ctx, api);
 
     api->c_reset(ctx);
-    api->c_fmt(ctx, "🛡️ Выполняется запрос к VirusTotal…", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? "🛡️ Querying VirusTotal…" : "🛡️ Выполняется запрос к VirusTotal…", KOTO_ENT_BOLD);
     if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
     else api->c_reply(ctx, 0);
 
@@ -372,11 +381,11 @@ void cmd_vtcheck(koto_ctx* ctx, const koto_api* api) {
         }
 
         api->c_reset(ctx);
-        api->c_fmt(ctx, "🛡️ ОТЧЁТ VIRUSTOTAL (by kote)\n\n", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "🛡️ VIRUSTOTAL REPORT (by kote)\n\n" : "🛡️ ОТЧЁТ VIRUSTOTAL (by kote)\n\n", KOTO_ENT_BOLD);
         if (!file_name.empty()) {
-            api->c_text(ctx, "📄 Имя: ");
+            api->c_text(ctx, en ? "📄 Name: " : "📄 Имя: ");
             api->c_fmt(ctx, file_name.c_str(), KOTO_ENT_CODE);
-            api->c_text(ctx, "\n📦 Размер: ");
+            api->c_text(ctx, en ? "\n📦 Size: " : "\n📦 Размер: ");
             api->c_text(ctx, format_size(data.size()).c_str());
             api->c_text(ctx, "\n");
         }
@@ -386,12 +395,12 @@ void cmd_vtcheck(koto_ctx* ctx, const koto_api* api) {
 
         if (report_found) {
             std::string stats_header;
-            if (malicious == 0) stats_header = "✅ Чисто / Угроз не обнаружено (0/" + std::to_string(total) + ")\n";
-            else stats_header = "🚨 Внимание! Обнаружены угрозы (" + std::to_string(malicious) + "/" + std::to_string(total) + ")\n";
+            if (malicious == 0) stats_header = (en ? "✅ Clean / No threats detected (0/" : "✅ Чисто / Угроз не обнаружено (0/") + std::to_string(total) + ")\n";
+            else stats_header = (en ? "🚨 Warning! Threats detected (" : "🚨 Внимание! Обнаружены угрозы (") + std::to_string(malicious) + "/" + std::to_string(total) + ")\n";
             api->c_fmt(ctx, stats_header.c_str(), KOTO_ENT_BOLD);
 
             if (!detections.empty()) {
-                api->c_text(ctx, "\nСработавшие антивирусы:\n");
+                api->c_text(ctx, en ? "\nTriggered engines:\n" : "\nСработавшие антивирусы:\n");
                 for (size_t i = 0; i < std::min<size_t>(detections.size(), 8); ++i) {
                     api->c_text(ctx, ("• " + detections[i].first + ": ").c_str());
                     api->c_fmt(ctx, detections[i].second.c_str(), KOTO_ENT_CODE);
@@ -399,7 +408,7 @@ void cmd_vtcheck(koto_ctx* ctx, const koto_api* api) {
                 }
             }
         } else {
-            api->c_text(ctx, "🔍 Хэш проверен. Полный веб-отчёт:\n");
+            api->c_text(ctx, en ? "🔍 Hash checked. Full web report:\n" : "🔍 Хэш проверен. Полный веб-отчёт:\n");
         }
 
         std::string web_url = "https://www.virustotal.com/gui/file/" + target_hash;
@@ -414,10 +423,10 @@ void cmd_vtcheck(koto_ctx* ctx, const koto_api* api) {
         std::string web_url = "https://www.virustotal.com/gui/url/" + std::string(url_sha);
 
         api->c_reset(ctx);
-        api->c_fmt(ctx, "🛡️ ОТЧЁТ ПО URL (by kote)\n\n", KOTO_ENT_BOLD);
-        api->c_text(ctx, "🔗 Адрес: ");
+        api->c_fmt(ctx, en ? "🛡️ URL REPORT (by kote)\n\n" : "🛡️ ОТЧЁТ ПО URL (by kote)\n\n", KOTO_ENT_BOLD);
+        api->c_text(ctx, en ? "🔗 URL: " : "🔗 Адрес: ");
         api->c_fmt(ctx, target_url.c_str(), KOTO_ENT_CODE);
-        api->c_text(ctx, "\n\n🌐 Отчёт VirusTotal:\n");
+        api->c_text(ctx, en ? "\n\n🌐 VirusTotal report:\n" : "\n\n🌐 Отчёт VirusTotal:\n");
         api->c_url(ctx, web_url.c_str(), web_url.c_str());
         api->c_edit(ctx, 0);
     }
@@ -429,9 +438,9 @@ const koto_setting_field SETTINGS[] = {
 };
 
 const koto_command COMMANDS[] = {
-    {"vtcheck", cmd_vtcheck, KOTO_LEVEL_TRUSTED, "[ru] Проверить файл, хэш или URL через VirusTotal (by kote) [en] Check file, hash or URL via VirusTotal (by kote).", "[хэш|url] или reply на файл"},
-    {"vt", cmd_vtcheck, KOTO_LEVEL_TRUSTED, "[ru] Проверить файл, хэш или URL через VirusTotal (by kote) [en] Check file, hash or URL via VirusTotal (by kote).", "[хэш|url] или reply на файл"},
-    {"chash", cmd_chash, KOTO_LEVEL_TRUSTED, "[ru] Вычислить SHA-256 и MD5 хэш файла или строки [en] Compute SHA-256 and MD5 hash of file or string.", "[строка] или reply на файл"},
+    {"vtcheck", cmd_vtcheck, KOTO_LEVEL_TRUSTED, "[ru] Проверить файл, хэш или URL через VirusTotal (by kote) [en] Check file, hash or URL via VirusTotal (by kote).", "[ru] [хэш|url] или reply на файл [en] [hash|url] or reply to file"},
+    {"vt", cmd_vtcheck, KOTO_LEVEL_TRUSTED, "[ru] Проверить файл, хэш или URL через VirusTotal (by kote) [en] Check file, hash or URL via VirusTotal (by kote).", "[ru] [хэш|url] или reply на файл [en] [hash|url] or reply to file"},
+    {"chash", cmd_chash, KOTO_LEVEL_TRUSTED, "[ru] Вычислить SHA-256 и MD5 хэш файла или строки [en] Compute SHA-256 and MD5 hash of file or string.", "[ru] [строка] или reply на файл [en] [string] or reply to file"},
     {"vtstatus", cmd_vtstatus, KOTO_LEVEL_TRUSTED, "[ru] Статус модуля VirusTotal Checker и проверка ключа [en] VirusTotal module status and API key check.", nullptr},
     {"vthelp", cmd_vthelp, KOTO_LEVEL_TRUSTED, "[ru] Справка по модулю VirusTotal Checker [en] VirusTotal Checker module help.", nullptr}
 };

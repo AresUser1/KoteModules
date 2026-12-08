@@ -1,11 +1,11 @@
-# Host Services — Kotogram / KoteLoader (Host versionCode 119)
+# Host Services — Kotogram / KoteLoader (Host versionCode 121)
 
-В KoteLoader и Kotogram архитектура C-ABI 3 расширяется версионируемыми системными сервисами хоста через функции `host_call_json` и `host_action_json` в структуре `koto_api`. Это позволяет модулям вызывать высокоуровневые операции MTProto (управление каналами, чтение розыгрышей, парсинг опросов, управление контактами, уникальные подарки, статистика подарков/Stars, поиск контактов и скачивание аватарок) без изменения бинарного ABI.
+В KoteLoader и Kotogram архитектура C-ABI 3 расширяется версионируемыми системными сервисами хоста через функции `host_call_json` и `host_action_json` в структуре `koto_api`. Это позволяет модулям вызывать высокоуровневые операции MTProto (сообщения, медиа, форумы, чаты, администрирование, папки, стикеры, сторис, инлайн-запросы, подарки/Stars, произвольные TL-методы, HTTP-клиент, таймеры и оверлей-панель) без изменения бинарного ABI.
 
-* **Текущая версия хоста:** `versionCode 119` (Kotogram v0.4.22+)
+* **Текущая версия хоста:** `versionCode 121` (Kotogram / KoteLoader v0.4.24+)
 * **Обратная совместимость:** ABI 3 полностью сохранён; старые модули работают без изменений.
-* **Gating совместимости:** Модули, использующие базовые сервисы, указывают `min_host_version=74`. Модули каналов и розыгрышей — `min_host_version=110`. Модули уникальных подарков — `min_host_version=111`. Модули сохранённых подарков и статистики Stars — `min_host_version=112`. Модули скачивания аватарок (`telegram.peer.avatar.v1`) — `min_host_version=119` (или проверяют `api->host_version(ctx) >= 119` в рантайме).
-* **Динамическая проверка:** Перед вызовом новых функций проверяйте `api->host_version(ctx) >= 119`.
+* **Gating совместимости:** Указывайте нужный `min_host_version` (`74` — базовые, `110` — каналы/розыгрыши, `111` — NFT-подарки, `112` — Stars/чаты/заявки, `119` — аватарки, `121` — расширенные MTProto-сервисы, `tl.invoke`, таймеры, оверлей-бар, `koto.chat_full.v1`) или проверяйте `api->host_version(ctx) >= 121` в рантайме.
+* **Динамическая проверка:** Перед вызовом новых функций проверяйте `koto::services::available(ctx, api, 121)`.
 
 ---
 
@@ -44,8 +44,8 @@ koto.host_action_json("telegram.channel.leave.v1", '{"channel_id":123456789}')
 Все методы обмениваются данными в формате JSON.
 - **Успех:** `{"schema": 1, "ok": true, ...}`
 - **Ошибка:** `{"schema": 1, "ok": false, "error": "код_ошибки"}`
-- Ограничение размера запроса: до 16 КиБ.
-- Ограничение размера ответа: до 256 КиБ.
+- Ограничение размера запроса: до **128 КиБ** (`service_request_limit`).
+- Ограничение размера ответа: до **1 МиБ** (`service_response_limit`).
 
 ---
 
@@ -79,6 +79,87 @@ koto.host_action_json("telegram.channel.leave.v1", '{"channel_id":123456789}')
 | **`telegram.chat.participants.v1`** | **112+** | `chat_id`, `offset`, `limit` (1..200) | Список участников супергруппы с датой вступления (`date`), ролью и флагами (`is_bot`, `deleted`) |
 | **`telegram.peer.avatar.v1`** | **119+** | `out_path` (путь сохранения JPEG), опционально `username` (`@user`/канал), `user_id` или `chat_id` (иначе текущий чат) | Скачивание аватарки пользователя/чата/канала через MTProto: `path`, `size` (или `error`: `no_avatar`, `avatar_download_failed`) |
 
+### 🆕 Новые читающие сервисы Host 121 (Kotogram v0.4.24+)
+
+#### Сообщения, медиа, опросы и черновики
+| Метод | C++ обёртка (`koto::services`) | Параметры запроса | Назначение / возвращаемые данные |
+| :--- | :--- | :--- | :--- |
+| `telegram.messages.search.v1` | `messages_search` | `chat_id`, `q`, `filter`, `from_id`, `limit`, `offset_id` | Поиск сообщений в чате по тексту/фильтру/автору |
+| `telegram.messages.search_global.v1` | `messages_search_global` | `q`, `limit`, `offset_rate`, `offset_id` | Глобальный поиск сообщений по всем чатам |
+| `telegram.messages.get.v1` | `messages_get` | `chat_id`, `ids` (`[id1, ...]`) | Получение конкретных сообщений по ID |
+| `telegram.messages.send.v1` | `messages_send` | `chat_id`, `text`, `parse_mode`, `reply_to_msg_id`, `top_msg_id`, `schedule_date`, `silent`, `noforwards`, `no_webpage`, `effect_id` | Расширенная отправка сообщения (в т.ч. в топик, отложенное, с эффектом) |
+| `telegram.messages.edit.v1` | `messages_edit` | `chat_id`, `msg_id`, `text`, `parse_mode`, `no_webpage` | Редактирование сообщения по `chat_id` и `msg_id` |
+| `telegram.messages.delete.v1` | `messages_delete` | `chat_id`, `ids` (`[...]`), `revoke` (bool) | Удаление списка сообщений |
+| `telegram.messages.forward.v1` | `messages_forward` | `from_chat_id`, `to_chat_id`, `ids`, `drop_author`, `drop_captions`, `silent`, `top_msg_id` | Пересылка сообщений (в т.ч. без автора / подписей / в топик) |
+| `telegram.messages.pin.v1` | `messages_pin` | `chat_id`, `msg_id`, `unpin`, `silent`, `pm_oneside` | Закрепление или открепление сообщения |
+| `telegram.messages.unpin_all.v1` | `messages_unpin_all` | `chat_id`, `topic_id` (опц.) | Открепление всех сообщений в чате / топике |
+| `telegram.messages.typing.v1` | `messages_typing` | `chat_id`, `action` (`typing`, `upload_photo`, `record_audio`, `cancel`, …), `top_msg_id` | Отправка статуса набора / действия в чат |
+| `telegram.messages.scheduled.v1` | `messages_scheduled` | `chat_id`, `action` (`list`/`send`/`delete`), `ids` | Просмотр, немедленная отправка или удаление отложенных сообщений |
+| `telegram.messages.translate.v1` | `messages_translate` | `text` (или `chat_id`+`ids`), `to_lang` (`"ru"`, `"en"`, …) | Встроенный перевод текста средствами Telegram MTProto |
+| `telegram.messages.transcribe.v1` | `messages_transcribe` | `chat_id`, `msg_id` | Расшифровка голосового / видеосообщения в текст |
+| `telegram.messages.views.v1` | `messages_views` | `chat_id`, `ids`, `increment` (bool) | Просмотры, пересылки и счётчики ответов по сообщениям |
+| `telegram.messages.read_receipts.v1` | `messages_read_receipts` | `chat_id`, `msg_id` | Список пользователей, прочитавших сообщение в группе |
+| `telegram.messages.replies.v1` | `messages_replies` | `chat_id`, `msg_id`, `limit` | Комментарии / тред ответов к сообщению |
+| `telegram.reactions.list.v1` | `reactions_list` | `chat_id`, `msg_id`, `limit` | Список пользователей и их реакций на сообщении |
+| `telegram.poll.vote.v1` | `poll_vote` | `chat_id`, `msg_id`, `options` (`[0, ...]`) | Голосование в опросе или викторине |
+| `telegram.drafts.set.v1` | `draft_set` | `chat_id`, `text`, `reply_to_msg_id`, `parse_mode` | Установка или очистка черновика в чате |
+| `telegram.saved.tags.v1` | `saved_tags` | `{}` | Список тегов реакций в «Избранном» (Saved Messages) |
+| `telegram.media.download.v1` | `media_download` | `chat_id`, `msg_id`, `out_path` | Скачивание медиа любого сообщения в файл |
+| `telegram.media.send.v1` | `media_send` | `chat_id`, `type` (`file`/`photo`/`video`/`audio`/`voice`/`gif`/`dice`/`location`/`contact`), `path`, `caption`, `parse_mode`, `spoiler`, `reply_to_msg_id`, `top_msg_id` | Универсальная отправка медиа, кубика (`dice`), геопозиции или контакта |
+| `telegram.media.save_ref.v1` | `media_save_ref` | `chat_id`, `msg_id`, `caption` | Сохранение ссылки-референса на медиа в Избранное |
+| `telegram.media.send_ref.v1` | `media_send_ref` | `to_chat_id`, `saved_msg_id`, `from_chat_id`, `caption`, `reply_to_msg_id`, `top_msg_id` | Повторная отправка медиа по сохранённому референсу без перезагрузки |
+
+#### Чаты, форумы, администрирование и папки
+| Метод | C++ обёртка (`koto::services`) | Параметры запроса | Назначение / возвращаемые данные |
+| :--- | :--- | :--- | :--- |
+| `telegram.chat.admins.v1` | `chat_admins` | `chat_id`, `limit` | Список администраторов чата и их прав/титулов |
+| `telegram.chat.admin_log.v1` | `chat_admin_log` | `chat_id`, `q`, `limit` | Журнал недавних действий администраторов (Admin Log) |
+| `telegram.chat.admin_promote.v1` | `chat_admin_promote` | `chat_id`, `user_id`, права `change_info`, `post_messages`, `ban_users`, …, `rank` | Назначение/снятие администратора и выдача прав |
+| `telegram.chat.ban.v1` | `chat_ban` | `chat_id`, `user_id`, `until_date`, флаги ограничений (`view_messages`, `send_messages`, …) | Бан / мут / снятие ограничений в супергруппе |
+| `telegram.chat.edit.v1` | `chat_edit` | `chat_id`, `title`, `about`, `noforwards` | Изменение названия, описания и защиты от пересылки чата |
+| `telegram.chat.edit_rank.v1` | `chat_edit_rank` | `chat_id`, `user_id`, `rank` | Изменение кастомного титула (ранга) администратора |
+| `telegram.chat.boosts.v1` | `chat_boosts` | `chat_id` | Список бустов и уровень буста канала/чата |
+| `telegram.chat.invites.v1` | `chat_invites` | `chat_id`, `action` (`list`/`revoke`/`delete`), `link` | Управление пригласительными ссылками чата |
+| `telegram.chat.invite_check.v1` | `chat_invite_check` | `link` / `hash` | Проверка invite-ссылки без вступления (`chatInvite`) |
+| `telegram.chat.common.v1` | `chat_common` | `user_id`, `limit` | Общие чаты с пользователем |
+| `telegram.chat.add_user.v1` | `chat_add_user` | `chat_id`, `user_id`, `fwd_limit` | Приглашение пользователя в группу/канал |
+| `telegram.chat.similar.v1` | `chat_similar` | `chat_id` (опц.) | Похожие каналы (`channels.getChannelRecommendations`) |
+| `telegram.chat.set_auto_delete.v1` | `chat_set_auto_delete` | `chat_id`, `period` (сек, `0` = выкл) | Настройка таймера автоудаления сообщений (TTL) |
+| `telegram.chat.toggle_noforwards.v1` | `chat_toggle_noforwards` | `chat_id`, `enabled` (bool) | Включение/отключение защиты контента от пересылки |
+| `telegram.forum.topics.v1` | `forum_topics` | `chat_id`, `q`, `limit` | Список топиков (тем) форума |
+| `telegram.forum.create_topic.v1` | `forum_create_topic` | `chat_id`, `title`, `icon_emoji_id` | Создание нового топика в форуме |
+| `telegram.folders.list.v1` | `folders_list` | `{}` | Список пользовательских папок (Dialog Filters) |
+| `telegram.dialog.manage.v1` | `dialog_manage` | `chat_id`, `archive`, `mute_until`, `pin`, `mark_unread` | Архивация, глушение, закрепление и пометка непрочитанным |
+
+#### Пользователи, контакты, стикеры, сторис, инлайн и профиль
+| Метод | C++ обёртка (`koto::services`) | Параметры запроса | Назначение / возвращаемые данные |
+| :--- | :--- | :--- | :--- |
+| `telegram.peer.resolve.v1` | `peer_resolve` | `target` (`@username`, `t.me/...`, числовой ID) | Резолв юзернейма/ссылки/ID в нормализованный `id`, `type`, `peer` |
+| `telegram.user.photos.v1` | `user_photos` | `user_id`, `limit` | Список фото профиля пользователя |
+| `telegram.contacts.list.v1` | `contacts_list` | `{}` | Полный список контактов аккаунта |
+| `telegram.blocked.list.v1` | `blocked_list` | `offset`, `limit` | Список заблокированных пользователей |
+| `telegram.stickers.set.v1` | `stickers_set` | `short_name` | Получение стикерпака по короткому имени |
+| `telegram.stickers.search.v1` | `stickers_search` | `q` | Поиск стикерпаков |
+| `telegram.stickers.my.v1` | `stickers_my` | `{}` | Список установленных стикерпаков пользователя |
+| `telegram.stories.list.v1` | `stories_list` | `chat_id` / `user_id` | Активные сторис пользователя или канала |
+| `telegram.inline.query.v1` | `inline_query` | `bot`, `query`, `chat_id`, `offset` | Выполнение inline-запроса к боту (`messages.getInlineBotResults`) |
+| `telegram.account.birthday.v1` | `account_birthday` | `day`, `month`, `year` (опц.) | Обновление даты рождения в профиле |
+| `telegram.account.personal_channel.v1` | `account_personal_channel` | `chat_id` (или `clear: true`) | Привязка или отвязка личного канала в профиле |
+
+#### Системные сервисы Kotogram, HTTP и Raw TL
+| Метод | C++ обёртка (`koto::services`) | Параметры запроса | Назначение / возвращаемые данные |
+| :--- | :--- | :--- | :--- |
+| `telegram.tl.invoke.v1` | `tl_invoke` | `method` (имя TL-метода), `params` (JSON) | Прямой вызов произвольного TL-метода MTProto с JSON-сериализацией |
+| `http.request.v1` | `http_request` | `method` (`GET`/`POST`/`PUT`/`DELETE`…), `url`, `headers`, `body`, `timeout_ms` | Полноценный HTTP-клиент со статус-кодом, заголовками и телом ответа |
+| `koto.msg_meta.v1` | `msg_meta` | `{}` | Полные метаданные текущего сообщения (`topic_id`, `fwd_from`, `media`, `reactions`, `views`, `is_service`, …) |
+| `koto.reply_meta.v1` | `reply_meta` | `{}` | Полные метаданные сообщения, на которое дан reply |
+| `koto.chat_full.v1` | `chat_full` | `chat_id` (опц.), `account_id` (опц., ID твинка) | Полная информация о чате с поддержкой запроса от имени выбранного твинка (таймаут 15с) |
+| `koto.timer.set.v1` | `timer_set` | `id`, `interval_ms`, `repeat` (bool) | Создание одноразового или периодического таймера модуля (вызывает `on_timer`) |
+| `koto.timer.cancel.v1` | `timer_cancel` | `id` | Отмена таймера модуля по `id` |
+| `koto.overlay_bar.v1` | `overlay_bar` | `action` (`show`/`hide`/`toggle`/`state`), опц. `title`, `buttons` | Управление плавающей панелью быстрого доступа поверх экрана (Combat/Overlay Bar) |
+
+> **Примечание по кэшированию пользователей (Host 121+):** функции `api->user_username` и `api->user_full_json` теперь автоматически используют механизм **stale-while-revalidate** для всех модулей (включая сторонние): закэшированные пользователи возвращаются за 0 мс, а устаревшие записи (>5 мин) обновляются в фоне без блокировки обработчика.
+
 ---
 
 ## ⚡ Действия-интенты (`host_action_json`)
@@ -97,7 +178,10 @@ koto.host_action_json("telegram.channel.leave.v1", '{"channel_id":123456789}')
 | `telegram.contact.delete.v1`| 87+ | `user_id` | Удаление пользователя из контактов |
 | `telegram.poll.send.v1` | 87+ | `peer` / `chat_id`, `question`, `answers`, `quiz`, `correct_id` | Создание и отправка опроса / викторины |
 | `telegram.delme.v1` | 87+ | `peer` / `chat_id`, `limit` | Массовое удаление своих сообщений |
-| `telegram.invite.edit.v1` | 87+ | `chat_id`, `link`, `revoked: true` | Отзыв invite-ссылки чата |
+| `telegram.invite.edit.v1` / `chat.revoke_invite` | 87+ | `chat_id`, `link`, `revoked: true` | Отзыв invite-ссылки чата |
+| `telegram.chat.default_rights.v1` | 112+ | `chat_id`, `closed` (bool) или флаги `send_*`, `until_date` | Асинхронное изменение прав участников чата по умолчанию |
+| `telegram.chat.slowmode.v1` | 112+ | `chat_id`, `seconds` (`0..3600`) | Асинхронное включение/отключение Slow Mode |
+| `telegram.join_requests.resolve_all.v1` | 112+ | `chat_id`, `approved` (bool), `link` (опц.) | Асинхронное массовое одобрение/отклонение заявок на вступление |
 
 ---
 

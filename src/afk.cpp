@@ -133,10 +133,11 @@ static bool del_exemption(koto_ctx* ctx, const koto_api* api, long long id) {
 // ── Команда: .afk [причина] ───────────────────────────────────────────────────
 
 static void cmd_afk(koto_ctx* ctx, const koto_api* api) {
+    bool en = koto_is_lang_en(ctx, api) != 0;
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) {
         api->c_reset(ctx);
         api->c_emoji(ctx, "❌", EMOJI_ERROR);
-        api->c_fmt(ctx, " Доступ запрещен.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " Access denied." : " Доступ запрещен.", KOTO_ENT_BOLD);
         send_result(ctx, api);
         return;
     }
@@ -156,16 +157,16 @@ static void cmd_afk(koto_ctx* ctx, const koto_api* api) {
 
         api->c_reset(ctx);
         api->c_emoji(ctx, "😴", EMOJI_SLEEP);
-        api->c_fmt(ctx, " Сейчас я в AFK\n", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " I am currently AFK\n" : " Сейчас я в AFK\n", KOTO_ENT_BOLD);
         api->c_emoji(ctx, "🌀", EMOJI_TIME);
-        api->c_text(ctx, " Был в сети ");
+        api->c_text(ctx, en ? " Last seen " : " Был в сети ");
         api->c_fmt(ctx, diff_str.c_str(), KOTO_ENT_CODE);
-        api->c_text(ctx, " назад");
+        api->c_text(ctx, en ? " ago" : " назад");
 
         if (state_len > 0 && strcmp(state_buf, "1") != 0) {
             api->c_text(ctx, "\n");
             api->c_emoji(ctx, "✏️", EMOJI_REASON);
-            api->c_fmt(ctx, " Причина: ", KOTO_ENT_BOLD);
+            api->c_fmt(ctx, en ? " Reason: " : " Причина: ", KOTO_ENT_BOLD);
             api->c_fmt(ctx, state_buf, KOTO_ENT_ITALIC);
         }
         send_result(ctx, api);
@@ -179,12 +180,12 @@ static void cmd_afk(koto_ctx* ctx, const koto_api* api) {
 
     api->c_reset(ctx);
     api->c_emoji(ctx, "✅", EMOJI_ON);
-    api->c_fmt(ctx, " Вы успешно вошли в AFK режим!", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? " You have entered AFK mode!" : " Вы успешно вошли в AFK режим!", KOTO_ENT_BOLD);
 
     if (!reason.empty()) {
         api->c_text(ctx, "\n");
         api->c_emoji(ctx, "✏️", EMOJI_REASON);
-        api->c_fmt(ctx, " Причина: ", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " Reason: " : " Причина: ", KOTO_ENT_BOLD);
         api->c_fmt(ctx, reason.c_str(), KOTO_ENT_ITALIC);
     }
     send_result(ctx, api);
@@ -193,10 +194,11 @@ static void cmd_afk(koto_ctx* ctx, const koto_api* api) {
 // ── Команда: .unafk ───────────────────────────────────────────────────────────
 
 static void cmd_unafk(koto_ctx* ctx, const koto_api* api) {
+    bool en = koto_is_lang_en(ctx, api) != 0;
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) {
         api->c_reset(ctx);
         api->c_emoji(ctx, "❌", EMOJI_ERROR);
-        api->c_fmt(ctx, " Доступ запрещен.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " Access denied." : " Доступ запрещен.", KOTO_ENT_BOLD);
         send_result(ctx, api);
         return;
     }
@@ -209,20 +211,20 @@ static void cmd_unafk(koto_ctx* ctx, const koto_api* api) {
     api->db_set(ctx, "state", "0");
     api->db_set_int(ctx, "time", 0);
 
-    std::string diff_str = (start_time > 0) ? format_time_diff(start_time) : "неизвестно";
+    std::string diff_str = (start_time > 0) ? format_time_diff(start_time) : (en ? "unknown" : "неизвестно");
 
     api->c_reset(ctx);
     api->c_emoji(ctx, "✅", EMOJI_OFF);
-    api->c_fmt(ctx, " Вы успешно вышли из AFK режима!", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? " You have left AFK mode!" : " Вы успешно вышли из AFK режима!", KOTO_ENT_BOLD);
     api->c_text(ctx, "\n\n");
     api->c_emoji(ctx, "🌀", EMOJI_TIME);
-    api->c_fmt(ctx, " Отсутствовал: ", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? " Away for: " : " Отсутствовал: ", KOTO_ENT_BOLD);
     api->c_fmt(ctx, diff_str.c_str(), KOTO_ENT_CODE);
 
     if (state_len > 0 && strcmp(state_buf, "1") != 0 && strcmp(state_buf, "0") != 0) {
         api->c_text(ctx, "\n");
         api->c_emoji(ctx, "✏️", EMOJI_REASON);
-        api->c_fmt(ctx, " Причина: ", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " Reason: " : " Причина: ", KOTO_ENT_BOLD);
         api->c_fmt(ctx, state_buf, KOTO_ENT_ITALIC);
     }
     send_result(ctx, api);
@@ -231,10 +233,11 @@ static void cmd_unafk(koto_ctx* ctx, const koto_api* api) {
 // ── Команда: .afkexc <add/del/list> [user/id] ─────────────────────────────────
 
 static void cmd_afkexc(koto_ctx* ctx, const koto_api* api) {
+    bool en = koto_is_lang_en(ctx, api) != 0;
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) {
         api->c_reset(ctx);
         api->c_emoji(ctx, "❌", EMOJI_ERROR);
-        api->c_fmt(ctx, " Доступ запрещен.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " Access denied." : " Доступ запрещен.", KOTO_ENT_BOLD);
         send_result(ctx, api);
         return;
     }
@@ -253,7 +256,7 @@ static void cmd_afkexc(koto_ctx* ctx, const koto_api* api) {
     if (tokens.empty()) {
         api->c_reset(ctx);
         api->c_emoji(ctx, "❌", EMOJI_ERROR);
-        api->c_text(ctx, " Использование: .afkexc <add/del/list> [user/id]");
+        api->c_text(ctx, en ? " Usage: .afkexc <add/del/list> [user/id]" : " Использование: .afkexc <add/del/list> [user/id]");
         send_result(ctx, api);
         return;
     }
@@ -266,9 +269,9 @@ static void cmd_afkexc(koto_ctx* ctx, const koto_api* api) {
         api->c_reset(ctx);
         api->c_emoji(ctx, "📋", EMOJI_LIST);
         if (list.empty()) {
-            api->c_text(ctx, " Список исключений пуст.");
+            api->c_text(ctx, en ? " Exemptions list is empty." : " Список исключений пуст.");
         } else {
-            api->c_fmt(ctx, " Список исключений AFK:\n", KOTO_ENT_BOLD);
+            api->c_fmt(ctx, en ? " AFK exemptions list:\n" : " Список исключений AFK:\n", KOTO_ENT_BOLD);
             for (long long id : list) {
                 std::string item = "• ID: " + std::to_string(id) + "\n";
                 api->c_fmt(ctx, item.c_str(), KOTO_ENT_CODE);
@@ -280,7 +283,7 @@ static void cmd_afkexc(koto_ctx* ctx, const koto_api* api) {
 
     // Определяем цель
     long long target_id = 0;
-    std::string target_name = "Текущий чат";
+    std::string target_name = en ? "Current chat" : "Текущий чат";
 
     long long r_sid = api->reply_sender_id(ctx);
     if (r_sid != 0) {
@@ -317,7 +320,7 @@ static void cmd_afkexc(koto_ctx* ctx, const koto_api* api) {
     if (target_id == 0) {
         api->c_reset(ctx);
         api->c_emoji(ctx, "❌", EMOJI_ERROR);
-        api->c_text(ctx, " Не удалось определить цель (пользователя или чат).");
+        api->c_text(ctx, en ? " Could not identify target (user or chat)." : " Не удалось определить цель (пользователя или чат).");
         send_result(ctx, api);
         return;
     }
@@ -326,13 +329,13 @@ static void cmd_afkexc(koto_ctx* ctx, const koto_api* api) {
         if (!add_exemption(ctx, api, target_id)) {
             api->c_reset(ctx);
             api->c_emoji(ctx, "❌", EMOJI_ERROR);
-            api->c_text(ctx, (" " + target_name + " уже в исключениях.").c_str());
+            api->c_text(ctx, (" " + target_name + (en ? " is already in exemptions." : " уже в исключениях.")).c_str());
             send_result(ctx, api);
             return;
         }
         api->c_reset(ctx);
         api->c_emoji(ctx, "🛡", EMOJI_SHIELD);
-        api->c_fmt(ctx, (" " + target_name + " добавлен в исключения AFK.").c_str(), KOTO_ENT_BOLD);
+        api->c_fmt(ctx, (" " + target_name + (en ? " added to AFK exemptions." : " добавлен в исключения AFK.")).c_str(), KOTO_ENT_BOLD);
         send_result(ctx, api);
         return;
     }
@@ -341,30 +344,31 @@ static void cmd_afkexc(koto_ctx* ctx, const koto_api* api) {
         if (!del_exemption(ctx, api, target_id)) {
             api->c_reset(ctx);
             api->c_emoji(ctx, "❌", EMOJI_ERROR);
-            api->c_text(ctx, (" " + target_name + " не найден в исключениях.").c_str());
+            api->c_text(ctx, (" " + target_name + (en ? " not found in exemptions." : " не найден в исключениях.")).c_str());
             send_result(ctx, api);
             return;
         }
         api->c_reset(ctx);
         api->c_emoji(ctx, "🗑", EMOJI_STATUS_OFF);
-        api->c_fmt(ctx, (" " + target_name + " удален из исключений AFK.").c_str(), KOTO_ENT_BOLD);
+        api->c_fmt(ctx, (" " + target_name + (en ? " removed from AFK exemptions." : " удален из исключений AFK.")).c_str(), KOTO_ENT_BOLD);
         send_result(ctx, api);
         return;
     }
 
     api->c_reset(ctx);
     api->c_emoji(ctx, "❌", EMOJI_ERROR);
-    api->c_text(ctx, " Неизвестное действие. Доступно: add, del, list.");
+    api->c_text(ctx, en ? " Unknown action. Available: add, del, list." : " Неизвестное действие. Доступно: add, del, list.");
     send_result(ctx, api);
 }
 
 // ── Команда: .setstatus (добавляет ' || AFK' к фамилии/имени профиля) ─────────
 
 static void cmd_setstatus(koto_ctx* ctx, const koto_api* api) {
+    bool en = koto_is_lang_en(ctx, api) != 0;
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) {
         api->c_reset(ctx);
         api->c_emoji(ctx, "❌", EMOJI_ERROR);
-        api->c_fmt(ctx, " Доступ запрещен.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " Access denied." : " Доступ запрещен.", KOTO_ENT_BOLD);
         send_result(ctx, api);
         return;
     }
@@ -387,7 +391,7 @@ static void cmd_setstatus(koto_ctx* ctx, const koto_api* api) {
     if (s_lname.find(suffix) != std::string::npos || s_fname.find(suffix) != std::string::npos) {
         api->c_reset(ctx);
         api->c_emoji(ctx, "❌", EMOJI_ERROR);
-        api->c_text(ctx, " Статус уже установлен.");
+        api->c_text(ctx, en ? " Status is already set." : " Статус уже установлен.");
         send_result(ctx, api);
         return;
     }
@@ -404,17 +408,18 @@ static void cmd_setstatus(koto_ctx* ctx, const koto_api* api) {
 
     api->c_reset(ctx);
     api->c_emoji(ctx, "🦋", EMOJI_STATUS_ON);
-    api->c_fmt(ctx, " Статус успешно установлен!", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? " Status set successfully!" : " Статус успешно установлен!", KOTO_ENT_BOLD);
     send_result(ctx, api);
 }
 
 // ── Команда: .removestatus (убирает ' || AFK') ───────────────────────────────
 
 static void cmd_removestatus(koto_ctx* ctx, const koto_api* api) {
+    bool en = koto_is_lang_en(ctx, api) != 0;
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) {
         api->c_reset(ctx);
         api->c_emoji(ctx, "❌", EMOJI_ERROR);
-        api->c_fmt(ctx, " Доступ запрещен.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " Access denied." : " Доступ запрещен.", KOTO_ENT_BOLD);
         send_result(ctx, api);
         return;
     }
@@ -451,11 +456,11 @@ static void cmd_removestatus(koto_ctx* ctx, const koto_api* api) {
         }
         api->c_reset(ctx);
         api->c_emoji(ctx, "🗑", EMOJI_STATUS_OFF);
-        api->c_fmt(ctx, " Статус успешно удален!", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " Status removed successfully!" : " Статус успешно удален!", KOTO_ENT_BOLD);
     } else {
         api->c_reset(ctx);
         api->c_emoji(ctx, "❌", EMOJI_ERROR);
-        api->c_text(ctx, " Статус не найден.");
+        api->c_text(ctx, en ? " Status not found." : " Статус не найден.");
     }
     send_result(ctx, api);
 }
@@ -554,18 +559,19 @@ static int on_watch(koto_ctx* ctx, const koto_api* api) {
 
     long long start_time = api->db_get_int(ctx, "time", now);
     std::string diff_str = format_time_diff(start_time);
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     api->c_reset(ctx);
     api->c_emoji(ctx, "😴", EMOJI_SLEEP);
-    api->c_fmt(ctx, " Сейчас я в AFK\n", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? " I am currently AFK\n" : " Сейчас я в AFK\n", KOTO_ENT_BOLD);
     api->c_emoji(ctx, "🌀", EMOJI_TIME);
-    api->c_text(ctx, " Был в сети ");
+    api->c_text(ctx, en ? " Last seen " : " Был в сети ");
     api->c_fmt(ctx, diff_str.c_str(), KOTO_ENT_CODE);
-    api->c_text(ctx, " назад\n");
+    api->c_text(ctx, en ? " ago\n" : " назад\n");
 
     if (state_len > 0 && strcmp(state_buf, "1") != 0 && strcmp(state_buf, "0") != 0) {
         api->c_emoji(ctx, "✏️", EMOJI_REASON);
-        api->c_fmt(ctx, " Причина: ", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " Reason: " : " Причина: ", KOTO_ENT_BOLD);
         api->c_fmt(ctx, state_buf, KOTO_ENT_ITALIC);
     }
 
@@ -580,35 +586,35 @@ static const koto_command COMMANDS[] = {
         "afk",
         cmd_afk,
         KOTO_LEVEL_TRUSTED,
-        "Включить режим AFK или посмотреть статус",
-        "[причина]"
+        "[ru] Включить режим AFK или посмотреть статус [en] Enable AFK mode or check status",
+        "[reason]"
     },
     {
         "unafk",
         cmd_unafk,
         KOTO_LEVEL_TRUSTED,
-        "Выключить режим AFK",
+        "[ru] Выключить режим AFK [en] Disable AFK mode",
         ""
     },
     {
         "afkexc",
         cmd_afkexc,
         KOTO_LEVEL_TRUSTED,
-        "Управление исключениями AFK (add/del/list)",
+        "[ru] Управление исключениями AFK (add/del/list) [en] Manage AFK exemptions (add/del/list)",
         "<add/del/list> [user/id]"
     },
     {
         "setstatus",
         cmd_setstatus,
         KOTO_LEVEL_TRUSTED,
-        "Добавить метку ' || AFK' к фамилии/имени профиля",
+        "[ru] Добавить метку ' || AFK' к фамилии/имени профиля [en] Append ' || AFK' to your profile name",
         ""
     },
     {
         "removestatus",
         cmd_removestatus,
         KOTO_LEVEL_TRUSTED,
-        "Убрать метку ' || AFK' из профиля",
+        "[ru] Убрать метку ' || AFK' из профиля [en] Remove ' || AFK' from your profile name",
         ""
     }
 };
@@ -616,7 +622,7 @@ static const koto_command COMMANDS[] = {
 static const koto_setting_field SETTINGS[] = {
     {
         "cooldown_sec",
-        "Кулдаун ответа в чате (секунды)",
+        "[ru] Кулдаун ответа в чате (секунды) [en] Chat reply cooldown (seconds)",
         KOTO_FIELD_INT,
         "300",
         nullptr
@@ -626,7 +632,7 @@ static const koto_setting_field SETTINGS[] = {
 static const koto_module MODULE = {
     KOTO_MODULE_ABI,
     "afk",
-    "Модуль автоматического ответа (AFK). Включает в себя кулдаун ответов в ЛС и систему исключений.",
+    "[ru] Модуль автоматического ответа (AFK). Включает в себя кулдаун ответов в ЛС и систему исключений. [en] Automatic AFK responder with per-chat cooldown and exemptions.",
     "2.2.0", 60, // min_host_version (требует v0.3.6+ для api->set_name)
     0,
     COMMANDS,

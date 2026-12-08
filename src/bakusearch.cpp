@@ -147,6 +147,7 @@ static std::string extract_chat_title(const std::string& json_str) {
 
 // ── Обработчик команды .baku [red/blue] ────────────────────────────────────────
 static void cmd_baku(koto_ctx* ctx, const koto_api* api) {
+    bool en = koto_is_lang_en(ctx, api) != 0;
     // 1. Удаляем вызванное сообщение
     api->delete_msg(ctx);
 
@@ -158,8 +159,8 @@ static void cmd_baku(koto_ctx* ctx, const koto_api* api) {
     if (!reply_text_ptr || !*reply_text_ptr) {
         api->c_reset(ctx);
         api->c_text(ctx, "⚠️ ");
-        api->c_fmt(ctx, "BakuSearch Ошибка:\n", KOTO_ENT_BOLD);
-        api->c_text(ctx, "Эту команду нужно использовать в ответ на сообщение со списком живых игроков.");
+        api->c_fmt(ctx, en ? "BakuSearch Error:\n" : "BakuSearch Ошибка:\n", KOTO_ENT_BOLD);
+        api->c_text(ctx, en ? "This command must be used in reply to a message with the list of alive players." : "Эту команду нужно использовать в ответ на сообщение со списком живых игроков.");
         api->c_send(ctx, me_id, 0);
         return;
     }
@@ -183,9 +184,9 @@ static void cmd_baku(koto_ctx* ctx, const koto_api* api) {
     if (player_lines.empty()) {
         api->c_reset(ctx);
         api->c_text(ctx, "⚠️ ");
-        api->c_fmt(ctx, "BakuSearch Ошибка:\n", KOTO_ENT_BOLD);
-        api->c_text(ctx, "В отвеченном сообщении не найдены строки игроков (вида ");
-        api->c_fmt(ctx, "1. Ник", KOTO_ENT_CODE);
+        api->c_fmt(ctx, en ? "BakuSearch Error:\n" : "BakuSearch Ошибка:\n", KOTO_ENT_BOLD);
+        api->c_text(ctx, en ? "No player lines found in the replied message (format: " : "В отвеченном сообщении не найдены строки игроков (вида ");
+        api->c_fmt(ctx, en ? "1. Nickname" : "1. Ник", KOTO_ENT_CODE);
         api->c_text(ctx, ").");
         api->c_send(ctx, me_id, 0);
         return;
@@ -204,9 +205,10 @@ static void cmd_baku(koto_ctx* ctx, const koto_api* api) {
             if (total_players > 0 && (int)player_lines.size() != total_players) {
                 api->c_reset(ctx);
                 api->c_text(ctx, "⚠️ ");
-                api->c_fmt(ctx, "BakuSearch Ошибка:\n", KOTO_ENT_BOLD);
-                std::string err = "Указано " + std::to_string(total_players) + " игроков, но найдено " +
-                                  std::to_string(player_lines.size()) + " строк.";
+                api->c_fmt(ctx, en ? "BakuSearch Error:\n" : "BakuSearch Ошибка:\n", KOTO_ENT_BOLD);
+                std::string err = en
+                    ? ("Listed " + std::to_string(total_players) + " players, but found " + std::to_string(player_lines.size()) + " lines.")
+                    : ("Указано " + std::to_string(total_players) + " игроков, но найдено " + std::to_string(player_lines.size()) + " строк.");
                 api->c_text(ctx, err.c_str());
                 api->c_send(ctx, me_id, 0);
                 return;
@@ -304,8 +306,10 @@ static void cmd_baku(koto_ctx* ctx, const koto_api* api) {
     if (votes_log.empty()) {
         api->c_reset(ctx);
         api->c_text(ctx, "⚠️ ");
-        api->c_fmt(ctx, "BakuSearch Ошибка:\n", KOTO_ENT_BOLD);
-        std::string err = "Голоса не найдены в истории чата (проверено " + std::to_string(total_scanned) + " сообщ. от списка игроков вниз).";
+        api->c_fmt(ctx, en ? "BakuSearch Error:\n" : "BakuSearch Ошибка:\n", KOTO_ENT_BOLD);
+        std::string err = en
+            ? ("No votes found in chat history (scanned " + std::to_string(total_scanned) + " messages after the player list).")
+            : ("Голоса не найдены в истории чата (проверено " + std::to_string(total_scanned) + " сообщ. от списка игроков вниз).");
         api->c_text(ctx, err.c_str());
         api->c_send(ctx, me_id, 0);
         return;
@@ -395,23 +399,23 @@ static void cmd_baku(koto_ctx* ctx, const koto_api* api) {
         chat_title = extract_chat_title(std::string(chat_json_buf, chat_json_len));
     }
     if (chat_title.empty()) {
-        chat_title = "ЛС (" + std::to_string(chat_id) + ")";
+        chat_title = std::string(en ? "PM (" : "ЛС (") + std::to_string(chat_id) + ")";
     }
 
     // 12. Отправляем результат в Избранное (Saved Messages)
     api->c_reset(ctx);
     if (!not_voted.empty()) {
-        std::string title_line = "Отчёт из чата \"" + chat_title + "\"";
+        std::string title_line = std::string(en ? "Report from chat \"" : "Отчёт из чата \"") + chat_title + "\"";
         api->c_fmt(ctx, title_line.c_str(), KOTO_ENT_BOLD);
         api->c_text(ctx, "\n\n");
-        api->c_fmt(ctx, "Не голосовали:", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "Did not vote:" : "Не голосовали:", KOTO_ENT_BOLD);
         api->c_text(ctx, "\n");
         for (size_t i = 0; i < not_voted.size(); ++i) {
             api->c_text(ctx, (not_voted[i] + (i + 1 < not_voted.size() ? "\n" : "")).c_str());
         }
     } else {
         api->c_text(ctx, "✅ ");
-        api->c_fmt(ctx, "BakuSearch: Все проголосовали", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "BakuSearch: Everyone voted" : "BakuSearch: Все проголосовали", KOTO_ENT_BOLD);
     }
     api->c_send(ctx, me_id, 0);
 }
@@ -422,7 +426,7 @@ static const koto_command BAKUSEARCH_COMMANDS[] = {
         "baku",
         cmd_baku,
         KOTO_LEVEL_TRUSTED,
-        "Поиск не проголосовавших игроков",
+        "[ru] Поиск не проголосовавших игроков [en] Find players who have not voted",
         "[red/blue]"
     }
 };
@@ -430,7 +434,7 @@ static const koto_command BAKUSEARCH_COMMANDS[] = {
 static const koto_module BAKUSEARCH_MODULE = {
     KOTO_MODULE_ABI,
     "bakusearch",
-    "Помощник для ведущих мафии (Baku). Поиск не проголосовавших игроков.",
+    "[ru] Помощник для ведущих мафии (Baku). Поиск не проголосовавших игроков. [en] Assistant for Mafia hosts (Baku). Find players who haven't voted.",
     "1.1.0",
     27, // min_host_version 27 (0.3.7+)
     0,  // flags

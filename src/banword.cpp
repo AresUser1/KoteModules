@@ -197,13 +197,14 @@ static void save_action(koto_ctx* ctx, const koto_api* api, const std::string& a
 // .bwadd <слово> — Добавляет запрещённое слово
 static void cmd_bwadd(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     const char* raw = api->cmd_args(ctx);
     std::string word = raw ? trim(raw) : "";
     if (word.empty()) {
         api->c_reset(ctx);
         api->c_emoji(ctx, "💬", EMOJI_CHAT);
-        api->c_fmt(ctx, " Слово не указано.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " No word specified." : " Слово не указано.", KOTO_ENT_BOLD);
         send_result(ctx, api);
         return;
     }
@@ -214,7 +215,7 @@ static void cmd_bwadd(koto_ctx* ctx, const koto_api* api) {
         if (utf8_tolower(w) == word_lower) {
             api->c_reset(ctx);
             api->c_emoji(ctx, "⚠️", 0);
-            api->c_fmt(ctx, " Слово уже в списке запрещённых: ", KOTO_ENT_BOLD);
+            api->c_fmt(ctx, en ? " Word is already in the banned list: " : " Слово уже в списке запрещённых: ", KOTO_ENT_BOLD);
             api->c_fmt(ctx, w.c_str(), KOTO_ENT_CODE);
             send_result(ctx, api);
             return;
@@ -226,7 +227,7 @@ static void cmd_bwadd(koto_ctx* ctx, const koto_api* api) {
 
     api->c_reset(ctx);
     api->c_emoji(ctx, "📄", EMOJI_DOC);
-    api->c_fmt(ctx, " Запрещённое слово добавлено: ", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? " Banned word added: " : " Запрещённое слово добавлено: ", KOTO_ENT_BOLD);
     api->c_fmt(ctx, word.c_str(), KOTO_ENT_CODE);
     send_result(ctx, api);
 }
@@ -234,13 +235,14 @@ static void cmd_bwadd(koto_ctx* ctx, const koto_api* api) {
 // .bwdel <слово> — Удаляет запрещённое слово
 static void cmd_bwdel(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     const char* raw = api->cmd_args(ctx);
     std::string word = raw ? trim(raw) : "";
     if (word.empty()) {
         api->c_reset(ctx);
         api->c_emoji(ctx, "💬", EMOJI_CHAT);
-        api->c_fmt(ctx, " Слово не указано.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " No word specified." : " Слово не указано.", KOTO_ENT_BOLD);
         send_result(ctx, api);
         return;
     }
@@ -254,7 +256,7 @@ static void cmd_bwdel(koto_ctx* ctx, const koto_api* api) {
     if (it == words.end()) {
         api->c_reset(ctx);
         api->c_emoji(ctx, "❌", EMOJI_CROSS);
-        api->c_fmt(ctx, " Слово не найдено в списке запрещённых: ", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " Word not found in the banned list: " : " Слово не найдено в списке запрещённых: ", KOTO_ENT_BOLD);
         api->c_fmt(ctx, word.c_str(), KOTO_ENT_CODE);
         send_result(ctx, api);
         return;
@@ -266,7 +268,7 @@ static void cmd_bwdel(koto_ctx* ctx, const koto_api* api) {
 
     api->c_reset(ctx);
     api->c_emoji(ctx, "🗑", EMOJI_TRASH);
-    api->c_fmt(ctx, " Запрещённое слово удалено: ", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? " Banned word removed: " : " Запрещённое слово удалено: ", KOTO_ENT_BOLD);
     api->c_fmt(ctx, removed_word.c_str(), KOTO_ENT_CODE);
     send_result(ctx, api);
 }
@@ -274,6 +276,7 @@ static void cmd_bwdel(koto_ctx* ctx, const koto_api* api) {
 // .bwon — Включает банворды в текущем чате
 static void cmd_bwon(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     long long cid = api->chat_id(ctx);
     auto chats = load_enabled_chats(ctx, api);
@@ -284,13 +287,14 @@ static void cmd_bwon(koto_ctx* ctx, const koto_api* api) {
 
     api->c_reset(ctx);
     api->c_emoji(ctx, "✅", EMOJI_CHECK);
-    api->c_fmt(ctx, " Банворды включены в этом чате.", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? " Banwords enabled in this chat." : " Банворды включены в этом чате.", KOTO_ENT_BOLD);
     send_result(ctx, api);
 }
 
 // .bwoff — Отключает банворды в текущем чате
 static void cmd_bwoff(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     long long cid = api->chat_id(ctx);
     auto chats = load_enabled_chats(ctx, api);
@@ -302,13 +306,14 @@ static void cmd_bwoff(koto_ctx* ctx, const koto_api* api) {
 
     api->c_reset(ctx);
     api->c_emoji(ctx, "❌", EMOJI_CROSS);
-    api->c_fmt(ctx, " Банворды выключены в этом чате.", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? " Banwords disabled in this chat." : " Банворды выключены в этом чате.", KOTO_ENT_BOLD);
     send_result(ctx, api);
 }
 
 // .bword <kick|mute|delete> — Устанавливает действие при нахождении запрещённого слова
 static void cmd_bword(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     const char* raw = api->cmd_args(ctx);
     std::string arg = raw ? trim(raw) : "";
@@ -317,7 +322,7 @@ static void cmd_bword(koto_ctx* ctx, const koto_api* api) {
     if (action != "kick" && action != "mute" && action != "delete") {
         api->c_reset(ctx);
         api->c_emoji(ctx, "❌", 5980953710157632545LL);
-        api->c_fmt(ctx, " Действие не указано. Используйте: kick, mute, delete.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " No action specified. Use: kick, mute, delete." : " Действие не указано. Используйте: kick, mute, delete.", KOTO_ENT_BOLD);
         send_result(ctx, api);
         return;
     }
@@ -326,7 +331,7 @@ static void cmd_bword(koto_ctx* ctx, const koto_api* api) {
 
     api->c_reset(ctx);
     api->c_emoji(ctx, "🛡", EMOJI_ACTION);
-    api->c_fmt(ctx, " Действие установлено: ", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? " Action set: " : " Действие установлено: ", KOTO_ENT_BOLD);
     api->c_fmt(ctx, action.c_str(), KOTO_ENT_CODE);
     send_result(ctx, api);
 }
@@ -334,19 +339,20 @@ static void cmd_bword(koto_ctx* ctx, const koto_api* api) {
 // .bwlist — Выводит список запрещённых слов
 static void cmd_bwlist(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     auto words = load_banned_words(ctx, api);
     if (words.empty()) {
         api->c_reset(ctx);
         api->c_emoji(ctx, "🤬", EMOJI_RAGE);
-        api->c_fmt(ctx, " Список запрещённых слов пуст.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " The banned words list is empty." : " Список запрещённых слов пуст.", KOTO_ENT_BOLD);
         send_result(ctx, api);
         return;
     }
 
     api->c_reset(ctx);
     api->c_emoji(ctx, "💬", EMOJI_LIST);
-    api->c_fmt(ctx, " Список запрещённых слов:\n", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? " Banned words list:\n" : " Список запрещённых слов:\n", KOTO_ENT_BOLD);
     for (const auto& w : words) {
         api->c_text(ctx, "• ");
         api->c_fmt(ctx, w.c_str(), KOTO_ENT_CODE);
@@ -394,6 +400,7 @@ static int on_watch(koto_ctx* ctx, const koto_api* api) {
 
     std::string action = load_action(ctx, api);
     long long mid = api->msg_id(ctx);
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     if (action == "delete") {
         if (api->delete_message) {
@@ -410,9 +417,9 @@ static int on_watch(koto_ctx* ctx, const koto_api* api) {
         std::string username = get_user_mention(ctx, api, sid);
         api->c_reset(ctx);
         api->c_emoji(ctx, "👤", EMOJI_USER);
-        api->c_text(ctx, " | Пользователь ");
+        api->c_text(ctx, en ? " | User " : " | Пользователь ");
         api->c_fmt(ctx, username.c_str(), KOTO_ENT_BOLD);
-        api->c_text(ctx, " использовал запрещённое слово и был кикнут. ");
+        api->c_text(ctx, en ? " used a banned word and was kicked. " : " использовал запрещённое слово и был кикнут. ");
         api->c_emoji(ctx, "🛡", EMOJI_SHIELD);
         api->c_text(ctx, "\n");
         api->c_emoji(ctx, "🥰", EMOJI_HEART);
@@ -430,9 +437,9 @@ static int on_watch(koto_ctx* ctx, const koto_api* api) {
         std::string username = get_user_mention(ctx, api, sid);
         api->c_reset(ctx);
         api->c_emoji(ctx, "👤", EMOJI_USER);
-        api->c_text(ctx, " | Пользователь ");
+        api->c_text(ctx, en ? " | User " : " | Пользователь ");
         api->c_fmt(ctx, username.c_str(), KOTO_ENT_BOLD);
-        api->c_text(ctx, " использовал запрещённое слово и был замучен на 1 час. ");
+        api->c_text(ctx, en ? " used a banned word and was muted for 1 hour. " : " использовал запрещённое слово и был замучен на 1 час. ");
         api->c_emoji(ctx, "🛡", EMOJI_SHIELD);
         api->c_text(ctx, "\n");
         api->c_emoji(ctx, "🥰", EMOJI_HEART);
@@ -450,42 +457,42 @@ static const koto_command COMMANDS[] = {
         "bwadd",
         &cmd_bwadd,
         KOTO_LEVEL_TRUSTED,
-        "Добавляет запрещённое слово.",
-        "<слово>"
+        "[ru] Добавляет запрещённое слово. [en] Adds a banned word.",
+        "<word>"
     },
     {
         "bwdel",
         &cmd_bwdel,
         KOTO_LEVEL_TRUSTED,
-        "Удаляет запрещённое слово.",
-        "<слово>"
+        "[ru] Удаляет запрещённое слово. [en] Removes a banned word.",
+        "<word>"
     },
     {
         "bwon",
         &cmd_bwon,
         KOTO_LEVEL_TRUSTED,
-        "Включает банворды в чате.",
+        "[ru] Включает банворды в чате. [en] Enables banwords in this chat.",
         nullptr
     },
     {
         "bwoff",
         &cmd_bwoff,
         KOTO_LEVEL_TRUSTED,
-        "Отключает банворды в чате.",
+        "[ru] Отключает банворды в чате. [en] Disables banwords in this chat.",
         nullptr
     },
     {
         "bword",
         &cmd_bword,
         KOTO_LEVEL_TRUSTED,
-        "Устанавливает действие при нахождении запрещённого слова (kick, mute, delete).",
+        "[ru] Устанавливает действие при нахождении запрещённого слова (kick, mute, delete). [en] Sets the action on banned word detection (kick, mute, delete).",
         "<kick|mute|delete>"
     },
     {
         "bwlist",
         &cmd_bwlist,
         KOTO_LEVEL_TRUSTED,
-        "Выводит список запрещённых слов.",
+        "[ru] Выводит список запрещённых слов. [en] Lists all banned words.",
         nullptr
     }
 };
@@ -495,7 +502,7 @@ static const koto_command COMMANDS[] = {
 static const koto_setting_field SETTINGS[] = {
     {
         "BAN_ACTION",
-        "Действие при нахождении запрещённого слова (kick, mute, delete)",
+        "[ru] Действие при нахождении запрещённого слова (kick, mute, delete) [en] Action on banned word detection (kick, mute, delete)",
         KOTO_FIELD_CHOICE,
         "delete",
         "delete,kick,mute"
@@ -507,7 +514,7 @@ static const koto_setting_field SETTINGS[] = {
 static const koto_module MODULE = {
     KOTO_MODULE_ABI,
     "banword",
-    "Модуль для управления запрещёнными словами в чате.",
+    "[ru] Модуль для управления запрещёнными словами в чате. [en] Module for managing banned words in chats.",
     "1.1.1",
     60,
     0,

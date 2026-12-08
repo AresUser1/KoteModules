@@ -103,6 +103,7 @@ static long long resolve_target(koto_ctx* ctx, const koto_api* api, std::string&
 
 static void cmd_block(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_OWNER)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     std::string target_name;
     long long uid = resolve_target(ctx, api, target_name);
@@ -110,7 +111,7 @@ static void cmd_block(koto_ctx* ctx, const koto_api* api) {
         api->c_reset(ctx);
         api->c_emoji(ctx, "🧐", ICON_ERROR);
         api->c_text(ctx, " ");
-        api->c_fmt(ctx, "Ошибка: Не удалось найти пользователя.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "Error: Could not find user." : "Ошибка: Не удалось найти пользователя.", KOTO_ENT_BOLD);
         send_result(ctx, api);
         return;
     }
@@ -130,14 +131,15 @@ static void cmd_block(koto_ctx* ctx, const koto_api* api) {
 
     api->c_reset(ctx);
     api->c_emoji(ctx, "🔒", ICON_BLOCK);
-    api->c_text(ctx, " Пользователь ");
+    api->c_text(ctx, en ? " User " : " Пользователь ");
     api->c_fmt(ctx, target_name.c_str(), KOTO_ENT_CODE);
-    api->c_fmt(ctx, " заблокирован.", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? " blocked." : " заблокирован.", KOTO_ENT_BOLD);
     send_result(ctx, api);
 }
 
 static void cmd_unblock(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_OWNER)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     std::string target_name;
     long long uid = resolve_target(ctx, api, target_name);
@@ -145,7 +147,7 @@ static void cmd_unblock(koto_ctx* ctx, const koto_api* api) {
         api->c_reset(ctx);
         api->c_emoji(ctx, "🧐", ICON_ERROR);
         api->c_text(ctx, " ");
-        api->c_fmt(ctx, "Ошибка: Не удалось найти пользователя.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "Error: Could not find user." : "Ошибка: Не удалось найти пользователя.", KOTO_ENT_BOLD);
         send_result(ctx, api);
         return;
     }
@@ -165,21 +167,22 @@ static void cmd_unblock(koto_ctx* ctx, const koto_api* api) {
 
     api->c_reset(ctx);
     api->c_emoji(ctx, "🔓", ICON_UNBLOCK);
-    api->c_text(ctx, " Пользователь ");
+    api->c_text(ctx, en ? " User " : " Пользователь ");
     api->c_fmt(ctx, target_name.c_str(), KOTO_ENT_CODE);
-    api->c_fmt(ctx, " разблокирован.", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? " unblocked." : " разблокирован.", KOTO_ENT_BOLD);
     send_result(ctx, api);
 }
 
 static void cmd_blocklist(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_OWNER)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     auto bl = get_blocklist(ctx, api);
     if (bl.empty()) {
         api->c_reset(ctx);
         api->c_emoji(ctx, "🚫", ICON_LIST);
         api->c_text(ctx, " ");
-        api->c_fmt(ctx, "Список заблокированных пуст.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "Blocklist is empty." : "Список заблокированных пуст.", KOTO_ENT_BOLD);
         send_result(ctx, api);
         return;
     }
@@ -187,7 +190,7 @@ static void cmd_blocklist(koto_ctx* ctx, const koto_api* api) {
     api->c_reset(ctx);
     api->c_emoji(ctx, "🚫", ICON_LIST);
     api->c_text(ctx, " ");
-    api->c_fmt(ctx, "Заблокированные через юзербот:\n\n", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? "Blocked via userbot:\n\n" : "Заблокированные через юзербот:\n\n", KOTO_ENT_BOLD);
 
     int start_mark = api->c_mark(ctx);
     for (auto id : bl) {
@@ -205,6 +208,7 @@ static void cmd_blocklist(koto_ctx* ctx, const koto_api* api) {
 
 static void cmd_contact(koto_ctx* ctx, const koto_api* api, bool mutual) {
     if (!api->check_permission(ctx, KOTO_LEVEL_OWNER)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     const char* raw = api->cmd_args(ctx);
     std::string args = raw ? koto_utils::trim(raw) : "";
@@ -251,7 +255,8 @@ static void cmd_contact(koto_ctx* ctx, const koto_api* api, bool mutual) {
         api->c_reset(ctx);
         api->c_emoji(ctx, "📝", ICON_CONTACT);
         api->c_text(ctx, " ");
-        api->c_fmt(ctx, mutual ? "Пример: .mct @user Имя" : "Пример: .ct @user Имя", KOTO_ENT_CODE);
+        api->c_fmt(ctx, mutual ? (en ? "Example: .mct @user Name" : "Пример: .mct @user Имя")
+                               : (en ? "Example: .ct @user Name" : "Пример: .ct @user Имя"), KOTO_ENT_CODE);
         send_result(ctx, api);
         return;
     }
@@ -277,9 +282,10 @@ static void cmd_contact(koto_ctx* ctx, const koto_api* api, bool mutual) {
 
     api->c_reset(ctx);
     api->c_emoji(ctx, "✅", ICON_SUCCESS);
-    api->c_text(ctx, mutual ? " Взаимный контакт " : " Контакт ");
+    api->c_text(ctx, mutual ? (en ? " Mutual contact " : " Взаимный контакт ")
+                            : (en ? " Contact " : " Контакт "));
     api->c_fmt(ctx, name_str.c_str(), KOTO_ENT_CODE);
-    api->c_fmt(ctx, " добавлен.", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? " added." : " добавлен.", KOTO_ENT_BOLD);
     send_result(ctx, api);
 }
 
@@ -293,6 +299,7 @@ static void cmd_mct(koto_ctx* ctx, const koto_api* api) {
 
 static void cmd_rct(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_OWNER)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     std::string target_name;
     long long uid = resolve_target(ctx, api, target_name);
@@ -300,7 +307,7 @@ static void cmd_rct(koto_ctx* ctx, const koto_api* api) {
         api->c_reset(ctx);
         api->c_emoji(ctx, "🧐", ICON_ERROR);
         api->c_text(ctx, " ");
-        api->c_fmt(ctx, "Пользователь не найден.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "User not found." : "Пользователь не найден.", KOTO_ENT_BOLD);
         send_result(ctx, api);
         return;
     }
@@ -315,27 +322,27 @@ static void cmd_rct(koto_ctx* ctx, const koto_api* api) {
 
     api->c_reset(ctx);
     api->c_emoji(ctx, "🗑️", ICON_TRASH);
-    api->c_text(ctx, " Контакт ");
+    api->c_text(ctx, en ? " Contact " : " Контакт ");
     api->c_fmt(ctx, target_name.c_str(), KOTO_ENT_CODE);
-    api->c_fmt(ctx, " удалён.", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? " removed." : " удалён.", KOTO_ENT_BOLD);
     send_result(ctx, api);
 }
 
 } // namespace
 
 static const koto_command COMMANDS[] = {
-    { "block",     &cmd_block,     KOTO_LEVEL_OWNER, "Заблокировать пользователя.", "[@user/ID]" },
-    { "unblock",   &cmd_unblock,   KOTO_LEVEL_OWNER, "Разблокировать пользователя.", "[@user/ID]" },
-    { "blocklist", &cmd_blocklist, KOTO_LEVEL_OWNER, "Показать список заблокированных.", "" },
-    { "ct",        &cmd_ct,        KOTO_LEVEL_OWNER, "Добавить в контакты.", "[@user/ID] <Имя>" },
-    { "mct",       &cmd_mct,       KOTO_LEVEL_OWNER, "Добавить в контакты взаимно.", "[@user/ID] <Имя>" },
-    { "rct",       &cmd_rct,       KOTO_LEVEL_OWNER, "Удалить из контактов.", "[@user/ID]" }
+    { "block",     &cmd_block,     KOTO_LEVEL_OWNER, "[ru] Заблокировать пользователя. [en] Block a user.", "[@user/ID]" },
+    { "unblock",   &cmd_unblock,   KOTO_LEVEL_OWNER, "[ru] Разблокировать пользователя. [en] Unblock a user.", "[@user/ID]" },
+    { "blocklist", &cmd_blocklist, KOTO_LEVEL_OWNER, "[ru] Показать список заблокированных. [en] Show blocklist.", "" },
+    { "ct",        &cmd_ct,        KOTO_LEVEL_OWNER, "[ru] Добавить в контакты. [en] Add to contacts.", "[@user/ID] <Name>" },
+    { "mct",       &cmd_mct,       KOTO_LEVEL_OWNER, "[ru] Добавить в контакты взаимно. [en] Add to contacts mutually.", "[@user/ID] <Name>" },
+    { "rct",       &cmd_rct,       KOTO_LEVEL_OWNER, "[ru] Удалить из контактов. [en] Remove from contacts.", "[@user/ID]" }
 };
 
 static const koto_module MODULE = {
     KOTO_MODULE_ABI,
     "usermanage",
-    "Управление пользователями и контактами (C++ ABI 3).",
+    "[ru] Управление пользователями и контактами (C++ ABI 3). [en] User and contact management (C++ ABI 3).",
     "1.1.0",
     26,
     0,

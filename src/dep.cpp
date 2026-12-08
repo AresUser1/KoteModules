@@ -20,6 +20,7 @@ static void send_result(koto_ctx* ctx, const koto_api* api) {
 
 static void cmd_dep(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    const bool en = koto_is_lang_en(ctx, api) != 0;
 
     const char* raw = api->cmd_args(ctx);
     std::string stavka = raw ? koto_utils::trim(raw) : "";
@@ -27,9 +28,9 @@ static void cmd_dep(koto_ctx* ctx, const koto_api* api) {
     if (stavka.empty()) {
         api->c_reset(ctx);
         api->c_text(ctx, "⚠️ ");
-        api->c_fmt(ctx, "А что депать то?", KOTO_ENT_BOLD);
-        api->c_text(ctx, "\nИспользование: ");
-        api->c_fmt(ctx, ".депаю <предмет/квартиру/человека>", KOTO_ENT_CODE);
+        api->c_fmt(ctx, en ? "What are we betting?" : "А что депать то?", KOTO_ENT_BOLD);
+        api->c_text(ctx, en ? "\nUsage: " : "\nИспользование: ");
+        api->c_fmt(ctx, en ? ".dep <item/apartment/person>" : ".депаю <предмет/квартиру/человека>", KOTO_ENT_CODE);
         send_result(ctx, api);
         return;
     }
@@ -37,9 +38,9 @@ static void cmd_dep(koto_ctx* ctx, const koto_api* api) {
     // 1. Сначала пишем сообщение о ставке
     api->c_reset(ctx);
     api->c_emoji(ctx, "💸", ICON_BET);
-    api->c_fmt(ctx, " Вы поставили: ", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? " You bet: " : " Вы поставили: ", KOTO_ENT_BOLD);
     api->c_fmt(ctx, (stavka + "\n").c_str(), KOTO_ENT_CODE);
-    api->c_text(ctx, "Ну что ж, начинается лудомания 😈");
+    api->c_text(ctx, en ? "Alright, let the gambling begin 😈" : "Ну что ж, начинается лудомания 😈");
     send_result(ctx, api);
 
     // 2. Отправляем интерактивный дайс слот-машины через движок (inputMediaDice)
@@ -57,22 +58,22 @@ static const koto_command COMMANDS[] = {
         "депаю",
         &cmd_dep,
         KOTO_LEVEL_TRUSTED,
-        "Сделать ставку на всё что угодно (слот 🎰).",
-        "<предмет>"
+        "[ru] Сделать ставку на всё что угодно (слот 🎰). [en] Bet anything on the slot machine (🎰).",
+        "<item>"
     },
     {
         "dep",
         &cmd_dep,
         KOTO_LEVEL_TRUSTED,
-        "Сделать ставку (псевдоним депаю).",
-        "<предмет>"
+        "[ru] Сделать ставку (псевдоним депаю). [en] Place a bet (alias for депаю).",
+        "<item>"
     }
 };
 
 static const koto_module MODULE = {
     KOTO_MODULE_ABI,
     "dep",
-    "Лудомания: Депни всё, квартиру, яхту, своё достоинство (C++ ABI 3).",
+    "[ru] Лудомания: Депни всё, квартиру, яхту, своё достоинство (C++ ABI 3). [en] Gambling fun: bet everything — your apartment, yacht, or dignity (C++ ABI 3).",
     "1.1.0",
     26,
     0,

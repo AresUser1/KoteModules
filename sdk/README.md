@@ -1,15 +1,34 @@
-# Kote Module SDK 0.4.12 (Host versionCode 119)
+# Kote Module SDK 0.4.13 (Host versionCode 121)
 
 Официальный набор инструментов для разработки нативных (C/C++) и Lua-модулей юзербота KoteLoader / Kotogram.
 
-* **Целевая версия хоста:** `versionCode 119` (Kotogram / KoteLoader v0.4.22+)
+* **Целевая версия хоста:** `versionCode 121` (Kotogram / KoteLoader v0.4.24+)
 * **Архитектуры:** `arm64-v8a` (64-бит) и `armeabi-v7a` (32-бит)
 * **Минимальный Android:** API 26+ (Android 8.0+)
 * **Стандарты:** C11 / C++20, Module ABI 3
 * **Мультиязычность:** Полная поддержка русского и английского языков (RU / EN)
 * **Руководство по 32-битным модулям:** [GUIDE_32BIT.md](GUIDE_32BIT.md)
-* **Руководство по сервисам хоста (119+):** [HOST_SERVICES.md](HOST_SERVICES.md)
-* **Руководство по Lua-модулям (v0.4.22):** [LUA_GUIDE.md](LUA_GUIDE.md)
+* **Руководство по сервисам хоста (121+):** [HOST_SERVICES.md](HOST_SERVICES.md)
+* **Руководство по Lua-модулям (v0.4.24):** [LUA_GUIDE.md](LUA_GUIDE.md)
+
+---
+
+## 🚀 Что нового в SDK 0.4.13 (Host 121)
+
+1. 🧩 **Более 60 новых хост-сервисов MTProto и Kotogram (`HOST_SERVICES.md`, `koto_services.hpp`, `Host 121+`):**
+   - **Сообщения и медиа:** `telegram.messages.*` (`search`, `search_global`, `get`, `send`, `edit`, `delete`, `forward`, `pin`, `unpin_all`, `typing`, `scheduled`, `translate`, `transcribe`, `views`, `read_receipts`, `replies`), `telegram.media.*` (`download`, `send`, `save_ref`, `send_ref`), `telegram.reactions.list.v1`, `telegram.poll.vote.v1`, `telegram.drafts.set.v1`, `telegram.saved.tags.v1`.
+   - **Чаты, форумы, администрирование и папки:** `telegram.chat.*` (`admins`, `admin_log`, `admin_promote`, `ban`, `edit`, `edit_rank`, `boosts`, `invites`, `invite_check`, `common`, `add_user`, `similar`, `set_auto_delete`, `toggle_noforwards`), `telegram.forum.*` (`topics`, `create_topic`), `telegram.folders.list.v1`, `telegram.dialog.manage.v1`.
+   - **Профиль, стикеры, сторис и инлайн:** `telegram.peer.resolve.v1`, `telegram.user.photos.v1`, `telegram.contacts.list.v1`, `telegram.blocked.list.v1`, `telegram.stickers.*` (`set`, `search`, `my`), `telegram.stories.list.v1`, `telegram.inline.query.v1`, `telegram.account.*` (`birthday`, `personal_channel`).
+   - **Низкоуровневый MTProto и системные сервисы:** `telegram.tl.invoke.v1`, `http.request.v1`, `koto.msg_meta.v1`, `koto.reply_meta.v1`, `koto.chat_full.v1` (с поддержкой `account_id` твинка), `koto.timer.set.v1` / `koto.timer.cancel.v1`, `koto.overlay_bar.v1`.
+   - Увеличены лимиты JSON-обмена хост-сервисов: запрос до **128 КиБ**, ответ до **1 МиБ**.
+
+2. 📡 **Расширенные события watcher-хуков (`KOTO_WATCH_*`) и таймеры:**
+   - В `module_abi.h` добавлены флаги `KOTO_WATCH_EDITED`, `KOTO_WATCH_DELETED`, `KOTO_WATCH_REACTIONS`, `KOTO_WATCH_SERVICE`, `KOTO_WATCH_RAW`.
+   - В Lua 5.4 добавлены хуки `on_edit`, `on_service`, `on_delete`, `on_reaction`, `on_raw`, `on_timer` и функции `koto.host_call` (возвращает Lua-таблицу), `koto.tl_invoke`, `koto.json_encode`/`json_decode`, `koto.http_request`, `koto.timer_set`/`timer_cancel`, `koto.resolve`, `koto.msg_meta`/`reply_meta`, `koto.media_download`, `koto.overlay_*`.
+
+3. ⚡ **Автоматическое быстрое кэширование пользователей и локализация (`koto_utils::is_lang_en`):**
+   - `api->user_username` и `api->user_full_json` автоматически используют **stale-while-revalidate** для всех модулей (включая сторонние): данные из кэша возвращаются мгновенно (0 мс), а устаревшие обновляются в фоне.
+   - В `koto_utils.hpp` добавлен хелпер `koto_utils::is_lang_en(api, ctx)`.
 
 ---
 

@@ -279,42 +279,51 @@ static std::string replace_all(std::string s, const std::string& from, const std
 }
 
 static const koto_setting_field SETTINGS[] = {
-    { "user_id", "Ваш Discord User ID", KOTO_FIELD_STR, "", nullptr },
-    { "theme", "Тема баннера (dark / light / custom)", KOTO_FIELD_CHOICE, "dark", "dark,light,custom" },
-    { "show_banner", "Отправлять PNG-баннер с активностью", KOTO_FIELD_BOOL, "1", nullptr },
-    { "custom_message", "Свой шаблон ({name}, {details}, {state}, {timestamp})", KOTO_FIELD_STR, "", nullptr }
+    { "user_id", "[ru] Ваш Discord User ID [en] Your Discord User ID", KOTO_FIELD_STR, "", nullptr },
+    { "theme", "[ru] Тема баннера (dark / light / custom) [en] Banner theme (dark / light / custom)", KOTO_FIELD_CHOICE, "dark", "dark,light,custom" },
+    { "show_banner", "[ru] Отправлять PNG-баннер с активностью [en] Send PNG activity banner", KOTO_FIELD_BOOL, "1", nullptr },
+    { "custom_message", "[ru] Свой шаблон ({name}, {details}, {state}, {timestamp}) [en] Custom template ({name}, {details}, {state}, {timestamp})", KOTO_FIELD_STR, "", nullptr }
 };
 
 static void cmd_dsguide(koto_ctx* ctx, const koto_api* api) {
+    bool en = koto_is_lang_en(ctx, api) != 0;
     std::string pfx = get_prefix(ctx, api);
     api->c_reset(ctx);
-    api->c_fmt(ctx, "Как начать пользоваться Discordo?\n\n", KOTO_ENT_BOLD);
-    api->c_fmt(ctx, "1. Получение Discord User ID\n", KOTO_ENT_BOLD);
-    api->c_text(ctx, "Перейдите в Настройки Discord => Расширенные => Режим разработчика => Включить.\n"
-                     "Нажмите на свой профиль и скопируйте ID пользователя.\n\n"
-                     "Затем укажите ID в настройках модуля:\n");
-    api->c_fmt(ctx, (pfx + "cfg discordo user_id ВАШ_ID").c_str(), KOTO_ENT_CODE);
+    api->c_fmt(ctx, en ? "How to start using Discordo?\n\n" : "Как начать пользоваться Discordo?\n\n", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? "1. Get your Discord User ID\n" : "1. Получение Discord User ID\n", KOTO_ENT_BOLD);
+    api->c_text(ctx, en
+        ? "Go to Discord Settings => Advanced => Developer Mode => Enable.\n"
+          "Click on your profile and copy your User ID.\n\n"
+          "Then set the ID in the module settings:\n"
+        : "Перейдите в Настройки Discord => Расширенные => Режим разработчика => Включить.\n"
+          "Нажмите на свой профиль и скопируйте ID пользователя.\n\n"
+          "Затем укажите ID в настройках модуля:\n");
+    api->c_fmt(ctx, (pfx + (en ? "cfg discordo user_id YOUR_ID" : "cfg discordo user_id ВАШ_ID")).c_str(), KOTO_ENT_CODE);
     api->c_text(ctx, "\n\n");
-    api->c_fmt(ctx, "2. Вступите на сервер Lanyard\n", KOTO_ENT_BOLD);
-    api->c_text(ctx, "Чтобы Lanyard API видел вашу активность, нужно находиться на их Discord-сервере.\n\n"
-                     "После этого используйте ");
+    api->c_fmt(ctx, en ? "2. Join the Lanyard server\n" : "2. Вступите на сервер Lanyard\n", KOTO_ENT_BOLD);
+    api->c_text(ctx, en
+        ? "For Lanyard API to see your activity, you need to be in their Discord server.\n\n"
+          "After that, use "
+        : "Чтобы Lanyard API видел вашу активность, нужно находиться на их Discord-сервере.\n\n"
+          "После этого используйте ");
     api->c_fmt(ctx, (pfx + "dsnow").c_str(), KOTO_ENT_CODE);
-    api->c_text(ctx, " для отображения активности и ");
+    api->c_text(ctx, en ? " to display your activity and " : " для отображения активности и ");
     api->c_fmt(ctx, (pfx + "ctheme").c_str(), KOTO_ENT_CODE);
-    api->c_text(ctx, " для настройки цветов.");
+    api->c_text(ctx, en ? " to customize colors." : " для настройки цветов.");
 
     if (api->c_button_ex) {
-        api->c_button_ex(ctx, "Войти в Lanyard", "https://discord.gg/lanyard", 1, KOTO_BTN_PRIMARY, 0);
+        api->c_button_ex(ctx, en ? "Join Lanyard" : "Войти в Lanyard", "https://discord.gg/lanyard", 1, KOTO_BTN_PRIMARY, 0);
     } else if (api->c_button) {
-        api->c_button(ctx, "Войти в Lanyard", "https://discord.gg/lanyard", 1);
+        api->c_button(ctx, en ? "Join Lanyard" : "Войти в Lanyard", "https://discord.gg/lanyard", 1);
     } else {
         api->c_text(ctx, "\n\n");
-        api->c_url(ctx, "Войти в Lanyard", "https://discord.gg/lanyard");
+        api->c_url(ctx, en ? "Join Lanyard" : "Войти в Lanyard", "https://discord.gg/lanyard");
     }
     reply_or_edit(ctx, api, KOTO_NO_LINK_PREVIEW);
 }
 
 static void cmd_ctheme(koto_ctx* ctx, const koto_api* api) {
+    bool en = koto_is_lang_en(ctx, api) != 0;
     const char* raw = api->cmd_args ? api->cmd_args(ctx) : nullptr;
     std::string args = trim(raw ? raw : "");
     std::string json_str;
@@ -336,9 +345,9 @@ static void cmd_ctheme(koto_ctx* ctx, const koto_api* api) {
 
     if (trim(json_str).empty()) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "Использование: ", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "Usage: " : "Использование: ", KOTO_ENT_BOLD);
         api->c_fmt(ctx, ".ctheme {\"bg\":\"#1e1f22\",\"card\":\"#2b2d31\",\"text\":\"#ffffff\",\"subtext\":\"#b5bac1\",\"accent\":\"#5865f2\"}", KOTO_ENT_CODE);
-        api->c_text(ctx, "\n\nЦвета можно передать текстом, ответом на сообщение или на .json файл.");
+        api->c_text(ctx, en ? "\n\nColors can be passed as text, reply to a message, or a .json file." : "\n\nЦвета можно передать текстом, ответом на сообщение или на .json файл.");
         reply_or_edit(ctx, api);
         return;
     }
@@ -346,7 +355,7 @@ static void cmd_ctheme(koto_ctx* ctx, const koto_api* api) {
     json j = json::parse(json_str, nullptr, false);
     if (!j.is_object()) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "Нужен формат JSON: ", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "JSON format required: " : "Нужен формат JSON: ", KOTO_ENT_BOLD);
         api->c_fmt(ctx, "{\"bg\":\"#1e1f22\",\"text\":\"#ffffff\",\"accent\":\"#5865f2\"}", KOTO_ENT_CODE);
         reply_or_edit(ctx, api);
         return;
@@ -363,7 +372,7 @@ static void cmd_ctheme(koto_ctx* ctx, const koto_api* api) {
 
     if (valid.empty()) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "Не найдено корректных HEX-цветов (пример: #5865f2).", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "No valid HEX colors found (example: #5865f2)." : "Не найдено корректных HEX-цветов (пример: #5865f2).", KOTO_ENT_BOLD);
         reply_or_edit(ctx, api);
         return;
     }
@@ -372,22 +381,23 @@ static void cmd_ctheme(koto_ctx* ctx, const koto_api* api) {
     if (api->cfg_set) api->cfg_set(ctx, "theme", "custom");
 
     api->c_reset(ctx);
-    api->c_fmt(ctx, ("\xE2\x9C\x85 Цвета для темы custom сохранены (" + std::to_string(valid.size()) + ").").c_str(), KOTO_ENT_BOLD);
+    api->c_fmt(ctx, ((en ? "\xE2\x9C\x85 Custom theme colors saved (" : "\xE2\x9C\x85 Цвета для темы custom сохранены (") + std::to_string(valid.size()) + ").").c_str(), KOTO_ENT_BOLD);
     reply_or_edit(ctx, api);
 }
 
 static void cmd_dsnow(koto_ctx* ctx, const koto_api* api) {
+    bool en = koto_is_lang_en(ctx, api) != 0;
     std::string uid = cfg_str(ctx, api, "user_id");
     if (uid.empty()) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "Не указан Discord User ID! Используйте команду ", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "Discord User ID not set! Use command " : "Не указан Discord User ID! Используйте команду ", KOTO_ENT_BOLD);
         api->c_fmt(ctx, (get_prefix(ctx, api) + "dsguide").c_str(), KOTO_ENT_CODE);
         reply_or_edit(ctx, api);
         return;
     }
 
     api->c_reset(ctx);
-    api->c_fmt(ctx, "\xE2\x8F\xB3 Получаю активность Discord...", KOTO_ENT_ITALIC);
+    api->c_fmt(ctx, en ? "\xE2\x8F\xB3 Fetching Discord activity..." : "\xE2\x8F\xB3 Получаю активность Discord...", KOTO_ENT_ITALIC);
     reply_or_edit(ctx, api);
 
     std::string url = "https://api.lanyard.rest/v1/users/" + uid;
@@ -395,7 +405,7 @@ static void cmd_dsnow(koto_ctx* ctx, const koto_api* api) {
     long long n = api->http_get(ctx, url.c_str(), buf.data(), static_cast<int>(buf.size()));
     if (n <= 0) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "Не удалось получить данные от Lanyard API. Воспользуйтесь командой ", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "Failed to fetch data from Lanyard API. Use command " : "Не удалось получить данные от Lanyard API. Воспользуйтесь командой ", KOTO_ENT_BOLD);
         api->c_fmt(ctx, (get_prefix(ctx, api) + "dsguide").c_str(), KOTO_ENT_CODE);
         reply_or_edit(ctx, api);
         return;
@@ -405,7 +415,7 @@ static void cmd_dsnow(koto_ctx* ctx, const koto_api* api) {
     json root = json::parse(body, nullptr, false);
     if (!root.is_object() || !root.value("success", false) || !root.contains("data") || !root["data"].is_object()) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "Не удалось получить данные от API или пользователь не на сервере Lanyard. Используйте ", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "Failed to fetch API data or user is not in the Lanyard server. Use " : "Не удалось получить данные от API или пользователь не на сервере Lanyard. Используйте ", KOTO_ENT_BOLD);
         api->c_fmt(ctx, (get_prefix(ctx, api) + "dsguide").c_str(), KOTO_ENT_CODE);
         reply_or_edit(ctx, api);
         return;
@@ -434,7 +444,7 @@ static void cmd_dsnow(koto_ctx* ctx, const koto_api* api) {
 
     if (!has_activity) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "В данный момент активностей не наблюдается...", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "No activity at the moment..." : "В данный момент активностей не наблюдается...", KOTO_ENT_BOLD);
         reply_or_edit(ctx, api);
         return;
     }
@@ -467,11 +477,11 @@ static void cmd_dsnow(koto_ctx* ctx, const koto_api* api) {
             t = replace_all(t, "{timestamp}", timestamp);
             api->c_text(ctx, t.c_str());
         } else {
-            api->c_fmt(ctx, "сейчас в: ", KOTO_ENT_BOLD);
+            api->c_fmt(ctx, en ? "now in: " : "сейчас в: ", KOTO_ENT_BOLD);
             api->c_fmt(ctx, act_name.c_str(), KOTO_ENT_CODE);
             if (!act_details.empty() || !act_state.empty()) {
                 api->c_text(ctx, "\n");
-                api->c_fmt(ctx, "доп.инфо: ", KOTO_ENT_BOLD);
+                api->c_fmt(ctx, en ? "details: " : "доп.инфо: ", KOTO_ENT_BOLD);
                 std::string info = act_details;
                 if (!act_state.empty()) {
                     if (!info.empty()) info += " — ";

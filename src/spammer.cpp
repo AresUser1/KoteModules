@@ -61,14 +61,14 @@ static int utf16_len(const char* s, int nbytes) {
 static const koto_setting_field SETTINGS[] = {
     {
         "default_count",
-        "Количество сообщений по умолчанию",
+        "[ru] Количество сообщений по умолчанию [en] Default message count",
         KOTO_FIELD_INT,
         "20",
         nullptr
     },
     {
         "max_count",
-        "Максимальный лимит сообщений",
+        "[ru] Максимальный лимит сообщений [en] Maximum message limit",
         KOTO_FIELD_INT,
         "10000",
         nullptr
@@ -278,11 +278,14 @@ static void cmd_spam(koto_ctx* ctx, const koto_api* api) {
         entities_to_spam = user_entities;
     }
 
+    bool en = koto_is_lang_en(ctx, api) != 0;
+
     // --- 3. Проверка, есть ли что спамить ---
     if (text_to_spam.empty()) {
         api->c_reset(ctx);
         api->c_emoji(ctx, "❌", ERROR_EMOJI_ID);
-        api->c_fmt(ctx, " Не найден текст для спама. Напишите текст или ответьте на сообщение.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " No text found to spam. Enter text or reply to a message."
+                           : " Не найден текст для спама. Напишите текст или ответьте на сообщение.", KOTO_ENT_BOLD);
         api->c_edit(ctx, 0);
         return;
     }
@@ -296,10 +299,10 @@ static void cmd_spam(koto_ctx* ctx, const koto_api* api) {
     // 2. Отправляем подтверждение старта с премиум-эмодзи ракеты и подсказкой .stop
     api->c_reset(ctx);
     api->c_emoji(ctx, "🚀", ROCKET_EMOJI_ID);
-    api->c_fmt(ctx, " Спам запущен! ", KOTO_ENT_BOLD);
-    api->c_fmt(ctx, "Количество: ", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? " Spam started! " : " Спам запущен! ", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? "Count: " : "Количество: ", KOTO_ENT_BOLD);
     api->c_fmt(ctx, std::to_string(count).c_str(), KOTO_ENT_CODE);
-    api->c_fmt(ctx, " (Остановить: ", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? " (Stop: " : " (Остановить: ", KOTO_ENT_BOLD);
     api->c_fmt(ctx, ".stop", KOTO_ENT_CODE);
     api->c_fmt(ctx, ")", KOTO_ENT_BOLD);
     api->c_send(ctx, cid, 0);
@@ -366,10 +369,12 @@ static void cmd_stopspam(koto_ctx* ctx, const koto_api* api) {
         }
     }
 
+    bool en = koto_is_lang_en(ctx, api) != 0;
+
     if (!is_active) {
         api->c_reset(ctx);
         api->c_emoji(ctx, "ℹ️", INFO_EMOJI_ID);
-        api->c_fmt(ctx, " Активных задач спама нет.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " No active spam tasks." : " Активных задач спама нет.", KOTO_ENT_BOLD);
         api->c_edit(ctx, 0);
         return;
     }
@@ -383,7 +388,7 @@ static void cmd_stopspam(koto_ctx* ctx, const koto_api* api) {
 
     api->c_reset(ctx);
     api->c_emoji(ctx, "🛑", ERROR_EMOJI_ID);
-    api->c_fmt(ctx, (" Спам в чате " + std::to_string(cid) + " успешно остановлен!").c_str(), KOTO_ENT_BOLD);
+    api->c_fmt(ctx, (std::string(en ? " Spam in chat " : " Спам в чате ") + std::to_string(cid) + (en ? " stopped successfully!" : " успешно остановлен!")).c_str(), KOTO_ENT_BOLD);
     api->c_edit(ctx, 0);
 }
 
@@ -392,28 +397,28 @@ static const koto_command COMMANDS[] = {
         "spam",
         &cmd_spam,
         KOTO_LEVEL_TRUSTED,
-        "Начать спам сообщениями (с сохранением разметки, цитат и премиум-эмодзи).",
-        "[количество] <текст>"
+        "[ru] Начать спам сообщениями (с сохранением разметки, цитат и премиум-эмодзи). [en] Start spamming messages (preserving formatting, quotes, and premium emoji).",
+        "[count] <text>"
     },
     {
         "stopspam",
         &cmd_stopspam,
         KOTO_LEVEL_TRUSTED,
-        "Остановить текущую задачу спама в чате.",
+        "[ru] Остановить текущую задачу спама в чате. [en] Stop the active spam task in the chat.",
         "[chat_id]"
     },
     {
         "stop",
         &cmd_stopspam,
         KOTO_LEVEL_TRUSTED,
-        "Остановить текущую задачу спама в чате.",
+        "[ru] Остановить текущую задачу спама в чате. [en] Stop the active spam task in the chat.",
         "[chat_id]"
     },
     {
         "sstop",
         &cmd_stopspam,
         KOTO_LEVEL_TRUSTED,
-        "Остановить текущую задачу спама в чате.",
+        "[ru] Остановить текущую задачу спама в чате. [en] Stop the active spam task in the chat.",
         "[chat_id]"
     }
 };
@@ -421,7 +426,7 @@ static const koto_command COMMANDS[] = {
 static const koto_module MODULE = {
     KOTO_MODULE_ABI,
     "spammer",
-    "Быстрый спам сообщениями с поддержкой разметки, цитат, премиум-эмодзи, остановкой (.stop) и настройкой количества сообщений (до 10000). C++ ABI 3.",
+    "[ru] Быстрый спам сообщениями с поддержкой разметки, цитат, премиум-эмодзи, остановкой (.stop) и настройкой количества сообщений (до 10000). C++ ABI 3. [en] Fast message spammer with formatting, quotes, premium emoji, stop (.stop), and configurable count (up to 10000). C++ ABI 3.",
     "1.4.0",
     24,
     0,

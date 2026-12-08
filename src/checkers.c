@@ -340,44 +340,48 @@ static const char* piece_emoji(char p) {
 }
 
 static void render_game(koto_ctx* ctx, const koto_api* api, Game* g) {
+    int en = koto_is_lang_en(ctx, api);
     g->last_active = time(NULL);
     api->c_reset(ctx);
 
     if (g->state == STATE_LOBBY) {
         api->c_text(ctx, "♟ ");
-        api->c_fmt(ctx, "Шашки — Вызов на игру!\n\n", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "Checkers — Game Challenge!\n\n" : "Шашки — Вызов на игру!\n\n", KOTO_ENT_BOLD);
 
         char buf[256];
-        snprintf(buf, sizeof(buf), "⚪ Белые: %s\n⚫ Чёрные: %s\n\n",
-                 g->white_id ? g->white_name : "[Свободно]",
-                 g->black_id ? g->black_name : "[Свободно]");
+        snprintf(buf, sizeof(buf), en ? "⚪ White: %s\n⚫ Black: %s\n\n" : "⚪ Белые: %s\n⚫ Чёрные: %s\n\n",
+                 g->white_id ? g->white_name : (en ? "[Open]" : "[Свободно]"),
+                 g->black_id ? g->black_name : (en ? "[Open]" : "[Свободно]"));
         api->c_text(ctx, buf);
 
         if (!g->white_id && !g->black_id) {
-            api->c_text(ctx, "Выберите сторону, чтобы создать партию:\n(Играть может любой участник чата)");
+            api->c_text(ctx, en ? "Choose a side to create a game:\n(Any chat member can play)"
+                                : "Выберите сторону, чтобы создать партию:\n(Играть может любой участник чата)");
             char d_w[32], d_b[32], d_c[32];
             snprintf(d_w, sizeof(d_w), "chk_p:w:%s", g->id);
             snprintf(d_b, sizeof(d_b), "chk_p:b:%s", g->id);
             snprintf(d_c, sizeof(d_c), "chk_c:%s", g->id);
-            api->c_button(ctx, "⚪ Играть за белых", d_w, 1);
-            api->c_button(ctx, "⚫ Играть за чёрных", d_b, 0);
-            api->c_button(ctx, "❌ Отмена", d_c, 1);
+            api->c_button(ctx, en ? "⚪ Play as White" : "⚪ Играть за белых", d_w, 1);
+            api->c_button(ctx, en ? "⚫ Play as Black" : "⚫ Играть за чёрных", d_b, 0);
+            api->c_button(ctx, en ? "❌ Cancel" : "❌ Отмена", d_c, 1);
         } else if (g->white_id && !g->black_id) {
-            snprintf(buf, sizeof(buf), "%s ждёт соперника за чёрных!\nНажмите кнопку ниже, чтобы начать игру:", g->white_name);
+            snprintf(buf, sizeof(buf), en ? "%s is waiting for a Black opponent!\nClick the button below to start:"
+                                          : "%s ждёт соперника за чёрных!\nНажмите кнопку ниже, чтобы начать игру:", g->white_name);
             api->c_text(ctx, buf);
             char d_b[32], d_c[32];
             snprintf(d_b, sizeof(d_b), "chk_j:b:%s", g->id);
             snprintf(d_c, sizeof(d_c), "chk_c:%s", g->id);
-            api->c_button(ctx, "⚫ Принять вызов (за чёрных)", d_b, 1);
-            api->c_button(ctx, "❌ Отменить вызов", d_c, 1);
+            api->c_button(ctx, en ? "⚫ Accept challenge (as Black)" : "⚫ Принять вызов (за чёрных)", d_b, 1);
+            api->c_button(ctx, en ? "❌ Cancel challenge" : "❌ Отменить вызов", d_c, 1);
         } else if (!g->white_id && g->black_id) {
-            snprintf(buf, sizeof(buf), "%s ждёт соперника за белых!\nНажмите кнопку ниже, чтобы начать игру:", g->black_name);
+            snprintf(buf, sizeof(buf), en ? "%s is waiting for a White opponent!\nClick the button below to start:"
+                                          : "%s ждёт соперника за белых!\nНажмите кнопку ниже, чтобы начать игру:", g->black_name);
             api->c_text(ctx, buf);
             char d_w[32], d_c[32];
             snprintf(d_w, sizeof(d_w), "chk_j:w:%s", g->id);
             snprintf(d_c, sizeof(d_c), "chk_c:%s", g->id);
-            api->c_button(ctx, "⚪ Принять вызов (за белых)", d_w, 1);
-            api->c_button(ctx, "❌ Отменить вызов", d_c, 1);
+            api->c_button(ctx, en ? "⚪ Accept challenge (as White)" : "⚪ Принять вызов (за белых)", d_w, 1);
+            api->c_button(ctx, en ? "❌ Cancel challenge" : "❌ Отменить вызов", d_c, 1);
         }
         return;
     }
@@ -393,7 +397,7 @@ static void render_game(koto_ctx* ctx, const koto_api* api, Game* g) {
 
     if (g->state == STATE_FINISHED) {
         api->c_text(ctx, "♟ ");
-        api->c_fmt(ctx, "Шашки — Партия завершена!\n\n", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "Checkers — Game Over!\n\n" : "Шашки — Партия завершена!\n\n", KOTO_ENT_BOLD);
 
         char header[256];
         snprintf(header, sizeof(header), "⚫ %s [%d] vs ⚪ %s [%d]\n\n",
@@ -401,17 +405,17 @@ static void render_game(koto_ctx* ctx, const koto_api* api, Game* g) {
         api->c_text(ctx, header);
 
         if (g->winner == 'd') {
-            api->c_fmt(ctx, "🤝 Ничья по согласию сторон!", KOTO_ENT_BOLD);
+            api->c_fmt(ctx, en ? "🤝 Draw by mutual agreement!" : "🤝 Ничья по согласию сторон!", KOTO_ENT_BOLD);
         } else {
             const char* w_emoji = (g->winner == 'w') ? "⚪" : "⚫";
             const char* w_name = (g->winner == 'w') ? g->white_name : g->black_name;
             char win_buf[192];
             const char* reason_str = "";
-            if (g->finish_reason == 1) reason_str = " (у соперника нет ходов)";
-            else if (g->finish_reason == 2) reason_str = " (соперник сдался)";
-            else if (g->finish_reason == 0) reason_str = " (все шашки срублены)";
+            if (g->finish_reason == 1) reason_str = en ? " (opponent has no moves)" : " (у соперника нет ходов)";
+            else if (g->finish_reason == 2) reason_str = en ? " (opponent resigned)" : " (соперник сдался)";
+            else if (g->finish_reason == 0) reason_str = en ? " (all pieces captured)" : " (все шашки срублены)";
 
-            snprintf(win_buf, sizeof(win_buf), "🏆 %s %s победил!%s", w_emoji, w_name, reason_str);
+            snprintf(win_buf, sizeof(win_buf), en ? "🏆 %s %s won!%s" : "🏆 %s %s победил!%s", w_emoji, w_name, reason_str);
             api->c_fmt(ctx, win_buf, KOTO_ENT_BOLD);
         }
 
@@ -420,21 +424,21 @@ static void render_game(koto_ctx* ctx, const koto_api* api, Game* g) {
         snprintf(d_cls, sizeof(d_cls), "chk_cls:%s", g->id);
 
         if (g->rematch_by == 0) {
-            api->c_button(ctx, "🔄 Реванш (смена сторон)", d_rem, 1);
+            api->c_button(ctx, en ? "🔄 Rematch (swap sides)" : "🔄 Реванш (смена сторон)", d_rem, 1);
         } else {
             char d_acc[32], d_rej[32];
             snprintf(d_acc, sizeof(d_acc), "chk_ra:%s", g->id);
             snprintf(d_rej, sizeof(d_rej), "chk_rr:%s", g->id);
-            api->c_button(ctx, "✅ Принять реванш", d_acc, 1);
-            api->c_button(ctx, "❌ Отклонить", d_rej, 0);
+            api->c_button(ctx, en ? "✅ Accept rematch" : "✅ Принять реванш", d_acc, 1);
+            api->c_button(ctx, en ? "❌ Decline" : "❌ Отклонить", d_rej, 0);
         }
-        api->c_button(ctx, "✖ Закрыть", d_cls, 1);
+        api->c_button(ctx, en ? "✖ Close" : "✖ Закрыть", d_cls, 1);
         return;
     }
 
     // STATE_PLAYING
     api->c_text(ctx, "♟ ");
-    api->c_fmt(ctx, "Шашки\n\n", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? "Checkers\n\n" : "Шашки\n\n", KOTO_ENT_BOLD);
 
     char header[256];
     snprintf(header, sizeof(header), "⚫ %s [%d]  vs  ⚪ %s [%d]\n\n",
@@ -444,13 +448,13 @@ static void render_game(koto_ctx* ctx, const koto_api* api, Game* g) {
     const char* cur_e = (g->current_turn == 'w') ? "⚪" : "⚫";
     const char* cur_n = (g->current_turn == 'w') ? g->white_name : g->black_name;
     char turn_str[192];
-    snprintf(turn_str, sizeof(turn_str), "Ход: %s %s", cur_e, cur_n);
+    snprintf(turn_str, sizeof(turn_str), en ? "Turn: %s %s" : "Ход: %s %s", cur_e, cur_n);
     api->c_fmt(ctx, turn_str, KOTO_ENT_BOLD);
 
     if (g->draw_by != 0) {
         const char* dr_name = (g->draw_by == g->white_id) ? g->white_name : g->black_name;
         char draw_msg[128];
-        snprintf(draw_msg, sizeof(draw_msg), "\n🤝 %s предлагает ничью!", dr_name);
+        snprintf(draw_msg, sizeof(draw_msg), en ? "\n🤝 %s offers a draw!" : "\n🤝 %s предлагает ничью!", dr_name);
         api->c_fmt(ctx, draw_msg, KOTO_ENT_ITALIC);
     }
 
@@ -548,26 +552,27 @@ static void render_game(koto_ctx* ctx, const koto_api* api, Game* g) {
         char d_acc[32], d_rej[32];
         snprintf(d_acc, sizeof(d_acc), "chk_da:%s", g->id);
         snprintf(d_rej, sizeof(d_rej), "chk_dr:%s", g->id);
-        api->c_button(ctx, "✅ Принять ничью", d_acc, 1);
-        api->c_button(ctx, "❌ Отклонить", d_rej, 0);
+        api->c_button(ctx, en ? "✅ Accept draw" : "✅ Принять ничью", d_acc, 1);
+        api->c_button(ctx, en ? "❌ Decline" : "❌ Отклонить", d_rej, 0);
     } else {
         char d_draw[32], d_surr[32];
         snprintf(d_draw, sizeof(d_draw), "chk_d:%s", g->id);
         snprintf(d_surr, sizeof(d_surr), "chk_s:%s", g->id);
-        api->c_button(ctx, "🤝 Ничья", d_draw, 1);
-        api->c_button(ctx, "🏳 Сдаться", d_surr, 0);
+        api->c_button(ctx, en ? "🤝 Draw" : "🤝 Ничья", d_draw, 1);
+        api->c_button(ctx, en ? "🏳 Resign" : "🏳 Сдаться", d_surr, 0);
     }
 }
 
 // ── Обработчики команд ────────────────────────────────────────────────────
 
 static void cmd_checkers(koto_ctx* ctx, const koto_api* api) {
+    int en = koto_is_lang_en(ctx, api);
     long long sender = api->sender_id(ctx);
     long long chat = api->chat_id(ctx);
 
     char name[64];
     if (api->user_name(ctx, sender, name, sizeof(name)) <= 0 || !name[0]) {
-        snprintf(name, sizeof(name), "Игрок_%lld", sender % 10000);
+        snprintf(name, sizeof(name), en ? "Player_%lld" : "Игрок_%lld", sender % 10000);
     }
 
     const char* args = api->cmd_args(ctx);
@@ -615,6 +620,7 @@ static void cmd_checkers(koto_ctx* ctx, const koto_api* api) {
 }
 
 static void cmd_checkersend(koto_ctx* ctx, const koto_api* api) {
+    int en = koto_is_lang_en(ctx, api);
     const char* args = api->cmd_args(ctx);
     while (args && (*args == ' ' || *args == '\t')) args++;
 
@@ -628,14 +634,14 @@ static void cmd_checkersend(koto_ctx* ctx, const koto_api* api) {
 
         Game* g = find_game(target_id);
         if (!g) {
-            api->c_fmt(ctx, "❌ Игра с таким ID не найдена.", KOTO_ENT_BOLD);
+            api->c_fmt(ctx, en ? "❌ Game with this ID not found." : "❌ Игра с таким ID не найдена.", KOTO_ENT_BOLD);
             if (api->is_outgoing(ctx)) api->c_edit(ctx, KOTO_FMT_PLAIN);
             else api->c_reply(ctx, KOTO_FMT_PLAIN);
             return;
         }
 
         g->state = STATE_EMPTY;
-        api->c_fmt(ctx, "✅ Игра завершена администратором.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "✅ Game ended by administrator." : "✅ Игра завершена администратором.", KOTO_ENT_BOLD);
         if (api->is_outgoing(ctx)) api->c_edit(ctx, KOTO_FMT_PLAIN);
         else api->c_reply(ctx, KOTO_FMT_PLAIN);
         return;
@@ -643,13 +649,13 @@ static void cmd_checkersend(koto_ctx* ctx, const koto_api* api) {
 
     // Список активных игр
     int count = 0;
-    api->c_fmt(ctx, "♟ Активные партии шашек:\n\n", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? "♟ Active checkers games:\n\n" : "♟ Активные партии шашек:\n\n", KOTO_ENT_BOLD);
 
     for (int i = 0; i < MAX_GAMES; ++i) {
         if (g_games[i].state != STATE_EMPTY) {
             char line[256];
-            const char* st = (g_games[i].state == STATE_LOBBY) ? "Ожидание" :
-                             (g_games[i].state == STATE_PLAYING) ? "Идет игра" : "Завершена";
+            const char* st = (g_games[i].state == STATE_LOBBY) ? (en ? "Waiting" : "Ожидание") :
+                             (g_games[i].state == STATE_PLAYING) ? (en ? "Playing" : "Идет игра") : (en ? "Finished" : "Завершена");
             snprintf(line, sizeof(line), "• `%s` | %s vs %s [%s]\n",
                      g_games[i].id,
                      g_games[i].white_id ? g_games[i].white_name : "?",
@@ -662,9 +668,9 @@ static void cmd_checkersend(koto_ctx* ctx, const koto_api* api) {
 
     if (count == 0) {
         api->c_reset(ctx);
-        api->c_text(ctx, "♟ Нет активных партий.");
+        api->c_text(ctx, en ? "♟ No active games." : "♟ Нет активных партий.");
     } else {
-        api->c_text(ctx, "\nИспользуйте: .checkersend <id> для закрытия.");
+        api->c_text(ctx, en ? "\nUse: .checkersend <id> to close." : "\nИспользуйте: .checkersend <id> для закрытия.");
     }
 
     if (api->is_outgoing(ctx)) api->c_edit(ctx, KOTO_FMT_PLAIN);
@@ -674,6 +680,7 @@ static void cmd_checkersend(koto_ctx* ctx, const koto_api* api) {
 // ── Обработчик Inline Callback Кнопок (on_callback) ───────────────────────
 
 static void on_callback(koto_ctx* ctx, const koto_api* api) {
+    int en = koto_is_lang_en(ctx, api);
     const char* data = api->cb_data(ctx);
     if (!data || strncmp(data, "chk", 3) != 0) return;
 
@@ -688,7 +695,7 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
 
     char name[64];
     if (api->user_name(ctx, sender, name, sizeof(name)) <= 0 || !name[0]) {
-        snprintf(name, sizeof(name), "Игрок_%lld", sender % 10000);
+        snprintf(name, sizeof(name), en ? "Player_%lld" : "Игрок_%lld", sender % 10000);
     }
 
     // ── 1. Выбор цвета в лобби: chk_p:w:<id> или chk_p:b:<id> ──
@@ -697,18 +704,18 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
         const char* gid = data + 8;
         Game* g = find_game(gid);
         if (!g || g->state != STATE_LOBBY) {
-            api->cb_answer(ctx, "❌ Игра не найдена или уже началась", 1);
+            api->cb_answer(ctx, en ? "❌ Game not found or already started" : "❌ Игра не найдена или уже началась", 1);
             return;
         }
 
         if (side == 'w') {
             g->white_id = sender;
             strncpy(g->white_name, name, sizeof(g->white_name) - 1);
-            api->cb_answer(ctx, "⚪ Вы заняли белых! Ждём соперника.", 0);
+            api->cb_answer(ctx, en ? "⚪ You took White! Waiting for opponent." : "⚪ Вы заняли белых! Ждём соперника.", 0);
         } else {
             g->black_id = sender;
             strncpy(g->black_name, name, sizeof(g->black_name) - 1);
-            api->cb_answer(ctx, "⚫ Вы заняли чёрных! Ждём соперника.", 0);
+            api->cb_answer(ctx, en ? "⚫ You took Black! Waiting for opponent." : "⚫ Вы заняли чёрных! Ждём соперника.", 0);
         }
 
         render_game(ctx, api, g);
@@ -722,13 +729,13 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
         const char* gid = data + 8;
         Game* g = find_game(gid);
         if (!g || g->state != STATE_LOBBY) {
-            api->cb_answer(ctx, "❌ Игра не найдена или уже началась", 1);
+            api->cb_answer(ctx, en ? "❌ Game not found or already started" : "❌ Игра не найдена или уже началась", 1);
             return;
         }
 
         // Защита от игры с самим собой
         if ((side == 'b' && sender == g->white_id) || (side == 'w' && sender == g->black_id)) {
-            api->cb_answer(ctx, "❌ Нельзя играть с самим собой!", 1);
+            api->cb_answer(ctx, en ? "❌ You cannot play against yourself!" : "❌ Нельзя играть с самим собой!", 1);
             return;
         }
 
@@ -747,7 +754,7 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
         g->sel_c = -1;
         g->last_active = time(NULL);
 
-        api->cb_answer(ctx, "♟ Партия началась! Белые ходят первыми.", 0);
+        api->cb_answer(ctx, en ? "♟ Game started! White moves first." : "♟ Партия началась! Белые ходят первыми.", 0);
         render_game(ctx, api, g);
         api->c_edit_message(ctx, chat, mid, KOTO_FMT_PLAIN);
         return;
@@ -758,19 +765,19 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
         const char* gid = data + 6;
         Game* g = find_game(gid);
         if (!g || g->state != STATE_LOBBY) {
-            api->cb_answer(ctx, "❌ Игра не найдена", 1);
+            api->cb_answer(ctx, en ? "❌ Game not found" : "❌ Игра не найдена", 1);
             return;
         }
 
         if (g->white_id && sender != g->white_id && g->black_id && sender != g->black_id && sender != api->get_me(ctx)) {
-            api->cb_answer(ctx, "❌ Только создатель может отменить вызов", 1);
+            api->cb_answer(ctx, en ? "❌ Only the creator can cancel the challenge" : "❌ Только создатель может отменить вызов", 1);
             return;
         }
 
         g->state = STATE_EMPTY;
-        api->cb_answer(ctx, "Вызов отменён.", 0);
+        api->cb_answer(ctx, en ? "Challenge cancelled." : "Вызов отменён.", 0);
         api->c_reset(ctx);
-        api->c_text(ctx, "♟ Вызов на игру в шашки отменён.");
+        api->c_text(ctx, en ? "♟ Checkers challenge cancelled." : "♟ Вызов на игру в шашки отменён.");
         api->c_edit_message(ctx, chat, mid, KOTO_FMT_PLAIN);
         return;
     }
@@ -793,17 +800,17 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
 
         Game* g = find_game(gid);
         if (!g || g->state != STATE_PLAYING) {
-            api->cb_answer(ctx, "❌ Игра уже завершена", 0);
+            api->cb_answer(ctx, en ? "❌ Game is already finished" : "❌ Игра уже завершена", 0);
             return;
         }
 
         // Проверка очереди хода
         if (g->current_turn == 'w' && sender != g->white_id) {
-            api->cb_answer(ctx, "⏳ Сейчас ход белых ⚪", 0);
+            api->cb_answer(ctx, en ? "⏳ It's White's turn ⚪" : "⏳ Сейчас ход белых ⚪", 0);
             return;
         }
         if (g->current_turn == 'b' && sender != g->black_id) {
-            api->cb_answer(ctx, "⏳ Сейчас ход чёрных ⚫", 0);
+            api->cb_answer(ctx, en ? "⏳ It's Black's turn ⚫" : "⏳ Сейчас ход чёрных ⚫", 0);
             return;
         }
 
@@ -817,15 +824,15 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
             if (can_select) {
                 g->sel_r = r;
                 g->sel_c = c;
-                api->cb_answer(ctx, "Фигура выбрана. Нажмите на · для хода", 0);
+                api->cb_answer(ctx, en ? "Piece selected. Tap · to move" : "Фигура выбрана. Нажмите на · для хода", 0);
                 render_game(ctx, api, g);
                 api->c_edit_message(ctx, chat, mid, KOTO_FMT_PLAIN);
                 return;
             } else {
                 if (has_force_cap) {
-                    api->cb_answer(ctx, "⚠️ Обязательный бой! Рубите доступной шашкой.", 1);
+                    api->cb_answer(ctx, en ? "⚠️ Mandatory capture! Capture with an available piece." : "⚠️ Обязательный бой! Рубите доступной шашкой.", 1);
                 } else {
-                    api->cb_answer(ctx, "У этой фигуры нет доступных ходов.", 0);
+                    api->cb_answer(ctx, en ? "This piece has no available moves." : "У этой фигуры нет доступных ходов.", 0);
                 }
                 return;
             }
@@ -875,7 +882,7 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
                             g->state = STATE_FINISHED;
                             g->winner = g->current_turn;
                             g->finish_reason = 0;
-                            api->cb_answer(ctx, "🏆 Победа! Все шашки соперника срублены.", 1);
+                            api->cb_answer(ctx, en ? "🏆 Victory! All opponent pieces captured." : "🏆 Победа! Все шашки соперника срублены.", 1);
                         } else {
                             // Передача хода и проверка на пат
                             g->current_turn = opp;
@@ -883,9 +890,9 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
                                 g->state = STATE_FINISHED;
                                 g->winner = (opp == 'w') ? 'b' : 'w';
                                 g->finish_reason = 1;
-                                api->cb_answer(ctx, "🚫 Пат! У соперника нет ходов. Победа!", 1);
+                                api->cb_answer(ctx, en ? "🚫 Stalemate! Opponent has no moves. Victory!" : "🚫 Пат! У соперника нет ходов. Победа!", 1);
                             } else {
-                                api->cb_answer(ctx, "Удар выполнен! Ход передан.", 0);
+                                api->cb_answer(ctx, en ? "Capture made! Turn passed." : "Удар выполнен! Ход передан.", 0);
                             }
                         }
 
@@ -920,9 +927,9 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
                             g->state = STATE_FINISHED;
                             g->winner = (opp == 'w') ? 'b' : 'w';
                             g->finish_reason = 1;
-                            api->cb_answer(ctx, "🚫 Пат! У соперника нет ходов. Победа!", 1);
+                            api->cb_answer(ctx, en ? "🚫 Stalemate! Opponent has no moves. Victory!" : "🚫 Пат! У соперника нет ходов. Победа!", 1);
                         } else {
-                            api->cb_answer(ctx, "Ход сделан.", 0);
+                            api->cb_answer(ctx, en ? "Move made." : "Ход сделан.", 0);
                         }
 
                         render_game(ctx, api, g);
@@ -949,7 +956,7 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
         if (!g || g->state != STATE_PLAYING) return;
 
         if (sender != g->white_id && sender != g->black_id) {
-            api->cb_answer(ctx, "❌ Вы не участник этой партии", 1);
+            api->cb_answer(ctx, en ? "❌ You are not a player in this game" : "❌ Вы не участник этой партии", 1);
             return;
         }
 
@@ -958,7 +965,7 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
         g->state = STATE_FINISHED;
         g->finish_reason = 2;
 
-        api->cb_answer(ctx, "Вы сдались.", 1);
+        api->cb_answer(ctx, en ? "You resigned." : "Вы сдались.", 1);
         render_game(ctx, api, g);
         api->c_edit_message(ctx, chat, mid, KOTO_FMT_PLAIN);
         return;
@@ -971,17 +978,17 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
         if (!g || g->state != STATE_PLAYING) return;
 
         if (sender != g->white_id && sender != g->black_id) {
-            api->cb_answer(ctx, "❌ Вы не участник этой партии", 1);
+            api->cb_answer(ctx, en ? "❌ You are not a player in this game" : "❌ Вы не участник этой партии", 1);
             return;
         }
 
         if (g->draw_by != 0) {
-            api->cb_answer(ctx, "Ничья уже предложена", 0);
+            api->cb_answer(ctx, en ? "Draw already offered" : "Ничья уже предложена", 0);
             return;
         }
 
         g->draw_by = sender;
-        api->cb_answer(ctx, "🤝 Предложение ничьей отправлено сопернику!", 0);
+        api->cb_answer(ctx, en ? "🤝 Draw offer sent to opponent!" : "🤝 Предложение ничьей отправлено сопернику!", 0);
         render_game(ctx, api, g);
         api->c_edit_message(ctx, chat, mid, KOTO_FMT_PLAIN);
         return;
@@ -994,19 +1001,19 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
         if (!g || g->state != STATE_PLAYING) return;
 
         if (sender != g->white_id && sender != g->black_id) {
-            api->cb_answer(ctx, "❌ Вы не участник", 1);
+            api->cb_answer(ctx, en ? "❌ You are not a participant" : "❌ Вы не участник", 1);
             return;
         }
         if (g->draw_by == 0) return;
         if (sender == g->draw_by) {
-            api->cb_answer(ctx, "⏳ Ожидайте ответа соперника", 1);
+            api->cb_answer(ctx, en ? "⏳ Wait for opponent's response" : "⏳ Ожидайте ответа соперника", 1);
             return;
         }
 
         g->state = STATE_FINISHED;
         g->winner = 'd';
         g->finish_reason = 3;
-        api->cb_answer(ctx, "🤝 Ничья согласована!", 1);
+        api->cb_answer(ctx, en ? "🤝 Draw agreed!" : "🤝 Ничья согласована!", 1);
         render_game(ctx, api, g);
         api->c_edit_message(ctx, chat, mid, KOTO_FMT_PLAIN);
         return;
@@ -1019,14 +1026,14 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
         if (!g || g->state != STATE_PLAYING) return;
 
         if (sender != g->white_id && sender != g->black_id) {
-            api->cb_answer(ctx, "❌ Вы не участник", 1);
+            api->cb_answer(ctx, en ? "❌ You are not a participant" : "❌ Вы не участник", 1);
             return;
         }
 
         bool was_offerer = (sender == g->draw_by);
         g->draw_by = 0;
-        if (was_offerer) api->cb_answer(ctx, "Предложение ничьей отменено.", 0);
-        else api->cb_answer(ctx, "Ничья отклонена. Партия продолжается!", 0);
+        if (was_offerer) api->cb_answer(ctx, en ? "Draw offer cancelled." : "Предложение ничьей отменено.", 0);
+        else api->cb_answer(ctx, en ? "Draw declined. Game continues!" : "Ничья отклонена. Партия продолжается!", 0);
 
         render_game(ctx, api, g);
         api->c_edit_message(ctx, chat, mid, KOTO_FMT_PLAIN);
@@ -1040,12 +1047,12 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
         if (!g || g->state != STATE_FINISHED) return;
 
         if (sender != g->white_id && sender != g->black_id) {
-            api->cb_answer(ctx, "❌ Вы не играли в этой партии", 1);
+            api->cb_answer(ctx, en ? "❌ You did not play in this game" : "❌ Вы не играли в этой партии", 1);
             return;
         }
 
         g->rematch_by = sender;
-        api->cb_answer(ctx, "🔄 Реванш предложен сопернику!", 0);
+        api->cb_answer(ctx, en ? "🔄 Rematch offered to opponent!" : "🔄 Реванш предложен сопернику!", 0);
         render_game(ctx, api, g);
         api->c_edit_message(ctx, chat, mid, KOTO_FMT_PLAIN);
         return;
@@ -1058,11 +1065,11 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
         if (!g || g->state != STATE_FINISHED) return;
 
         if (sender != g->white_id && sender != g->black_id) {
-            api->cb_answer(ctx, "❌ Вы не участник", 1);
+            api->cb_answer(ctx, en ? "❌ You are not a participant" : "❌ Вы не участник", 1);
             return;
         }
         if (sender == g->rematch_by) {
-            api->cb_answer(ctx, "⏳ Ожидайте ответа соперника", 1);
+            api->cb_answer(ctx, en ? "⏳ Wait for opponent's response" : "⏳ Ожидайте ответа соперника", 1);
             return;
         }
 
@@ -1086,7 +1093,7 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
         g->winner = 0;
         g->finish_reason = 0;
 
-        api->cb_answer(ctx, "🔄 Реванш принят! Стороны поменялись.", 0);
+        api->cb_answer(ctx, en ? "🔄 Rematch accepted! Sides swapped." : "🔄 Реванш принят! Стороны поменялись.", 0);
         render_game(ctx, api, g);
         api->c_edit_message(ctx, chat, mid, KOTO_FMT_PLAIN);
         return;
@@ -1099,7 +1106,7 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
         if (!g) return;
 
         g->rematch_by = 0;
-        api->cb_answer(ctx, "Реванш отклонён.", 0);
+        api->cb_answer(ctx, en ? "Rematch declined." : "Реванш отклонён.", 0);
         render_game(ctx, api, g);
         api->c_edit_message(ctx, chat, mid, KOTO_FMT_PLAIN);
         return;
@@ -1110,9 +1117,9 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
         const char* gid = data + 8;
         Game* g = find_game(gid);
         if (g) g->state = STATE_EMPTY;
-        api->cb_answer(ctx, "Партия закрыта.", 0);
+        api->cb_answer(ctx, en ? "Game closed." : "Партия закрыта.", 0);
         api->c_reset(ctx);
-        api->c_text(ctx, "♟ Партия закрыта.");
+        api->c_text(ctx, en ? "♟ Game closed." : "♟ Партия закрыта.");
         api->c_edit_message(ctx, chat, mid, KOTO_FMT_PLAIN);
         return;
     }
@@ -1125,21 +1132,21 @@ static const koto_command COMMANDS[] = {
         "checkers",
         &cmd_checkers,
         KOTO_LEVEL_ALL,
-        "Начать игру в русские шашки (инлайн)",
+        "[ru] Начать игру в русские шашки (инлайн) [en] Start a Russian checkers game (inline)",
         "[white|black]"
     },
     {
         "шашки",
         &cmd_checkers,
         KOTO_LEVEL_ALL,
-        "Начать игру в русские шашки (псевдоним)",
+        "[ru] Начать игру в русские шашки (псевдоним) [en] Start a Russian checkers game (alias)",
         "[white|black]"
     },
     {
         "checkersend",
         &cmd_checkersend,
         KOTO_LEVEL_ALL,
-        "Список активных партий или завершение игры по ID",
+        "[ru] Список активных партий или завершение игры по ID [en] List active games or close a game by ID",
         "[id]"
     }
 };
@@ -1147,7 +1154,7 @@ static const koto_command COMMANDS[] = {
 static const koto_module MODULE = {
     KOTO_MODULE_ABI,
     "checkers",
-    "Русские шашки: полноценный PvP между любыми игроками, свободный выбор белых/чёрных, серии ударов и дамки",
+    "[ru] Русские шашки: полноценный PvP между любыми игроками, свободный выбор белых/чёрных, серии ударов и дамки [en] Russian Checkers: full PvP between any players, free color choice, multi-capture chains and kings",
     "2.3.0",
     18,
     0,

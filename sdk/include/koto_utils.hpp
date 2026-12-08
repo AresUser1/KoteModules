@@ -544,6 +544,10 @@ inline long long reply_msg_id(const koto_api* api, koto_ctx* ctx) {
     return api->reply_msg_id(ctx);
 }
 
+inline bool is_lang_en(const koto_api* api, koto_ctx* ctx) {
+    return koto_is_lang_en(ctx, api) != 0;
+}
+
 } // namespace koto_utils
 
 #endif // KOTO_UTILS_HPP

@@ -42,10 +42,11 @@ static std::string url_encode(const std::string& value) {
 
 void cmd_r34(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     if (api->is_outgoing(ctx)) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "🔞 Ищу арты на Rule34…", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "🔞 Searching Rule34 art…" : "🔞 Ищу арты на Rule34…", KOTO_ENT_BOLD);
         api->c_edit(ctx, 0);
     }
 
@@ -53,7 +54,7 @@ void cmd_r34(koto_ctx* ctx, const koto_api* api) {
     std::string args = raw_args ? trim(raw_args) : "";
     if (args.empty()) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "❌ Укажите теги для поиска: .r34 <теги>", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "❌ Specify tags to search: .r34 <tags>" : "❌ Укажите теги для поиска: .r34 <теги>", KOTO_ENT_BOLD);
         if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
         else api->c_reply(ctx, 0);
         return;
@@ -67,7 +68,7 @@ void cmd_r34(koto_ctx* ctx, const koto_api* api) {
 
     if (resp.empty()) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "❌ Сбой подключения к API Rule34.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "❌ Failed to connect to Rule34 API." : "❌ Сбой подключения к API Rule34.", KOTO_ENT_BOLD);
         if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
         else api->c_reply(ctx, 0);
         return;
@@ -77,7 +78,7 @@ void cmd_r34(koto_ctx* ctx, const koto_api* api) {
         json j = json::parse(resp);
         if (!j.is_array() || j.empty()) {
             api->c_reset(ctx);
-            api->c_fmt(ctx, "🔍 По вашим тегам ничего не найдено.", KOTO_ENT_BOLD);
+            api->c_fmt(ctx, en ? "🔍 Nothing found for your tags." : "🔍 По вашим тегам ничего не найдено.", KOTO_ENT_BOLD);
             if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
             else api->c_reply(ctx, 0);
             return;
@@ -95,18 +96,18 @@ void cmd_r34(koto_ctx* ctx, const koto_api* api) {
 
         api->c_reset(ctx);
         api->c_fmt(ctx, "🔞 Rule34 (by kote)\n\n", KOTO_ENT_BOLD);
-        api->c_text(ctx, "🏷️ Теги: ");
+        api->c_text(ctx, en ? "🏷️ Tags: " : "🏷️ Теги: ");
         api->c_fmt(ctx, tags.c_str(), KOTO_ENT_CODE);
-        api->c_text(ctx, "\n⭐ Оценка: ");
+        api->c_text(ctx, en ? "\n⭐ Score: " : "\n⭐ Оценка: ");
         api->c_fmt(ctx, std::to_string(score).c_str(), KOTO_ENT_CODE);
         api->c_text(ctx, "\n\n🔗 ");
-        api->c_url(ctx, "Открыть оригинал", file_url.c_str());
+        api->c_url(ctx, en ? "Open original" : "Открыть оригинал", file_url.c_str());
 
         if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
         else api->c_reply(ctx, 0);
     } catch (...) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "❌ Ошибка парсинга ответа от Rule34.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "❌ Failed to parse Rule34 response." : "❌ Ошибка парсинга ответа от Rule34.", KOTO_ENT_BOLD);
         if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
         else api->c_reply(ctx, 0);
     }

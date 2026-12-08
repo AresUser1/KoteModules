@@ -96,19 +96,20 @@ static void cmd_idprem(koto_ctx* ctx, const koto_api* api) {
         found.push_back({ utf16_slice_to_utf8(u16, off, len), doc });
     }
 
+    bool en = koto_is_lang_en(ctx, api) != 0;
     api->c_reset(ctx);
     if (found.empty()) {
         api->c_emoji(ctx, "\xE2\x9D\x8C", ERROR_EMOJI_ID); // ❌
-        api->c_fmt(ctx, " \xD0\x9F\xD1\x80\xD0\xB5\xD0\xBC\xD0\xB8\xD1\x83\xD0\xBC-\xD1\x8D\xD0\xBC\xD0\xBE\xD0\xB4\xD0\xB7\xD0\xB8 \xD0\xBD\xD0\xB5 \xD0\xBD\xD0\xB0\xD0\xB9\xD0\xB4\xD0\xB5\xD0\xBD\xD1\x8B.", KOTO_ENT_BOLD); // " Премиум-эмодзи не найдены."
+        api->c_fmt(ctx, en ? " No premium emojis found." : " Премиум-эмодзи не найдены.", KOTO_ENT_BOLD);
         api->c_edit(ctx, 0);
         return;
     }
 
     api->c_emoji(ctx, "\xE2\x84\xB9", INFO_EMOJI_ID); // ℹ
-    api->c_fmt(ctx, " \xD0\x9D\xD0\xB0\xD0\xB9\xD0\xB4\xD0\xB5\xD0\xBD\xD0\xBD\xD1\x8B\xD0\xB5 \xD1\x8D\xD0\xBC\xD0\xBE\xD0\xB4\xD0\xB7\xD0\xB8:", KOTO_ENT_BOLD); // " Найденные эмодзи:"
+    api->c_fmt(ctx, en ? " Found emojis:" : " Найденные эмодзи:", KOTO_ENT_BOLD);
     api->c_text(ctx, "\n\n");
     for (const auto& f : found) {
-        api->c_fmt(ctx, "\xF0\x9F\x94\xB9 \xD0\xAD\xD0\xBC\xD0\xBE\xD0\xB4\xD0\xB7\xD0\xB8: ", KOTO_ENT_BOLD); // "🔹 Эмодзи: "
+        api->c_fmt(ctx, en ? "\xF0\x9F\x94\xB9 Emoji: " : "\xF0\x9F\x94\xB9 Эмодзи: ", KOTO_ENT_BOLD);
         api->c_text(ctx, (f.ch + "\n").c_str());
         api->c_fmt(ctx, "   ID: ", KOTO_ENT_BOLD);
         api->c_fmt(ctx, std::to_string(f.id).c_str(), KOTO_ENT_CODE);
@@ -122,15 +123,15 @@ static const koto_command COMMANDS[] = {
         "idprem",
         &cmd_idprem,
         KOTO_LEVEL_TRUSTED,
-        "\xD0\x9F\xD0\xBE\xD0\xBA\xD0\xB0\xD0\xB7\xD0\xB0\xD1\x82\xD1\x8C ID \xD0\xBF\xD1\x80\xD0\xB5\xD0\xBC\xD0\xB8\xD1\x83\xD0\xBC-\xD1\x8D\xD0\xBC\xD0\xBE\xD0\xB4\xD0\xB7\xD0\xB8 \xD0\xB8\xD0\xB7 \xD1\x81\xD0\xBE\xD0\xBE\xD0\xB1\xD1\x89\xD0\xB5\xD0\xBD\xD0\xB8\xD1\x8F.", // "Показать ID премиум-эмодзи из сообщения."
-        "[\xD0\xB2 \xD0\xBE\xD1\x82\xD0\xB2\xD0\xB5\xD1\x82 \xD0\xBD\xD0\xB0 \xD1\x81\xD0\xBE\xD0\xBE\xD0\xB1\xD1\x89\xD0\xB5\xD0\xBD\xD0\xB8\xD0\xB5]" // "[в ответ на сообщение]"
+        "[ru] Показать ID премиум-эмодзи из сообщения. [en] Show premium emoji IDs from a message.",
+        "[ru] [в ответ на сообщение] [en] [reply to a message]"
     }
 };
 
 static const koto_module MODULE = {
     KOTO_MODULE_ABI,
     "idprem",
-    "\xD0\xA3\xD1\x82\xD0\xB8\xD0\xBB\xD0\xB8\xD1\x82\xD0\xB0 \xD0\xB4\xD0\xBB\xD1\x8F \xD0\xBF\xD0\xBE\xD0\xBB\xD1\x83\xD1\x87\xD0\xB5\xD0\xBD\xD0\xB8\xD1\x8F ID \xD0\xBF\xD1\x80\xD0\xB5\xD0\xBC\xD0\xB8\xD1\x83\xD0\xBC-\xD1\x8D\xD0\xBC\xD0\xBE\xD0\xB4\xD0\xB7\xD0\xB8 \xD0\xB8\xD0\xB7 \xD1\x81\xD0\xBE\xD0\xBE\xD0\xB1\xD1\x89\xD0\xB5\xD0\xBD\xD0\xB8\xD0\xB9 (C++ ABI 3).", // "Утилита для получения ID премиум-эмодзи из сообщений (C++ ABI 3)."
+    "[ru] Утилита для получения ID премиум-эмодзи из сообщений (C++ ABI 3). [en] Utility to extract premium emoji IDs from messages (C++ ABI 3).",
     "1.1.0",
     17,
     0,

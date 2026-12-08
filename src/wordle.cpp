@@ -469,12 +469,13 @@ inline void add_button_color(koto_ctx* ctx, const koto_api* api, const char* tex
 
 // ── Отрисовка клавиатуры и табло ──────────────────────────────────────────
 void add_game_buttons(koto_ctx* ctx, const koto_api* api, const Game& g) {
+    bool en = koto_is_lang_en(ctx, api) != 0;
     if (g.is_lobby) {
         // Кнопки лобби
         std::string j_cb = "wrd:j:" + g.id;
         std::string c_cb = "wrd:c:" + g.id;
-        add_button_color(ctx, api, "🎮 Присоединиться", j_cb.c_str(), 1, KOTO_BTN_SUCCESS);
-        add_button_color(ctx, api, "🏳️ Отменить", c_cb.c_str(), 0, KOTO_BTN_DANGER);
+        add_button_color(ctx, api, en ? "🎮 Join" : "🎮 Присоединиться", j_cb.c_str(), 1, KOTO_BTN_SUCCESS);
+        add_button_color(ctx, api, en ? "🏳️ Cancel" : "🏳️ Отменить", c_cb.c_str(), 0, KOTO_BTN_DANGER);
         return;
     }
 
@@ -505,72 +506,79 @@ void add_game_buttons(koto_ctx* ctx, const koto_api* api, const Game& g) {
     if (!g.is_finished) {
         std::string h_cb = "wrd:h:" + g.id;
         std::string s_cb = "wrd:s:" + g.id;
-        add_button_color(ctx, api, "💡 Подсказка", h_cb.c_str(), 1, KOTO_BTN_PRIMARY);
-        add_button_color(ctx, api, "❓ Как ходить", "wrd:help", 0, KOTO_BTN_DEFAULT);
-        add_button_color(ctx, api, "🏳️ Сдаться", s_cb.c_str(), 0, KOTO_BTN_DANGER);
+        add_button_color(ctx, api, en ? "💡 Hint" : "💡 Подсказка", h_cb.c_str(), 1, KOTO_BTN_PRIMARY);
+        add_button_color(ctx, api, en ? "❓ How to play" : "❓ Как ходить", "wrd:help", 0, KOTO_BTN_DEFAULT);
+        add_button_color(ctx, api, en ? "🏳️ Give up" : "🏳️ Сдаться", s_cb.c_str(), 0, KOTO_BTN_DANGER);
     } else {
         std::string n_cb = "wrd:n:" + g.id;
-        add_button_color(ctx, api, "🔄 Новая игра", n_cb.c_str(), 1, KOTO_BTN_SUCCESS);
+        add_button_color(ctx, api, en ? "🔄 New game" : "🔄 Новая игра", n_cb.c_str(), 1, KOTO_BTN_SUCCESS);
     }
 }
 
 void render_game(koto_ctx* ctx, const koto_api* api, const Game& g) {
+    bool en = koto_is_lang_en(ctx, api) != 0;
     api->c_reset(ctx);
-    api->c_fmt(ctx, "🎮 ОТГАДАЙ СЛОВО (Wordle)\n\n", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? "🎮 GUESS THE WORD (Wordle)\n\n" : "🎮 ОТГАДАЙ СЛОВО (Wordle)\n\n", KOTO_ENT_BOLD);
 
     if (g.is_lobby) {
-        api->c_fmt(ctx, "👥 ЛОББИ ИГРЫ (Ожидание оппонента)\n\n", KOTO_ENT_BOLD);
-        std::string info = "👤 Загадал(а): " + (g.creator_name.empty() ? "KoteLoader" : g.creator_name) + "\n";
-        info += "📏 Длина слова: " + std::to_string(g.target_len) + "\n";
-        info += "🎯 Число попыток: " + std::to_string(g.max_attempts) + "\n\n";
+        api->c_fmt(ctx, en ? "👥 GAME LOBBY (Waiting for opponent)\n\n" : "👥 ЛОББИ ИГРЫ (Ожидание оппонента)\n\n", KOTO_ENT_BOLD);
+        std::string info = std::string(en ? "👤 Word by: " : "👤 Загадал(а): ") + (g.creator_name.empty() ? "KoteLoader" : g.creator_name) + "\n";
+        info += std::string(en ? "📏 Word length: " : "📏 Длина слова: ") + std::to_string(g.target_len) + "\n";
+        info += std::string(en ? "🎯 Attempts: " : "🎯 Число попыток: ") + std::to_string(g.max_attempts) + "\n\n";
         api->c_text(ctx, info.c_str());
-        api->c_fmt(ctx, "Нажмите кнопку «Присоединиться», чтобы принять вызов!\nby kote", KOTO_ENT_ITALIC);
+        api->c_fmt(ctx, en ? "Press «Join» to accept the challenge!\nby kote"
+                           : "Нажмите кнопку «Присоединиться», чтобы принять вызов!\nby kote", KOTO_ENT_ITALIC);
         add_game_buttons(ctx, api, g);
         return;
     }
 
     if (g.is_finished) {
         if (g.is_won) {
-            std::string win_str = "🎉 ПОБЕДА! Слово отгадано: " + format_spaced_upper(g.target_letters) + "\n";
-            win_str += "👑 Победитель: " + g.winner_name + " (с " + std::to_string(g.attempts.size()) + "-й попытки)!\n\n";
+            std::string win_str = std::string(en ? "🎉 VICTORY! Word guessed: " : "🎉 ПОБЕДА! Слово отгадано: ") + format_spaced_upper(g.target_letters) + "\n";
+            win_str += std::string(en ? "👑 Winner: " : "👑 Победитель: ") + g.winner_name +
+                       (en ? (" (in " + std::to_string(g.attempts.size()) + " attempts)!\n\n")
+                           : (" (с " + std::to_string(g.attempts.size()) + "-й попытки)!\n\n"));
             api->c_fmt(ctx, win_str.c_str(), KOTO_ENT_BOLD);
         } else {
-            std::string lose_str = "💥 Игра окончена!\nЗагаданное слово было: " + format_spaced_upper(g.target_letters) + "\n\n";
+            std::string lose_str = std::string(en ? "💥 Game over!\nThe secret word was: " : "💥 Игра окончена!\nЗагаданное слово было: ") + format_spaced_upper(g.target_letters) + "\n\n";
             api->c_fmt(ctx, lose_str.c_str(), KOTO_ENT_BOLD);
         }
     } else {
-        std::string info = "👤 Загадал(а): " + (g.creator_name.empty() ? "KoteLoader" : g.creator_name) + "\n";
+        std::string info = std::string(en ? "👤 Word by: " : "👤 Загадал(а): ") + (g.creator_name.empty() ? "KoteLoader" : g.creator_name) + "\n";
         if (g.target_opponent_id != 0 && !g.target_opponent_name.empty()) {
-            info += "🎯 Отгадывает: " + g.target_opponent_name + "\n";
+            info += std::string(en ? "🎯 Guessing: " : "🎯 Отгадывает: ") + g.target_opponent_name + "\n";
         }
-        info += "📏 Букв в слове: " + std::to_string(g.target_len) + "\n";
-        info += "🎯 Попытка: " + std::to_string(g.attempts.size()) + " / " + std::to_string(g.max_attempts) + "\n\n";
+        info += std::string(en ? "📏 Letters: " : "📏 Букв в слове: ") + std::to_string(g.target_len) + "\n";
+        info += std::string(en ? "🎯 Attempt: " : "🎯 Попытка: ") + std::to_string(g.attempts.size()) + " / " + std::to_string(g.max_attempts) + "\n\n";
         api->c_text(ctx, info.c_str());
 
         if (!g.hint.empty()) {
             if (g.attempts.size() >= 2 || g.hint_revealed) {
-                std::string h_str = "💡 Подсказка: " + g.hint + "\n\n";
+                std::string h_str = std::string(en ? "💡 Hint: " : "💡 Подсказка: ") + g.hint + "\n\n";
                 api->c_fmt(ctx, h_str.c_str(), KOTO_ENT_ITALIC);
             } else {
-                api->c_fmt(ctx, "🔒 Подсказка откроется после 2-й попытки (или нажмите кнопку)\n\n", KOTO_ENT_ITALIC);
+                api->c_fmt(ctx, en ? "🔒 Hint unlocks after 2nd attempt (or press the button)\n\n"
+                                   : "🔒 Подсказка откроется после 2-й попытки (или нажмите кнопку)\n\n", KOTO_ENT_ITALIC);
             }
         } else if (!g.is_custom) {
             if (g.attempts.size() >= 4 && g.target_letters.size() > 1) {
-                std::string h_str = "💡 Подсказка: Последняя буква — «" + utf8_to_upper_letter(g.target_letters.back()) + "»\n\n";
+                std::string h_str = std::string(en ? "💡 Hint: Last letter — «" : "💡 Подсказка: Последняя буква — «") + utf8_to_upper_letter(g.target_letters.back()) + "»\n\n";
                 api->c_fmt(ctx, h_str.c_str(), KOTO_ENT_ITALIC);
             } else if (g.attempts.size() >= 2 && !g.target_letters.empty()) {
-                std::string h_str = "💡 Подсказка: Первая буква — «" + utf8_to_upper_letter(g.target_letters.front()) + "»\n\n";
+                std::string h_str = std::string(en ? "💡 Hint: First letter — «" : "💡 Подсказка: Первая буква — «") + utf8_to_upper_letter(g.target_letters.front()) + "»\n\n";
                 api->c_fmt(ctx, h_str.c_str(), KOTO_ENT_ITALIC);
             }
         }
 
-        api->c_fmt(ctx, "Отправляйте догадки: .g <слово> (или ответом на это сообщение)\n", KOTO_ENT_CODE);
+        api->c_fmt(ctx, en ? "Submit guesses: .g <word> (or reply to this message)\n"
+                           : "Отправляйте догадки: .g <слово> (или ответом на это сообщение)\n", KOTO_ENT_CODE);
     }
 
     if (!g.status_msg.empty()) {
         api->c_fmt(ctx, ("\n" + g.status_msg + "\n\n").c_str(), KOTO_ENT_BOLD);
     }
-    api->c_fmt(ctx, "🟩 Верно | 🟦 Есть не там | 🟥 Нет\nby kote", KOTO_ENT_ITALIC);
+    api->c_fmt(ctx, en ? "🟩 Correct | 🟦 Wrong spot | 🟥 Absent\nby kote"
+                       : "🟩 Верно | 🟦 Есть не там | 🟥 Нет\nby kote", KOTO_ENT_ITALIC);
     add_game_buttons(ctx, api, g);
 }
 
@@ -613,16 +621,18 @@ int extract_attempts_arg(std::string& args) {
 
 // ── Команда: .wset ─────────────────────────────────────────────────────────
 void cmd_wset(koto_ctx* ctx, const koto_api* api) {
+    bool en = koto_is_lang_en(ctx, api) != 0;
     long long sender = api->sender_id(ctx);
     const char* raw_args = api->cmd_args(ctx);
     while (raw_args && (*raw_args == ' ' || *raw_args == '\t')) raw_args++;
 
     if (!raw_args || !*raw_args) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "⚙️ Загадывание секретного слова заранее\n\n", KOTO_ENT_BOLD);
-        api->c_fmt(ctx, "Использование:\n.wset <слово> [подсказка] [-a 6]\n\n", KOTO_ENT_CODE);
-        api->c_fmt(ctx, "Пример с подсказкой:\n.wset комок круглый предмет\n\n", KOTO_ENT_ITALIC);
-        api->c_fmt(ctx, "Затем просто напишите .w в любом чате или группе для начала игры!\nby kote", KOTO_ENT_ITALIC);
+        api->c_fmt(ctx, en ? "⚙️ Stage a secret word in advance\n\n" : "⚙️ Загадывание секретного слова заранее\n\n", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "Usage:\n.wset <word> [hint] [-a 6]\n\n" : "Использование:\n.wset <слово> [подсказка] [-a 6]\n\n", KOTO_ENT_CODE);
+        api->c_fmt(ctx, en ? "Example with hint:\n.wset apple sweet fruit\n\n" : "Пример с подсказкой:\n.wset комок круглый предмет\n\n", KOTO_ENT_ITALIC);
+        api->c_fmt(ctx, en ? "Then just type .w in any chat or group to start the game!\nby kote"
+                           : "Затем просто напишите .w в любом чате или группе для начала игры!\nby kote", KOTO_ENT_ITALIC);
         if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
         else api->c_reply(ctx, 0);
         return;
@@ -646,7 +656,8 @@ void cmd_wset(koto_ctx* ctx, const koto_api* api) {
     auto letters = utf8_split_letters(word_part);
     if (letters.size() < 3 || letters.size() > 8 || !is_all_alpha(letters)) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "❌ Загадывайте слово от 3 до 8 букв (только буквы без символов)!\n\nПример:\n.wset комок круглый предмет\n\nby kote", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "❌ Enter a word from 3 to 8 letters (letters only, no symbols)!\n\nExample:\n.wset apple sweet fruit\n\nby kote"
+                           : "❌ Загадывайте слово от 3 до 8 букв (только буквы без символов)!\n\nПример:\n.wset комок круглый предмет\n\nby kote", KOTO_ENT_BOLD);
         if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
         else api->c_reply(ctx, 0);
         return;
@@ -663,10 +674,11 @@ void cmd_wset(koto_ctx* ctx, const koto_api* api) {
     save_staged_word(ctx, api, sender, stg);
 
     api->c_reset(ctx);
-    api->c_fmt(ctx, "✅ Слово успешно сохранено в секрете!\n\n", KOTO_ENT_BOLD);
-    std::string info = "📏 Букв: " + std::to_string(stg.letters.size()) + "\n";
-    if (!stg.hint.empty()) info += "💡 Подсказка: " + stg.hint + "\n";
-    info += "\nТеперь перейдите в нужный чат/группу и напишите: .w\nНикто не увидит слово при старте!\nby kote";
+    api->c_fmt(ctx, en ? "✅ Secret word saved!\n\n" : "✅ Слово успешно сохранено в секрете!\n\n", KOTO_ENT_BOLD);
+    std::string info = std::string(en ? "📏 Letters: " : "📏 Букв: ") + std::to_string(stg.letters.size()) + "\n";
+    if (!stg.hint.empty()) info += std::string(en ? "💡 Hint: " : "💡 Подсказка: ") + stg.hint + "\n";
+    info += en ? "\nNow go to any chat/group and type: .w\nNobody will see the word when the game starts!\nby kote"
+               : "\nТеперь перейдите в нужный чат/группу и напишите: .w\nНикто не увидит слово при старте!\nby kote";
     api->c_text(ctx, info.c_str());
 
     if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
@@ -675,13 +687,14 @@ void cmd_wset(koto_ctx* ctx, const koto_api* api) {
 
 // ── Запуск игры: .w / .wordle ──────────────────────────────────────────────
 void cmd_wordle(koto_ctx* ctx, const koto_api* api) {
+    bool en = koto_is_lang_en(ctx, api) != 0;
     long long cid = api->chat_id(ctx);
     long long sender = api->sender_id(ctx);
     if (cid == 0) cid = sender;
 
     char name_buf[64] = {0};
     if (api->user_name(ctx, sender, name_buf, sizeof(name_buf)) <= 0 || !name_buf[0]) {
-        snprintf(name_buf, sizeof(name_buf), "Игрок_%lld", (sender > 0 ? sender : -sender) % 10000);
+        snprintf(name_buf, sizeof(name_buf), en ? "Player_%lld" : "Игрок_%lld", (sender > 0 ? sender : -sender) % 10000);
     }
 
     const char* raw_args = api->cmd_args(ctx);
@@ -706,7 +719,7 @@ void cmd_wordle(koto_ctx* ctx, const koto_api* api) {
         if (api->user_name(ctx, r_sender, opp_buf, sizeof(opp_buf)) > 0 && opp_buf[0]) {
             g.target_opponent_name = opp_buf;
         } else {
-            g.target_opponent_name = "Игрок_" + std::to_string(r_sender % 10000);
+            g.target_opponent_name = std::string(en ? "Player_" : "Игрок_") + std::to_string(r_sender % 10000);
         }
     } else {
         // Проверяем наличие @username в аргументах
@@ -737,14 +750,14 @@ void cmd_wordle(koto_ctx* ctx, const koto_api* api) {
         } else {
             // Если в группе и нет заготовки — предлагаем запустить случайное
             g.is_custom = false;
-            g.creator_name = "Бот (случайное)";
+            g.creator_name = en ? "Bot (random)" : "Бот (случайное)";
             g.target_word = get_random_word();
             g.target_letters = utf8_split_letters(g.target_word);
             g.target_len = (int)g.target_letters.size();
         }
     } else if (args == "rnd" || args == "rand" || args == "random" || args == "рандом" || args == "случ") {
         g.is_custom = false;
-        g.creator_name = "Бот (случайное)";
+        g.creator_name = en ? "Bot (random)" : "Бот (случайное)";
         g.target_word = get_random_word();
         g.target_letters = utf8_split_letters(g.target_word);
         g.target_len = (int)g.target_letters.size();
@@ -767,7 +780,8 @@ void cmd_wordle(koto_ctx* ctx, const koto_api* api) {
         auto letters = utf8_split_letters(word_part);
         if (letters.size() < 3 || letters.size() > 8 || !is_all_alpha(letters)) {
             api->c_reset(ctx);
-            api->c_fmt(ctx, "❌ Загадывайте слово от 3 до 8 букв!\n\nИли запустите случайное: .w rnd\nby kote", KOTO_ENT_BOLD);
+            api->c_fmt(ctx, en ? "❌ Enter a word from 3 to 8 letters!\n\nOr start a random game: .w rnd\nby kote"
+                               : "❌ Загадывайте слово от 3 до 8 букв!\n\nИли запустите случайное: .w rnd\nby kote", KOTO_ENT_BOLD);
             if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
             else api->c_reply(ctx, 0);
             return;
@@ -810,6 +824,7 @@ void cmd_wordle(koto_ctx* ctx, const koto_api* api) {
 // ── Обработка попытки (guess) ──────────────────────────────────────────────
 bool process_guess(koto_ctx* ctx, const koto_api* api, int64_t cid, int64_t sender,
                    const std::string& sender_name, const std::string& guess_text) {
+    bool en = koto_is_lang_en(ctx, api) != 0;
     std::unique_lock<std::mutex> lock(g_mutex);
     Game* gp = find_wordle_game("", cid, sender);
     if (!gp || gp->is_finished) return false;
@@ -827,10 +842,11 @@ bool process_guess(koto_ctx* ctx, const koto_api* api, int64_t cid, int64_t send
     if (g.is_lobby) {
         if (api->is_outgoing(ctx)) {
             api->c_reset(ctx);
-            api->c_fmt(ctx, "⏳ Игра ждет оппонента! Нажмите «Присоединиться» на табло.", KOTO_ENT_ITALIC);
+            api->c_fmt(ctx, en ? "⏳ Game is waiting for an opponent! Press «Join» on the board."
+                               : "⏳ Игра ждет оппонента! Нажмите «Присоединиться» на табло.", KOTO_ENT_ITALIC);
             api->c_edit(ctx, 0);
         } else if (g.msg_id != 0) {
-            g.status_msg = "⏳ " + sender_name + ": игра ждет оппонента! Нажмите «Присоединиться».";
+            g.status_msg = "⏳ " + sender_name + (en ? ": game is waiting for an opponent! Press «Join»." : ": игра ждет оппонента! Нажмите «Присоединиться».");
             save_wordle_game_db(ctx, api, g);
             render_game(ctx, api, g);
             api->c_edit_message(ctx, target_chat, g.msg_id, 0);
@@ -847,10 +863,11 @@ bool process_guess(koto_ctx* ctx, const koto_api* api, int64_t cid, int64_t send
     if (g.is_custom && sender == g.creator_id) {
         if (api->is_outgoing(ctx)) {
             api->c_reset(ctx);
-            api->c_fmt(ctx, "❌ Вы сами загадали это слово! Ждите ответа соперника.", KOTO_ENT_ITALIC);
+            api->c_fmt(ctx, en ? "❌ You set this word yourself! Wait for the opponent."
+                               : "❌ Вы сами загадали это слово! Ждите ответа соперника.", KOTO_ENT_ITALIC);
             api->c_edit(ctx, 0);
         } else if (g.msg_id != 0) {
-            g.status_msg = "❌ " + sender_name + ": создатель слова не может отгадывать!";
+            g.status_msg = "❌ " + sender_name + (en ? ": the word creator cannot guess!" : ": создатель слова не может отгадывать!");
             save_wordle_game_db(ctx, api, g);
             render_game(ctx, api, g);
             api->c_edit_message(ctx, target_chat, g.msg_id, 0);
@@ -860,7 +877,9 @@ bool process_guess(koto_ctx* ctx, const koto_api* api, int64_t cid, int64_t send
 
     auto raw_letters = utf8_split_letters(guess_text);
     if ((int)raw_letters.size() != g.target_len) {
-        std::string err = "❌ " + sender_name + ": в слове должно быть " + std::to_string(g.target_len) + " букв (введено " + std::to_string(raw_letters.size()) + ")!";
+        std::string err = en
+            ? ("❌ " + sender_name + ": word must be " + std::to_string(g.target_len) + " letters (got " + std::to_string(raw_letters.size()) + ")!")
+            : ("❌ " + sender_name + ": в слове должно быть " + std::to_string(g.target_len) + " букв (введено " + std::to_string(raw_letters.size()) + ")!");
         if (api->is_outgoing(ctx)) {
             api->c_reset(ctx);
             api->c_fmt(ctx, err.c_str(), KOTO_ENT_BOLD);
@@ -875,7 +894,7 @@ bool process_guess(koto_ctx* ctx, const koto_api* api, int64_t cid, int64_t send
     }
 
     if (!is_all_alpha(raw_letters)) {
-        std::string err = "❌ " + sender_name + ": используйте только буквы!";
+        std::string err = "❌ " + sender_name + (en ? ": use letters only!" : ": используйте только буквы!");
         if (api->is_outgoing(ctx)) {
             api->c_reset(ctx);
             api->c_fmt(ctx, err.c_str(), KOTO_ENT_BOLD);
@@ -900,7 +919,9 @@ bool process_guess(koto_ctx* ctx, const koto_api* api, int64_t cid, int64_t send
     // Проверяем повторы
     for (const auto& att : g.attempts) {
         if (att.word_raw == lower_guess) {
-            std::string err = "⚠️ " + sender_name + ": слово «" + lower_guess + "» уже проверялось!";
+            std::string err = en
+                ? ("⚠️ " + sender_name + ": word «" + lower_guess + "» was already tried!")
+                : ("⚠️ " + sender_name + ": слово «" + lower_guess + "» уже проверялось!");
             if (api->is_outgoing(ctx)) {
                 api->c_reset(ctx);
                 api->c_fmt(ctx, err.c_str(), KOTO_ENT_ITALIC);
@@ -960,13 +981,14 @@ bool process_guess(koto_ctx* ctx, const koto_api* api, int64_t cid, int64_t send
 }
 
 void cmd_guess(koto_ctx* ctx, const koto_api* api) {
+    bool en = koto_is_lang_en(ctx, api) != 0;
     long long cid = api->chat_id(ctx);
     long long sender = api->sender_id(ctx);
     if (cid == 0) cid = sender;
 
     char name_buf[64] = {0};
     if (api->user_name(ctx, sender, name_buf, sizeof(name_buf)) <= 0 || !name_buf[0]) {
-        snprintf(name_buf, sizeof(name_buf), "Игрок_%lld", (sender > 0 ? sender : -sender) % 10000);
+        snprintf(name_buf, sizeof(name_buf), en ? "Player_%lld" : "Игрок_%lld", (sender > 0 ? sender : -sender) % 10000);
     }
 
     const char* raw_args = api->cmd_args(ctx);
@@ -974,7 +996,8 @@ void cmd_guess(koto_ctx* ctx, const koto_api* api) {
 
     if (!raw_args || !*raw_args) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "❓ Использование: .g <слово>\n\nНапример: .g комок\nby kote", KOTO_ENT_ITALIC);
+        api->c_fmt(ctx, en ? "❓ Usage: .g <word>\n\nExample: .g apple\nby kote"
+                           : "❓ Использование: .g <слово>\n\nНапример: .g комок\nby kote", KOTO_ENT_ITALIC);
         if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
         else api->c_reply(ctx, 0);
         return;
@@ -985,13 +1008,15 @@ void cmd_guess(koto_ctx* ctx, const koto_api* api) {
 
     if (!process_guess(ctx, api, cid, sender, name_buf, guess_text)) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "❌ Активная игра Wordle не найдена в этом чате!\nЗапустите: .w rnd", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "❌ No active Wordle game found in this chat!\nStart one: .w rnd"
+                           : "❌ Активная игра Wordle не найдена в этом чате!\nЗапустите: .w rnd", KOTO_ENT_BOLD);
         if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
         else api->c_reply(ctx, 0);
     }
 }
 
 void cmd_whint(koto_ctx* ctx, const koto_api* api) {
+    bool en = koto_is_lang_en(ctx, api) != 0;
     long long cid = api->chat_id(ctx);
     long long sender = api->sender_id(ctx);
     if (cid == 0) cid = sender;
@@ -1000,7 +1025,7 @@ void cmd_whint(koto_ctx* ctx, const koto_api* api) {
     Game* gp = find_wordle_game("", cid, sender);
     if (!gp || gp->is_finished) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "❌ Нет активной игры в этом чате.", KOTO_ENT_ITALIC);
+        api->c_fmt(ctx, en ? "❌ No active game in this chat." : "❌ Нет активной игры в этом чате.", KOTO_ENT_ITALIC);
         if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
         else api->c_reply(ctx, 0);
         return;
@@ -1010,19 +1035,20 @@ void cmd_whint(koto_ctx* ctx, const koto_api* api) {
     std::string h = g.hint;
     if (h.empty()) {
         if (!g.target_letters.empty()) {
-            h = "Первая буква слова — «" + utf8_to_upper_letter(g.target_letters.front()) + "»";
+            h = std::string(en ? "First letter — «" : "Первая буква слова — «") + utf8_to_upper_letter(g.target_letters.front()) + "»";
         } else {
-            h = "Подсказка отсутствует.";
+            h = en ? "No hint available." : "Подсказка отсутствует.";
         }
     }
 
     api->c_reset(ctx);
-    api->c_fmt(ctx, ("💡 Подсказка: " + h).c_str(), KOTO_ENT_BOLD);
+    api->c_fmt(ctx, (std::string(en ? "💡 Hint: " : "💡 Подсказка: ") + h).c_str(), KOTO_ENT_BOLD);
     if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
     else api->c_reply(ctx, 0);
 }
 
 void cmd_wclear(koto_ctx* ctx, const koto_api* api) {
+    bool en = koto_is_lang_en(ctx, api) != 0;
     long long cid = api->chat_id(ctx);
     long long sender = api->sender_id(ctx);
     if (cid == 0) cid = sender;
@@ -1031,7 +1057,7 @@ void cmd_wclear(koto_ctx* ctx, const koto_api* api) {
     Game* gp = find_wordle_game("", cid, sender);
     if (!gp || gp->is_finished) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "❌ Нет активной игры в этом чате.", KOTO_ENT_ITALIC);
+        api->c_fmt(ctx, en ? "❌ No active game in this chat." : "❌ Нет активной игры в этом чате.", KOTO_ENT_ITALIC);
         if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
         else api->c_reply(ctx, 0);
         return;
@@ -1039,7 +1065,7 @@ void cmd_wclear(koto_ctx* ctx, const koto_api* api) {
 
     gp->is_finished = true;
     api->c_reset(ctx);
-    api->c_fmt(ctx, "🛑 Игра Wordle завершена досрочно.", KOTO_ENT_ITALIC);
+    api->c_fmt(ctx, en ? "🛑 Wordle game stopped early." : "🛑 Игра Wordle завершена досрочно.", KOTO_ENT_ITALIC);
     if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
     else api->c_reply(ctx, 0);
 }
@@ -1056,7 +1082,7 @@ int on_watch(koto_ctx* ctx, const koto_api* api) {
     if (cid == 0) cid = sender;
 
     // Синхронизация ID сообщения игры при отправке табло
-    if (std::strstr(raw_txt, "🎮 ОТГАДАЙ СЛОВО")) {
+    if (std::strstr(raw_txt, "🎮 ОТГАДАЙ СЛОВО") || std::strstr(raw_txt, "🎮 GUESS THE WORD")) {
         std::lock_guard<std::mutex> lock(g_mutex);
         Game* gp = find_wordle_game("", cid, sender);
         if (gp && !gp->is_finished && cur_mid > 0) {
@@ -1124,7 +1150,8 @@ int on_watch(koto_ctx* ctx, const koto_api* api) {
 
     char name_buf[64] = {0};
     if (api->user_name(ctx, sender, name_buf, sizeof(name_buf)) <= 0 || !name_buf[0]) {
-        snprintf(name_buf, sizeof(name_buf), "Игрок_%lld", (sender > 0 ? sender : -sender) % 10000);
+        bool en = koto_is_lang_en(ctx, api) != 0;
+        snprintf(name_buf, sizeof(name_buf), en ? "Player_%lld" : "Игрок_%lld", (sender > 0 ? sender : -sender) % 10000);
     }
 
     process_guess(ctx, api, cid, sender, name_buf, guess_word);
@@ -1135,6 +1162,7 @@ int on_watch(koto_ctx* ctx, const koto_api* api) {
 void on_callback(koto_ctx* ctx, const koto_api* api) {
     const char* raw_data = api->cb_data(ctx);
     if (!raw_data || std::strncmp(raw_data, "wrd:", 4) != 0) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     std::string data = raw_data;
     long long cid = api->chat_id(ctx);
@@ -1144,12 +1172,14 @@ void on_callback(koto_ctx* ctx, const koto_api* api) {
 
     char sender_name[64] = {0};
     if (api->user_name(ctx, sender, sender_name, sizeof(sender_name)) <= 0 || !sender_name[0]) {
-        snprintf(sender_name, sizeof(sender_name), "Игрок_%lld", (sender > 0 ? sender : -sender) % 10000);
+        snprintf(sender_name, sizeof(sender_name), en ? "Player_%lld" : "Игрок_%lld", (sender > 0 ? sender : -sender) % 10000);
     }
 
     // Подсказка правил
     if (data.rfind("wrd:help", 0) == 0) {
-        api->cb_answer(ctx, "🎮 Отправляйте слова командой: .g <слово>\nили просто ответом на табло игры!\n\n🟩 Зеленый — буква на месте\n🟦 Синий — есть не там\n🟥 Красный — нет в слове", 1);
+        api->cb_answer(ctx, en
+            ? "🎮 Submit words with: .g <word>\nor reply directly to the game board!\n\n🟩 Green — right spot\n🟦 Blue — wrong spot\n🟥 Red — not in word"
+            : "🎮 Отправляйте слова командой: .g <слово>\nили просто ответом на табло игры!\n\n🟩 Зеленый — буква на месте\n🟦 Синий — есть не там\n🟥 Красный — нет в слове", 1);
         return;
     }
 
@@ -1157,13 +1187,13 @@ void on_callback(koto_ctx* ctx, const koto_api* api) {
     if (data.rfind("wrd:i:", 0) == 0) {
         char col_code = (data.size() > 6) ? data[6] : ' ';
         if (col_code == '2') {
-            api->cb_answer(ctx, "🟩 Буква на своём месте!", 0);
+            api->cb_answer(ctx, en ? "🟩 Letter is in the right spot!" : "🟩 Буква на своём месте!", 0);
         } else if (col_code == '1') {
-            api->cb_answer(ctx, "🟦 Буква есть в слове, но на другой позиции!", 0);
+            api->cb_answer(ctx, en ? "🟦 Letter is in the word, but in another spot!" : "🟦 Буква есть в слове, но на другой позиции!", 0);
         } else if (col_code == '0') {
-            api->cb_answer(ctx, "🟥 Этой буквы нет в слове!", 0);
+            api->cb_answer(ctx, en ? "🟥 This letter is not in the word!" : "🟥 Этой буквы нет в слове!", 0);
         } else {
-            api->cb_answer(ctx, "🎯 Отправляйте слова: .g <слово>", 0);
+            api->cb_answer(ctx, en ? "🎯 Submit words: .g <word>" : "🎯 Отправляйте слова: .g <слово>", 0);
         }
         return;
     }
@@ -1179,7 +1209,7 @@ void on_callback(koto_ctx* ctx, const koto_api* api) {
     std::unique_lock<std::mutex> lock(g_mutex);
     Game* gp = find_wordle_game(target_id, cid, sender, ctx, api);
     if (!gp) {
-        api->cb_answer(ctx, "❌ Игра не найдена или устарела!", 0);
+        api->cb_answer(ctx, en ? "❌ Game not found or expired!" : "❌ Игра не найдена или устарела!", 0);
         return;
     }
 
@@ -1189,11 +1219,11 @@ void on_callback(koto_ctx* ctx, const koto_api* api) {
     // Присоединиться к лобби: wrd:j:<gid>
     if (data.rfind("wrd:j:", 0) == 0) {
         if (!g.is_lobby) {
-            api->cb_answer(ctx, "⚠️ В эту игру уже играют!", 0);
+            api->cb_answer(ctx, en ? "⚠️ This game is already in progress!" : "⚠️ В эту игру уже играют!", 0);
             return;
         }
         if (g.is_custom && sender == g.creator_id) {
-            api->cb_answer(ctx, "❌ Вы сами загадали это слово! Ждите другого игрока.", 1);
+            api->cb_answer(ctx, en ? "❌ You set this word yourself! Wait for another player." : "❌ Вы сами загадали это слово! Ждите другого игрока.", 1);
             return;
         }
 
@@ -1202,7 +1232,7 @@ void on_callback(koto_ctx* ctx, const koto_api* api) {
         g.is_lobby = false;
         g.last_active = time(nullptr);
 
-        api->cb_answer(ctx, "🎮 Вы вошли в игру! Отправляйте догадки: .g <слово>", 0);
+        api->cb_answer(ctx, en ? "🎮 You joined the game! Send guesses: .g <word>" : "🎮 Вы вошли в игру! Отправляйте догадки: .g <слово>", 0);
         render_game(ctx, api, g);
         long long target_chat = (cid != 0) ? cid : g.chat_id;
     long long target_mid = (mid != 0) ? mid : g.msg_id;
@@ -1213,17 +1243,17 @@ void on_callback(koto_ctx* ctx, const koto_api* api) {
     // Отмена лобби: wrd:c:<gid>
     if (data.rfind("wrd:c:", 0) == 0) {
         if (!g.is_lobby) {
-            api->cb_answer(ctx, "Игра уже началась!", 0);
+            api->cb_answer(ctx, en ? "Game has already started!" : "Игра уже началась!", 0);
             return;
         }
         if (sender != g.creator_id && sender != api->get_me(ctx)) {
-            api->cb_answer(ctx, "❌ Только создатель может отменить лобби!", 1);
+            api->cb_answer(ctx, en ? "❌ Only the creator can cancel the lobby!" : "❌ Только создатель может отменить лобби!", 1);
             return;
         }
         g.is_finished = true;
-        api->cb_answer(ctx, "Лобби отменено.", 0);
+        api->cb_answer(ctx, en ? "Lobby cancelled." : "Лобби отменено.", 0);
         api->c_reset(ctx);
-        api->c_fmt(ctx, "🏳️ Лобби игры Wordle отменено создателем.", KOTO_ENT_ITALIC);
+        api->c_fmt(ctx, en ? "🏳️ Wordle lobby was cancelled by the creator." : "🏳️ Лобби игры Wordle отменено создателем.", KOTO_ENT_ITALIC);
         long long target_chat = (cid != 0) ? cid : g.chat_id;
     long long target_mid = (mid != 0) ? mid : g.msg_id;
     api->c_edit_message(ctx, target_chat, target_mid, 0);
@@ -1236,18 +1266,18 @@ void on_callback(koto_ctx* ctx, const koto_api* api) {
             std::string h = g.hint;
             if (h.empty()) {
                 if (g.target_letters.size() > 1 && g.attempts.size() >= 4) {
-                    h = "Первая: «" + utf8_to_upper_letter(g.target_letters.front()) +
-                        "», последняя: «" + utf8_to_upper_letter(g.target_letters.back()) + "»";
+                    h = std::string(en ? "First: «" : "Первая: «") + utf8_to_upper_letter(g.target_letters.front()) +
+                        (en ? "», last: «" : "», последняя: «") + utf8_to_upper_letter(g.target_letters.back()) + "»";
                 } else if (!g.target_letters.empty()) {
-                    h = "Первая буква: «" + utf8_to_upper_letter(g.target_letters.front()) + "»";
+                    h = std::string(en ? "First letter: «" : "Первая буква: «") + utf8_to_upper_letter(g.target_letters.front()) + "»";
                 } else {
-                    h = "Подсказка пока недоступна.";
+                    h = en ? "Hint is not available yet." : "Подсказка пока недоступна.";
                 }
             }
             g.hint_revealed = true;
             api->cb_answer(ctx, ("💡 " + h).c_str(), 1);
         } else {
-            api->cb_answer(ctx, "🔒 Подсказка станет доступна после 2-й попытки!", 1);
+            api->cb_answer(ctx, en ? "🔒 Hint unlocks after the 2nd attempt!" : "🔒 Подсказка станет доступна после 2-й попытки!", 1);
         }
         return;
     }
@@ -1255,17 +1285,17 @@ void on_callback(koto_ctx* ctx, const koto_api* api) {
     // Сдаться: wrd:s:<gid>
     if (data.rfind("wrd:s:", 0) == 0) {
         if (g.is_finished) {
-            api->cb_answer(ctx, "Игра уже завершена!", 0);
+            api->cb_answer(ctx, en ? "Game is already finished!" : "Игра уже завершена!", 0);
             return;
         }
         if (g.target_opponent_id != 0 && sender != g.target_opponent_id && sender != g.creator_id) {
-            api->cb_answer(ctx, "⚠️ Вы не участвуете в этой игре!", 1);
+            api->cb_answer(ctx, en ? "⚠️ You are not in this game!" : "⚠️ Вы не участвуете в этой игре!", 1);
             return;
         }
 
         g.is_finished = true;
         g.is_won = false;
-        api->cb_answer(ctx, "🏳️ Вы сдались!", 0);
+        api->cb_answer(ctx, en ? "🏳️ You gave up!" : "🏳️ Вы сдались!", 0);
         render_game(ctx, api, g);
         long long target_chat = (cid != 0) ? cid : g.chat_id;
     long long target_mid = (mid != 0) ? mid : g.msg_id;
@@ -1279,7 +1309,7 @@ void on_callback(koto_ctx* ctx, const koto_api* api) {
         new_g.id = "wrd_" + std::to_string(++g_game_seq);
         new_g.chat_id = cid;
         new_g.creator_id = sender;
-        new_g.creator_name = "Бот (случайное)";
+        new_g.creator_name = en ? "Bot (random)" : "Бот (случайное)";
         new_g.is_custom = false;
         new_g.target_word = get_random_word();
         new_g.target_letters = utf8_split_letters(new_g.target_word);
@@ -1297,7 +1327,7 @@ void on_callback(koto_ctx* ctx, const koto_api* api) {
         g_chat_to_game[bare_cid(cid)] = new_g.id;
         if (sender != 0) g_chat_to_game[sender] = new_g.id;
 
-        api->cb_answer(ctx, "🔄 Новая игра запущена!", 0);
+        api->cb_answer(ctx, en ? "🔄 New game started!" : "🔄 Новая игра запущена!", 0);
         render_game(ctx, api, new_g);
         // Отправляем новым сообщением, сохраняя экран победы в истории чата!
         api->c_send(ctx, cid, 0);

@@ -474,7 +474,7 @@ void cmd_wiki(koto_ctx* ctx, const koto_api* api) {
         api->c_text(ctx, "\n• ");
         api->c_fmt(ctx, ".wiki en Linux", KOTO_ENT_CODE);
         api->c_text(ctx, en
-            ? "\n\n🌍 Default: English Wikipedia\nFor another language: .wiki ru запрос"
+            ? "\n\n🌍 Default: English Wikipedia\nFor another language: .wiki ru query"
             : "\n\n🇷🇺 По умолчанию поиск в русской Wikipedia\n🌍 Для другого языка: .wiki en запрос");
         if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
         else api->c_reply(ctx, 0);

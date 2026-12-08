@@ -45,17 +45,79 @@ static bool is_all_digits(const std::string& s) {
     return true;
 }
 
-static std::string sanitize_filename(const std::string& title) {
+static std::string sanitize_filename(const std::string& title, const std::string& fallback_uname, long long cid) {
     std::string clean;
+    bool prev_us = false;
     for (char c : title) {
-        if (isalnum(static_cast<unsigned char>(c)) || c == '_' || c == '-' || c == '.') {
+        if (isalnum(static_cast<unsigned char>(c)) || c == '-' || c == '.') {
             clean.push_back(c);
-        } else if (c == ' ') {
-            clean.push_back('_');
+            prev_us = false;
+        } else if (c == ' ' || c == '_') {
+            if (!clean.empty() && !prev_us) {
+                clean.push_back('_');
+                prev_us = true;
+            }
         }
     }
-    if (clean.empty()) clean = "chat_dump";
+    while (!clean.empty() && clean.back() == '_') clean.pop_back();
+    bool has_alnum = false;
+    for (char c : clean) {
+        if (isalnum(static_cast<unsigned char>(c))) { has_alnum = true; break; }
+    }
+    if (!has_alnum) {
+        if (!fallback_uname.empty()) {
+            clean = fallback_uname;
+        } else {
+            long long abs_id = cid < 0 ? -cid : cid;
+            clean = "chat_" + std::to_string(abs_id);
+        }
+    }
     return clean;
+}
+
+static std::string to_lower_str(std::string s);
+
+static std::string format_user_entry(koto_ctx* ctx, const koto_api* api, long long uid,
+                                     const std::unordered_set<long long>& admin_set,
+                                     const std::unordered_set<long long>& bot_set,
+                                     std::string* out_uname_lower = nullptr) {
+    std::string uname_str;
+    std::string name_str;
+    char ubuf[256] = {0};
+
+    if (api->user_username && api->user_username(ctx, uid, ubuf, sizeof(ubuf)) > 0 && ubuf[0] != '\0') {
+        uname_str = koto_utils::trim(ubuf);
+    }
+    if (out_uname_lower && !uname_str.empty()) {
+        *out_uname_lower = to_lower_str(uname_str);
+    }
+
+    ubuf[0] = '\0';
+    if (api->user_name && api->user_name(ctx, uid, ubuf, sizeof(ubuf)) > 0 && ubuf[0] != '\0') {
+        name_str = koto_utils::trim(ubuf);
+        // Убираем переносы строк из имени, чтобы не ломать формат дампа
+        for (char& c : name_str) {
+            if (c == '\n' || c == '\r') c = ' ';
+        }
+        name_str = koto_utils::trim(name_str);
+    }
+
+    std::string line;
+    if (!uname_str.empty()) {
+        line = "@" + uname_str + " | ID: " + std::to_string(uid);
+        if (!name_str.empty() && to_lower_str(name_str) != to_lower_str(uname_str)) {
+            line += " | " + name_str;
+        }
+    } else {
+        line = "ID: " + std::to_string(uid);
+        if (!name_str.empty()) {
+            line += " | " + name_str;
+        }
+    }
+
+    if (admin_set.count(uid)) line += " [ADMIN]";
+    if (bot_set.count(uid))   line += " [BOT]";
+    return line;
 }
 
 static std::string to_lower_str(std::string s) {
@@ -177,6 +239,7 @@ static long long resolve_worker(koto_ctx* ctx, const koto_api* api, const std::s
 
 static void cmd_scrap(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     const char* raw = api->cmd_args(ctx);
     std::string args = raw ? koto_utils::trim(raw) : "";
@@ -210,8 +273,10 @@ static void cmd_scrap(koto_ctx* ctx, const koto_api* api) {
     if (target_cid == 0 || (args.empty() && target_cid > 0)) {
         api->c_reset(ctx);
         api->c_text(ctx, "❌ ");
-        api->c_fmt(ctx, "Чат для скрапинга не найден или указан ЛС.\n\n", KOTO_ENT_BOLD);
-        api->c_text(ctx, "💡 Укажите публичный чат, группу или ID:\n");
+        api->c_fmt(ctx, en ? "Chat to scrape not found or PM specified.\n\n"
+                           : "Чат для скрапинга не найден или указан ЛС.\n\n", KOTO_ENT_BOLD);
+        api->c_text(ctx, en ? "💡 Specify a public chat, group, or ID:\n"
+                            : "💡 Укажите публичный чат, группу или ID:\n");
         api->c_fmt(ctx, ".scrap @chat\n", KOTO_ENT_CODE);
         api->c_fmt(ctx, ".scrap https://t.me/chat\n", KOTO_ENT_CODE);
         api->c_fmt(ctx, ".scrap -1001234567890", KOTO_ENT_CODE);
@@ -226,8 +291,8 @@ static void cmd_scrap(koto_ctx* ctx, const koto_api* api) {
     if (worker_uid < 0) {
         api->c_reset(ctx);
         api->c_text(ctx, "❌ ");
-        api->c_fmt(ctx, ("Твинк '" + cfg.worker + "' не найден или не активен.\n").c_str(), KOTO_ENT_BOLD);
-        api->c_text(ctx, "Проверьте список подключённых твинков: ");
+        api->c_fmt(ctx, (std::string(en ? "Twin '" : "Твинк '") + cfg.worker + (en ? "' not found or inactive.\n" : "' не найден или не активен.\n")).c_str(), KOTO_ENT_BOLD);
+        api->c_text(ctx, en ? "Check connected twins list: " : "Проверьте список подключённых твинков: ");
         api->c_fmt(ctx, ".twins", KOTO_ENT_CODE);
         send_result(ctx, api);
         return;
@@ -238,37 +303,60 @@ static void cmd_scrap(koto_ctx* ctx, const koto_api* api) {
     // Мгновенное редактирование сообщения — визуальное подтверждение запуска команды
     api->c_reset(ctx);
     api->c_emoji(ctx, "⏳", EMO_SCRAP);
-    api->c_fmt(ctx, " Инициализация скрапинга...\n", KOTO_ENT_BOLD);
-    api->c_text(ctx, "🤖 "); api->c_text(ctx, "Воркер: "); api->c_fmt(ctx, worker_label.c_str(), KOTO_ENT_CODE); api->c_text(ctx, "\n");
-    api->c_text(ctx, "⚙️ "); api->c_text(ctx, "Режим: "); api->c_fmt(ctx, cfg.method.c_str(), KOTO_ENT_CODE); api->c_text(ctx, "\n");
-    api->c_text(ctx, "💬 "); api->c_text(ctx, "Цель: "); api->c_fmt(ctx, std::to_string(target_cid).c_str(), KOTO_ENT_CODE); api->c_text(ctx, "\n\n");
-    api->c_text(ctx, "🛑 "); api->c_fmt(ctx, "Остановить: .stopscrap", KOTO_ENT_CODE);
+    api->c_fmt(ctx, en ? " Initializing scraping...\n" : " Инициализация скрапинга...\n", KOTO_ENT_BOLD);
+    api->c_text(ctx, "🤖 "); api->c_text(ctx, en ? "Worker: " : "Воркер: "); api->c_fmt(ctx, worker_label.c_str(), KOTO_ENT_CODE); api->c_text(ctx, "\n");
+    api->c_text(ctx, "⚙️ "); api->c_text(ctx, en ? "Mode: " : "Режим: "); api->c_fmt(ctx, cfg.method.c_str(), KOTO_ENT_CODE); api->c_text(ctx, "\n");
+    api->c_text(ctx, "💬 "); api->c_text(ctx, en ? "Target: " : "Цель: "); api->c_fmt(ctx, std::to_string(target_cid).c_str(), KOTO_ENT_CODE); api->c_text(ctx, "\n\n");
+    api->c_text(ctx, "🛑 "); api->c_fmt(ctx, en ? "Stop: .stopscrap" : "Остановить: .stopscrap", KOTO_ENT_CODE);
     send_result(ctx, api);
 
-    std::string chat_title = "Чат " + std::to_string(target_cid);
+    std::string chat_title = std::string(en ? "Chat " : "Чат ") + std::to_string(target_cid);
     std::string chat_uname = "";
     std::unordered_set<long long> admin_set;
     std::unordered_set<long long> bot_set;
     std::vector<long long> participants;
 
-    if (api->chat_full_json) {
-        std::vector<char> buf(65536, 0);
+    auto parse_chat_full = [&](const std::string& raw_json) -> bool {
+        if (raw_json.size() <= 2) return false;
+        try {
+            auto j = nlohmann::json::parse(raw_json);
+            if (!j.is_object()) return false;
+            std::string t = j.value("title", "");
+            if (!t.empty()) chat_title = t;
+            std::string u = j.value("username", "");
+            if (!u.empty()) chat_uname = u;
+            if (j.contains("admin_ids") && j["admin_ids"].is_array()) {
+                for (auto& aid : j["admin_ids"]) admin_set.insert(aid.get<long long>());
+            }
+            if (j.contains("bot_ids") && j["bot_ids"].is_array()) {
+                for (auto& bid : j["bot_ids"]) bot_set.insert(bid.get<long long>());
+            }
+            if (j.contains("participant_ids") && j["participant_ids"].is_array()) {
+                for (auto& pid : j["participant_ids"]) participants.push_back(pid.get<long long>());
+            }
+            return !participants.empty() || !admin_set.empty() || !t.empty();
+        } catch (...) {
+            return false;
+        }
+    };
+
+    bool chat_loaded = false;
+    // 1. Если выбран воркер-твинк — запрашиваем участников именно через него (koto.chat_full.v1)
+    if (worker_uid > 0 && api->host_call_json) {
+        std::vector<char> buf(262144, 0);
+        std::string req = "{\"chat_id\":" + std::to_string(target_cid) +
+                          ",\"account_id\":" + std::to_string(worker_uid) + "}";
+        int n = api->host_call_json(ctx, "koto.chat_full.v1", req.c_str(), buf.data(), static_cast<int>(buf.size()));
+        if (n > 2) {
+            chat_loaded = parse_chat_full(std::string(buf.data(), static_cast<size_t>(n)));
+        }
+    }
+    // 2. Фоллбэк на обычный chat_full_json (MAIN / старый APK)
+    if (!chat_loaded && api->chat_full_json) {
+        std::vector<char> buf(262144, 0);
         int n = api->chat_full_json(ctx, target_cid, buf.data(), static_cast<int>(buf.size()));
-        if (n > 0) {
-            try {
-                auto j = nlohmann::json::parse(std::string(buf.data(), static_cast<size_t>(n)));
-                chat_title = j.value("title", chat_title);
-                chat_uname = j.value("username", "");
-                if (j.contains("admin_ids")) {
-                    for (auto aid : j["admin_ids"]) admin_set.insert(aid.get<long long>());
-                }
-                if (j.contains("bot_ids")) {
-                    for (auto bid : j["bot_ids"]) bot_set.insert(bid.get<long long>());
-                }
-                if (j.contains("participant_ids")) {
-                    for (auto pid : j["participant_ids"]) participants.push_back(pid.get<long long>());
-                }
-            } catch (...) {}
+        if (n > 2) {
+            chat_loaded = parse_chat_full(std::string(buf.data(), static_cast<size_t>(n)));
         }
     }
 
@@ -293,8 +381,8 @@ static void cmd_scrap(koto_ctx* ctx, const koto_api* api) {
 
         auto send_progress = [&](int processed, int total) {
             api->c_reset(ctx);
-            api->c_text(ctx, "🤖 "); api->c_text(ctx, "Воркер: "); api->c_fmt(ctx, worker_label.c_str(), KOTO_ENT_CODE); api->c_text(ctx, "\n");
-            api->c_text(ctx, "🕵️ "); api->c_fmt(ctx, "Сбор активности...\n\n", KOTO_ENT_BOLD);
+            api->c_text(ctx, "🤖 "); api->c_text(ctx, en ? "Worker: " : "Воркер: "); api->c_fmt(ctx, worker_label.c_str(), KOTO_ENT_CODE); api->c_text(ctx, "\n");
+            api->c_text(ctx, "🕵️ "); api->c_fmt(ctx, en ? "Collecting activity...\n\n" : "Сбор активности...\n\n", KOTO_ENT_BOLD);
 
             int percent = total > 0 ? std::min(100, (processed * 100) / total) : 0;
             int filled = percent / 10;
@@ -303,13 +391,13 @@ static void cmd_scrap(koto_ctx* ctx, const koto_api* api) {
             for (int b = filled; b < 10; ++b) bar += "▒";
 
             api->c_fmt(ctx, (bar + " " + std::to_string(percent) + "%\n").c_str(), KOTO_ENT_CODE);
-            api->c_text(ctx, "💬 "); api->c_text(ctx, "Чат: "); api->c_fmt(ctx, chat_title.c_str(), KOTO_ENT_ITALIC); api->c_text(ctx, "\n");
-            api->c_text(ctx, "📨 "); api->c_text(ctx, "Сообщений: "); api->c_fmt(ctx, (std::to_string(processed) + "/" + std::to_string(total) + "\n").c_str(), KOTO_ENT_BOLD);
-            api->c_text(ctx, "👥 "); api->c_text(ctx, "Активных: "); api->c_fmt(ctx, (std::to_string(user_msg_counts.size() + user_reaction_counts.size()) + "\n").c_str(), KOTO_ENT_CODE);
+            api->c_text(ctx, "💬 "); api->c_text(ctx, en ? "Chat: " : "Чат: "); api->c_fmt(ctx, chat_title.c_str(), KOTO_ENT_ITALIC); api->c_text(ctx, "\n");
+            api->c_text(ctx, "📨 "); api->c_text(ctx, en ? "Messages: " : "Сообщений: "); api->c_fmt(ctx, (std::to_string(processed) + "/" + std::to_string(total) + "\n").c_str(), KOTO_ENT_BOLD);
+            api->c_text(ctx, "👥 "); api->c_text(ctx, en ? "Active: " : "Активных: "); api->c_fmt(ctx, (std::to_string(user_msg_counts.size() + user_reaction_counts.size()) + "\n").c_str(), KOTO_ENT_CODE);
             if (cfg.collect_tags) {
-                api->c_text(ctx, "🏷️ "); api->c_text(ctx, "Тегов: "); api->c_fmt(ctx, (std::to_string(tagged_usernames.size()) + "\n").c_str(), KOTO_ENT_CODE);
+                api->c_text(ctx, "🏷️ "); api->c_text(ctx, en ? "Tags: " : "Тегов: "); api->c_fmt(ctx, (std::to_string(tagged_usernames.size()) + "\n").c_str(), KOTO_ENT_CODE);
             }
-            api->c_text(ctx, "\n🛑 Остановить: "); api->c_fmt(ctx, ".stopscrap", KOTO_ENT_CODE);
+            api->c_text(ctx, en ? "\n🛑 Stop: " : "\n🛑 Остановить: "); api->c_fmt(ctx, ".stopscrap", KOTO_ENT_CODE);
             send_result(ctx, api);
         };
 
@@ -452,30 +540,20 @@ static void cmd_scrap(koto_ctx* ctx, const koto_api* api) {
             if (cfg.skip_admins && admin_set.count(uid)) continue;
             if (cfg.skip_bots && bot_set.count(uid)) continue;
 
-            std::string uname_str = "";
-            char ubuf[128] = {0};
-            if (api->user_username && api->user_username(ctx, uid, ubuf, sizeof(ubuf)) && ubuf[0] != '\0') {
-                uname_str = ubuf;
-                collected_unames.insert(to_lower_str(uname_str));
-            }
-
-            std::string line = std::to_string(uid);
-            if (!uname_str.empty()) {
-                line = "@" + uname_str;
-            } else if (api->user_name && api->user_name(ctx, uid, ubuf, sizeof(ubuf)) && ubuf[0] != '\0') {
-                line = std::to_string(uid) + " (" + std::string(ubuf) + ")";
-            }
+            std::string uname_lower;
+            std::string line = format_user_entry(ctx, api, uid, admin_set, bot_set, &uname_lower);
+            if (!uname_lower.empty()) collected_unames.insert(uname_lower);
 
             std::string act_info;
             if (item.msg_cnt > 0) {
                 authors_count++;
-                act_info = "Сообщений: " + std::to_string(item.msg_cnt);
-                if (item.react_cnt > 0) act_info += ", реакций: " + std::to_string(item.react_cnt);
+                act_info = std::string(en ? "Messages: " : "Сообщений: ") + std::to_string(item.msg_cnt);
+                if (item.react_cnt > 0) act_info += std::string(en ? ", reactions: " : ", реакций: ") + std::to_string(item.react_cnt);
             } else if (item.react_cnt > 0) {
                 reactors_count++;
-                act_info = "Реакций: " + std::to_string(item.react_cnt);
+                act_info = std::string(en ? "Reactions: " : "Реакций: ") + std::to_string(item.react_cnt);
             } else {
-                act_info = "Ответов: " + std::to_string(item.reply_cnt);
+                act_info = std::string(en ? "Replies: " : "Ответов: ") + std::to_string(item.reply_cnt);
             }
 
             dump_lines.push_back(line + " | " + act_info);
@@ -492,35 +570,62 @@ static void cmd_scrap(koto_ctx* ctx, const koto_api* api) {
                 if (tag_uid > 0 && cfg.skip_admins && admin_set.count(tag_uid)) continue;
                 if (tag_uid > 0 && cfg.skip_bots && bot_set.count(tag_uid)) continue;
 
-                dump_lines.push_back("@" + tag_lower + " | Упоминаний в чате: " + std::to_string(cnt));
+                std::string tag_line = "@" + tag_lower;
+                if (tag_uid > 0) {
+                    tag_line += " | ID: " + std::to_string(tag_uid);
+                    if (admin_set.count(tag_uid)) tag_line += " [ADMIN]";
+                    if (bot_set.count(tag_uid))   tag_line += " [BOT]";
+                }
+                dump_lines.push_back(tag_line + (en ? " | Mentions in chat: " : " | Упоминаний в чате: ") + std::to_string(cnt));
                 tags_count++;
                 collected_count++;
                 if (cfg.limit > 0 && collected_count >= cfg.limit) break;
             }
         }
     } else {
-        // Режим сбора участников
+        // Режим сбора участников: гарантируем наличие всех админов (если skip_admins=off) и убираем дубли
+        std::unordered_set<long long> seen_uids;
+        std::vector<long long> ordered_uids;
+        ordered_uids.reserve(participants.size() + admin_set.size());
+        if (!cfg.skip_admins) {
+            for (long long aid : admin_set) {
+                if (seen_uids.insert(aid).second) ordered_uids.push_back(aid);
+            }
+        }
+        for (long long pid : participants) {
+            if (seen_uids.insert(pid).second) ordered_uids.push_back(pid);
+        }
+
         api->c_reset(ctx);
-        api->c_text(ctx, "🤖 "); api->c_text(ctx, "Воркер: "); api->c_fmt(ctx, worker_label.c_str(), KOTO_ENT_CODE); api->c_text(ctx, "\n");
-        api->c_text(ctx, "📥 "); api->c_fmt(ctx, "Сбор участников...\n\n", KOTO_ENT_BOLD);
-        api->c_text(ctx, "💬 "); api->c_text(ctx, "Чат: "); api->c_fmt(ctx, chat_title.c_str(), KOTO_ENT_ITALIC); api->c_text(ctx, "\n");
-        api->c_text(ctx, "👥 "); api->c_text(ctx, "Найдено в кеше: "); api->c_fmt(ctx, std::to_string(participants.size()).c_str(), KOTO_ENT_BOLD); api->c_text(ctx, "\n");
+        api->c_text(ctx, "🤖 "); api->c_text(ctx, en ? "Worker: " : "Воркер: "); api->c_fmt(ctx, worker_label.c_str(), KOTO_ENT_CODE); api->c_text(ctx, "\n");
+        api->c_text(ctx, "📥 "); api->c_fmt(ctx, en ? "Collecting members...\n\n" : "Сбор участников...\n\n", KOTO_ENT_BOLD);
+        api->c_text(ctx, "💬 "); api->c_text(ctx, en ? "Chat: " : "Чат: "); api->c_fmt(ctx, chat_title.c_str(), KOTO_ENT_ITALIC); api->c_text(ctx, "\n");
+        api->c_text(ctx, "👥 "); api->c_text(ctx, en ? "Found in cache: " : "Найдено в кеше: "); api->c_fmt(ctx, std::to_string(ordered_uids.size()).c_str(), KOTO_ENT_BOLD); api->c_text(ctx, "\n");
         send_result(ctx, api);
 
-        for (long long uid : participants) {
+        auto last_progress = std::chrono::steady_clock::now();
+        size_t processed_idx = 0;
+        for (long long uid : ordered_uids) {
+            if (g_stop_scrap.load()) { stopped_by_user = true; break; }
+            processed_idx++;
             if (cfg.skip_admins && admin_set.count(uid)) continue;
             if (cfg.skip_bots && bot_set.count(uid)) continue;
 
-            std::string line = std::to_string(uid);
-            char ubuf[128] = {0};
-            if (api->user_username && api->user_username(ctx, uid, ubuf, sizeof(ubuf)) && ubuf[0] != '\0') {
-                line = "@" + std::string(ubuf);
-            } else if (api->user_name && api->user_name(ctx, uid, ubuf, sizeof(ubuf)) && ubuf[0] != '\0') {
-                line = std::to_string(uid) + " (" + std::string(ubuf) + ")";
-            }
-            dump_lines.push_back(line);
+            dump_lines.push_back(format_user_entry(ctx, api, uid, admin_set, bot_set));
             collected_count++;
             if (cfg.limit > 0 && collected_count >= cfg.limit) break;
+
+            auto now = std::chrono::steady_clock::now();
+            if (std::chrono::duration_cast<std::chrono::milliseconds>(now - last_progress).count() >= 2500) {
+                last_progress = now;
+                api->c_reset(ctx);
+                api->c_text(ctx, "📥 "); api->c_fmt(ctx, en ? "Collecting members...\n\n" : "Сбор участников...\n\n", KOTO_ENT_BOLD);
+                api->c_text(ctx, "💬 "); api->c_text(ctx, en ? "Chat: " : "Чат: "); api->c_fmt(ctx, chat_title.c_str(), KOTO_ENT_ITALIC); api->c_text(ctx, "\n");
+                api->c_text(ctx, "👥 "); api->c_text(ctx, en ? "Progress: " : "Прогресс: ");
+                api->c_fmt(ctx, (std::to_string(processed_idx) + "/" + std::to_string(ordered_uids.size()) + "\n").c_str(), KOTO_ENT_BOLD);
+                api->c_text(ctx, en ? "\n🛑 Stop: " : "\n🛑 Остановить: "); api->c_fmt(ctx, ".stopscrap", KOTO_ENT_CODE);
+                send_result(ctx, api);
+            }
         }
     }
 
@@ -528,15 +633,19 @@ static void cmd_scrap(koto_ctx* ctx, const koto_api* api) {
         api->c_reset(ctx);
         api->c_text(ctx, "ℹ️ ");
         if (worker_uid > 0 && !fallback_to_main) {
-            api->c_fmt(ctx, ("Воркер '" + worker_label + "' не имеет доступа к этому чату.\n").c_str(), KOTO_ENT_BOLD);
-            api->c_text(ctx, "💡 Добавьте твинк в чат или переключите воркер на MAIN: ");
+            api->c_fmt(ctx, (std::string(en ? "Worker '" : "Воркер '") + worker_label + (en ? "' has no access to this chat.\n" : "' не имеет доступа к этому чату.\n")).c_str(), KOTO_ENT_BOLD);
+            api->c_text(ctx, en ? "💡 Add the twin to the chat or switch worker to MAIN: "
+                                : "💡 Добавьте твинк в чат или переключите воркер на MAIN: ");
             api->c_fmt(ctx, ".scrapcfg worker MAIN", KOTO_ENT_CODE);
         } else {
-            api->c_fmt(ctx, "Не удалось собрать участников через список (MEMBERS).\n\n", KOTO_ENT_BOLD);
-            api->c_text(ctx, "Причина: в этом чате участники скрыты настройками приватности Telegram.\n\n");
-            api->c_text(ctx, "💡 Включите режим сбора активности (по сообщениям, реакциям и тегам):\n");
+            api->c_fmt(ctx, en ? "Failed to collect members via list (MEMBERS).\n\n"
+                               : "Не удалось собрать участников через список (MEMBERS).\n\n", KOTO_ENT_BOLD);
+            api->c_text(ctx, en ? "Reason: members are hidden by Telegram privacy settings in this chat.\n\n"
+                                : "Причина: в этом чате участники скрыты настройками приватности Telegram.\n\n");
+            api->c_text(ctx, en ? "💡 Switch to activity mode (messages, reactions, and tags):\n"
+                                : "💡 Включите режим сбора активности (по сообщениям, реакциям и тегам):\n");
             api->c_fmt(ctx, ".scrapcfg method activity\n", KOTO_ENT_CODE);
-            api->c_text(ctx, "После этого повторите команду ");
+            api->c_text(ctx, en ? "Then run the command again: " : "После этого повторите команду ");
             api->c_fmt(ctx, ".scrap", KOTO_ENT_CODE);
         }
         send_result(ctx, api);
@@ -557,6 +666,8 @@ static void cmd_scrap(koto_ctx* ctx, const koto_api* api) {
     if (fallback_to_main) {
         ss << "NOTE: Worker '" << worker_label << "' was not in chat; history was scraped via MAIN account.\n";
     }
+    ss << "SKIP_ADMINS: " << (cfg.skip_admins ? "ON" : "OFF") << " (admins in chat: " << admin_set.size() << ")\n";
+    ss << "SKIP_BOTS: " << (cfg.skip_bots ? "ON" : "OFF") << "\n";
     ss << "TOTAL COLLECTED: " << collected_count << "\n";
     ss << "================================\n\n";
 
@@ -565,7 +676,7 @@ static void cmd_scrap(koto_ctx* ctx, const koto_api* api) {
     }
 
     std::string dump_str = ss.str();
-    std::string filename = sanitize_filename(chat_title) + "_" + cfg.method + ".txt";
+    std::string filename = sanitize_filename(chat_title, chat_uname, target_cid) + "_" + cfg.method + ".txt";
 
     // 1. Отправляем файл пользователю с чистым композером (чтобы не захватить старый текст прогресс-бара)
     long long send_to = api->chat_id ? api->chat_id(ctx) : target_cid;
@@ -580,27 +691,29 @@ static void cmd_scrap(koto_ctx* ctx, const koto_api* api) {
     api->c_reset(ctx);
     if (stopped_by_user) {
         api->c_text(ctx, "🛑 ");
-        api->c_fmt(ctx, " Сбор участников прерван (.stopscrap)!\n\n", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " Member scraping aborted (.stopscrap)!\n\n"
+                           : " Сбор участников прерван (.stopscrap)!\n\n", KOTO_ENT_BOLD);
     } else {
         api->c_emoji(ctx, "✅", EMO_OK);
-        api->c_fmt(ctx, " Сбор участников успешно завершён!\n\n", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " Member scraping completed successfully!\n\n"
+                           : " Сбор участников успешно завершён!\n\n", KOTO_ENT_BOLD);
     }
     if (fallback_to_main) {
         api->c_text(ctx, "⚠️ ");
-        api->c_fmt(ctx, ("Воркер '" + worker_label + "' не в чате, сбор выполнен через MAIN.\n\n").c_str(), KOTO_ENT_ITALIC);
+        api->c_fmt(ctx, (std::string(en ? "Worker '" : "Воркер '") + worker_label + (en ? "' is not in the chat, scraped via MAIN.\n\n" : "' не в чате, сбор выполнен через MAIN.\n\n")).c_str(), KOTO_ENT_ITALIC);
     }
-    api->c_text(ctx, "📂 "); api->c_fmt(ctx, "Чат: ", KOTO_ENT_BOLD); api->c_text(ctx, chat_title.c_str()); api->c_text(ctx, "\n");
-    api->c_text(ctx, "⚙️ "); api->c_fmt(ctx, "Режим: ", KOTO_ENT_BOLD); api->c_fmt(ctx, cfg.method.c_str(), KOTO_ENT_CODE); api->c_text(ctx, "\n");
-    api->c_text(ctx, "👥 "); api->c_fmt(ctx, "Собрано: ", KOTO_ENT_BOLD); api->c_fmt(ctx, std::to_string(collected_count).c_str(), KOTO_ENT_CODE);
+    api->c_text(ctx, "📂 "); api->c_fmt(ctx, en ? "Chat: " : "Чат: ", KOTO_ENT_BOLD); api->c_text(ctx, chat_title.c_str()); api->c_text(ctx, "\n");
+    api->c_text(ctx, "⚙️ "); api->c_fmt(ctx, en ? "Mode: " : "Режим: ", KOTO_ENT_BOLD); api->c_fmt(ctx, cfg.method.c_str(), KOTO_ENT_CODE); api->c_text(ctx, "\n");
+    api->c_text(ctx, "👥 "); api->c_fmt(ctx, en ? "Collected: " : "Собрано: ", KOTO_ENT_BOLD); api->c_fmt(ctx, std::to_string(collected_count).c_str(), KOTO_ENT_CODE);
     if (cfg.method == "ACTIVITY") {
-        std::string act_details = " (авторов: " + std::to_string(authors_count);
-        if (cfg.collect_reactions) act_details += ", реакций: " + std::to_string(reactors_count);
-        if (cfg.collect_tags) act_details += ", тегов: " + std::to_string(tags_count);
+        std::string act_details = std::string(en ? " (authors: " : " (авторов: ") + std::to_string(authors_count);
+        if (cfg.collect_reactions) act_details += std::string(en ? ", reactions: " : ", реакций: ") + std::to_string(reactors_count);
+        if (cfg.collect_tags) act_details += std::string(en ? ", tags: " : ", тегов: ") + std::to_string(tags_count);
         act_details += ")";
         api->c_text(ctx, act_details.c_str());
     }
     api->c_text(ctx, "\n");
-    api->c_text(ctx, "📄 "); api->c_fmt(ctx, "Файл дампа: ", KOTO_ENT_BOLD); api->c_fmt(ctx, filename.c_str(), KOTO_ENT_CODE);
+    api->c_text(ctx, "📄 "); api->c_fmt(ctx, en ? "Dump file: " : "Файл дампа: ", KOTO_ENT_BOLD); api->c_fmt(ctx, filename.c_str(), KOTO_ENT_CODE);
 
     send_result(ctx, api);
 }
@@ -609,6 +722,7 @@ static void cmd_scrap(koto_ctx* ctx, const koto_api* api) {
 
 static void cmd_scrapcfg(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     const char* raw = api->cmd_args(ctx);
     std::string args = raw ? koto_utils::trim(raw) : "";
@@ -622,30 +736,30 @@ static void cmd_scrapcfg(koto_ctx* ctx, const koto_api* api) {
 
         api->c_reset(ctx);
         api->c_emoji(ctx, "⚙️", EMO_CFG);
-        api->c_fmt(ctx, " Настройки скраппера (Scrapper):\n\n", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " Scrapper settings:\n\n" : " Настройки скраппера (Scrapper):\n\n", KOTO_ENT_BOLD);
 
-        api->c_text(ctx, "1. "); api->c_fmt(ctx, "Режим (method): ", KOTO_ENT_BOLD);
+        api->c_text(ctx, "1. "); api->c_fmt(ctx, en ? "Mode (method): " : "Режим (method): ", KOTO_ENT_BOLD);
         api->c_fmt(ctx, cfg.method.c_str(), KOTO_ENT_CODE); api->c_text(ctx, " (MEMBERS / ACTIVITY)\n");
 
-        api->c_text(ctx, "2. "); api->c_fmt(ctx, "Лимит (limit): ", KOTO_ENT_BOLD);
-        api->c_fmt(ctx, (cfg.limit > 0 ? std::to_string(cfg.limit) : "Без лимита (0)").c_str(), KOTO_ENT_CODE); api->c_text(ctx, "\n");
+        api->c_text(ctx, "2. "); api->c_fmt(ctx, en ? "Limit (limit): " : "Лимит (limit): ", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, (cfg.limit > 0 ? std::to_string(cfg.limit) : (en ? "Unlimited (0)" : "Без лимита (0)")).c_str(), KOTO_ENT_CODE); api->c_text(ctx, "\n");
 
-        api->c_text(ctx, "3. "); api->c_fmt(ctx, "Пропуск админов (admins): ", KOTO_ENT_BOLD);
-        api->c_fmt(ctx, cfg.skip_admins ? "ВКЛ (on)" : "ВЫКЛ (off)", KOTO_ENT_CODE); api->c_text(ctx, "\n");
+        api->c_text(ctx, "3. "); api->c_fmt(ctx, en ? "Skip admins (admins): " : "Пропуск админов (admins): ", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? (cfg.skip_admins ? "ON" : "OFF") : (cfg.skip_admins ? "ВКЛ (on)" : "ВЫКЛ (off)"), KOTO_ENT_CODE); api->c_text(ctx, "\n");
 
-        api->c_text(ctx, "4. "); api->c_fmt(ctx, "Пропуск ботов (bots): ", KOTO_ENT_BOLD);
-        api->c_fmt(ctx, cfg.skip_bots ? "ВКЛ (on)" : "ВЫКЛ (off)", KOTO_ENT_CODE); api->c_text(ctx, "\n");
+        api->c_text(ctx, "4. "); api->c_fmt(ctx, en ? "Skip bots (bots): " : "Пропуск ботов (bots): ", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? (cfg.skip_bots ? "ON" : "OFF") : (cfg.skip_bots ? "ВКЛ (on)" : "ВЫКЛ (off)"), KOTO_ENT_CODE); api->c_text(ctx, "\n");
 
-        api->c_text(ctx, "5. "); api->c_fmt(ctx, "Сбор реакций (reactions): ", KOTO_ENT_BOLD);
-        api->c_fmt(ctx, cfg.collect_reactions ? "ВКЛ (on)" : "ВЫКЛ (off)", KOTO_ENT_CODE); api->c_text(ctx, "\n");
+        api->c_text(ctx, "5. "); api->c_fmt(ctx, en ? "Collect reactions (reactions): " : "Сбор реакций (reactions): ", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? (cfg.collect_reactions ? "ON" : "OFF") : (cfg.collect_reactions ? "ВКЛ (on)" : "ВЫКЛ (off)"), KOTO_ENT_CODE); api->c_text(ctx, "\n");
 
-        api->c_text(ctx, "6. "); api->c_fmt(ctx, "Сбор тегов (tags): ", KOTO_ENT_BOLD);
-        api->c_fmt(ctx, cfg.collect_tags ? "ВКЛ (on)" : "ВЫКЛ (off)", KOTO_ENT_CODE); api->c_text(ctx, "\n");
+        api->c_text(ctx, "6. "); api->c_fmt(ctx, en ? "Collect tags (tags): " : "Сбор тегов (tags): ", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? (cfg.collect_tags ? "ON" : "OFF") : (cfg.collect_tags ? "ВКЛ (on)" : "ВЫКЛ (off)"), KOTO_ENT_CODE); api->c_text(ctx, "\n");
 
-        api->c_text(ctx, "7. "); api->c_fmt(ctx, "Воркер (worker): ", KOTO_ENT_BOLD);
+        api->c_text(ctx, "7. "); api->c_fmt(ctx, en ? "Worker (worker): " : "Воркер (worker): ", KOTO_ENT_BOLD);
         api->c_fmt(ctx, cfg.worker.c_str(), KOTO_ENT_CODE); api->c_text(ctx, "\n\n");
 
-        api->c_fmt(ctx, "💡 Примеры изменения настроек:\n", KOTO_ENT_ITALIC);
+        api->c_fmt(ctx, en ? "💡 Examples:\n" : "💡 Примеры изменения настроек:\n", KOTO_ENT_ITALIC);
         api->c_text(ctx, "• "); api->c_fmt(ctx, (p + "scrapcfg method activity").c_str(), KOTO_ENT_CODE); api->c_text(ctx, "\n");
         api->c_text(ctx, "• "); api->c_fmt(ctx, (p + "scrapcfg limit 500").c_str(), KOTO_ENT_CODE); api->c_text(ctx, "\n");
         api->c_text(ctx, "• "); api->c_fmt(ctx, (p + "scrapcfg reactions off").c_str(), KOTO_ENT_CODE); api->c_text(ctx, "\n");
@@ -670,38 +784,38 @@ static void cmd_scrapcfg(koto_ctx* ctx, const koto_api* api) {
         if (val_lower == "activity" || val_lower == "act") {
             cfg.method = "ACTIVITY";
             changed = true;
-            msg = "Установлен метод: ACTIVITY (по сообщениям)";
+            msg = en ? "Method set to: ACTIVITY (by messages)" : "Установлен метод: ACTIVITY (по сообщениям)";
         } else if (val_lower == "members" || val_lower == "mem") {
             cfg.method = "MEMBERS";
             changed = true;
-            msg = "Установлен метод: MEMBERS (по участникам)";
+            msg = en ? "Method set to: MEMBERS (by members)" : "Установлен метод: MEMBERS (по участникам)";
         }
     } else if (key == "limit") {
         try {
             cfg.limit = std::max(0, std::stoi(val));
             changed = true;
-            msg = "Лимит сбора установлен на: " + std::to_string(cfg.limit);
+            msg = std::string(en ? "Scraping limit set to: " : "Лимит сбора установлен на: ") + std::to_string(cfg.limit);
         } catch (...) {}
     } else if (key == "admins") {
         cfg.skip_admins = (val_lower == "on" || val_lower == "1" || val_lower == "true");
         changed = true;
-        msg = "Пропуск админов: " + std::string(cfg.skip_admins ? "ВКЛ" : "ВЫКЛ");
+        msg = std::string(en ? "Skip admins: " : "Пропуск админов: ") + (en ? (cfg.skip_admins ? "ON" : "OFF") : (cfg.skip_admins ? "ВКЛ" : "ВЫКЛ"));
     } else if (key == "bots") {
         cfg.skip_bots = (val_lower == "on" || val_lower == "1" || val_lower == "true");
         changed = true;
-        msg = "Пропуск ботов: " + std::string(cfg.skip_bots ? "ВКЛ" : "ВЫКЛ");
+        msg = std::string(en ? "Skip bots: " : "Пропуск ботов: ") + (en ? (cfg.skip_bots ? "ON" : "OFF") : (cfg.skip_bots ? "ВКЛ" : "ВЫКЛ"));
     } else if (key == "reactions" || key == "reaction" || key == "react") {
         cfg.collect_reactions = (val_lower == "on" || val_lower == "1" || val_lower == "true");
         changed = true;
-        msg = "Сбор реакций: " + std::string(cfg.collect_reactions ? "ВКЛ" : "ВЫКЛ");
+        msg = std::string(en ? "Collect reactions: " : "Сбор реакций: ") + (en ? (cfg.collect_reactions ? "ON" : "OFF") : (cfg.collect_reactions ? "ВКЛ" : "ВЫКЛ"));
     } else if (key == "tags" || key == "tag" || key == "mentions") {
         cfg.collect_tags = (val_lower == "on" || val_lower == "1" || val_lower == "true");
         changed = true;
-        msg = "Сбор тегов: " + std::string(cfg.collect_tags ? "ВКЛ" : "ВЫКЛ");
+        msg = std::string(en ? "Collect tags: " : "Сбор тегов: ") + (en ? (cfg.collect_tags ? "ON" : "OFF") : (cfg.collect_tags ? "ВКЛ" : "ВЫКЛ"));
     } else if (key == "worker" || key == "twin") {
         cfg.worker = val.empty() ? "MAIN" : val;
         changed = true;
-        msg = "Воркер установлен: " + cfg.worker;
+        msg = std::string(en ? "Worker set to: " : "Воркер установлен: ") + cfg.worker;
     }
 
     if (changed) {
@@ -712,7 +826,7 @@ static void cmd_scrapcfg(koto_ctx* ctx, const koto_api* api) {
     } else {
         api->c_reset(ctx);
         api->c_text(ctx, "❌ ");
-        api->c_fmt(ctx, "Неверный параметр. Используйте: .scrapcfg", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "Invalid parameter. Use: .scrapcfg" : "Неверный параметр. Используйте: .scrapcfg", KOTO_ENT_BOLD);
     }
     send_result(ctx, api);
 }
@@ -721,10 +835,11 @@ static void cmd_scrapcfg(koto_ctx* ctx, const koto_api* api) {
 
 static void cmd_stop_scrap(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
     g_stop_scrap.store(true);
     api->c_reset(ctx);
     api->c_text(ctx, "🛑 ");
-    api->c_fmt(ctx, "Активный процесс скрапинга остановлен.", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? "Active scraping process stopped." : "Активный процесс скрапинга остановлен.", KOTO_ENT_BOLD);
     send_result(ctx, api);
 }
 
@@ -733,35 +848,35 @@ const koto_command COMMANDS[] = {
         "scrap",
         &cmd_scrap,
         KOTO_LEVEL_TRUSTED,
-        "Сбор участников чата в файл дампа с фильтрами.",
+        "[ru] Сбор участников чата в файл дампа с фильтрами. [en] Scrape chat members into a dump file with filters.",
         "[chat_id|@username]"
     },
     {
         "scrapper",
         &cmd_scrap,
         KOTO_LEVEL_TRUSTED,
-        "Сбор участников (псевдоним scrap).",
+        "[ru] Сбор участников (псевдоним scrap). [en] Scrape chat members (alias for scrap).",
         "[chat_id|@username]"
     },
     {
         "scrapcfg",
         &cmd_scrapcfg,
         KOTO_LEVEL_TRUSTED,
-        "Настройки параметров сбора (method, limit, admins, bots, reactions, tags, worker).",
-        "[параметр] [значение]"
+        "[ru] Настройки параметров сбора (method, limit, admins, bots, reactions, tags, worker). [en] Configure scraping settings (method, limit, admins, bots, reactions, tags, worker).",
+        "[param] [value]"
     },
     {
         "stopscrap",
         &cmd_stop_scrap,
         KOTO_LEVEL_TRUSTED,
-        "Остановить текущий процесс сбора данных.",
+        "[ru] Остановить текущий процесс сбора данных. [en] Stop the active scraping process.",
         ""
     },
     {
         "killscrap",
         &cmd_stop_scrap,
         KOTO_LEVEL_TRUSTED,
-        "Прервать сбор данных (псевдоним stopscrap).",
+        "[ru] Прервать сбор данных (псевдоним stopscrap). [en] Abort scraping (alias for stopscrap).",
         ""
     }
 };
@@ -769,8 +884,8 @@ const koto_command COMMANDS[] = {
 const koto_module MODULE = {
     KOTO_MODULE_ABI,
     "scrapper",
-    "Сбор участников и активности чатов в файл с поддержкой твинков (C++ ABI 3).",
-    "1.1.0",
+    "[ru] Сбор участников и активности чатов в файл с поддержкой твинков (C++ ABI 3). [en] Scrape chat members and activity into a file with twin account support (C++ ABI 3).",
+    "1.2.1",
     26,
     0,
     COMMANDS,

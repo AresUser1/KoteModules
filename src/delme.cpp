@@ -58,6 +58,7 @@ static void fallback_delete_history(koto_ctx* ctx, const koto_api* api, long lon
 
 static void cmd_delme(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     long long cid = api->chat_id(ctx);
     long long my_id = api->get_me ? api->get_me(ctx) : 0;
@@ -66,7 +67,7 @@ static void cmd_delme(koto_ctx* ctx, const koto_api* api) {
     int ctype = api->chat_type ? api->chat_type(ctx) : KOTO_CHAT_UNKNOWN;
     if (ctype == KOTO_CHAT_PRIVATE || (my_id != 0 && cid == my_id)) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "В лс не чищу!", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "I don't clean private chats!" : "В лс не чищу!", KOTO_ENT_BOLD);
         send_result(ctx, api);
         return;
     }
@@ -78,7 +79,7 @@ static void cmd_delme(koto_ctx* ctx, const koto_api* api) {
 
     if (arg_str != std::to_string(expected_code)) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "Если ты точно хочешь это сделать, то напиши:\n", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "If you're sure you want to do this, send:\n" : "Если ты точно хочешь это сделать, то напиши:\n", KOTO_ENT_BOLD);
         std::string cmd = ".delme " + std::to_string(expected_code);
         api->c_fmt(ctx, cmd.c_str(), KOTO_ENT_CODE);
         send_result(ctx, api);
@@ -104,9 +105,9 @@ static void cmd_delme(koto_ctx* ctx, const koto_api* api) {
     api->c_reset(ctx);
     std::string notice;
     if (total_count >= 0) {
-        notice = std::to_string(total_count) + " сообщений будет удалено!";
+        notice = std::to_string(total_count) + (en ? " messages will be deleted!" : " сообщений будет удалено!");
     } else {
-        notice = "Сообщения удаляются...";
+        notice = en ? "Deleting messages..." : "Сообщения удаляются...";
     }
     api->c_fmt(ctx, notice.c_str(), KOTO_ENT_BOLD);
     send_result(ctx, api);
@@ -129,6 +130,7 @@ static void cmd_delme(koto_ctx* ctx, const koto_api* api) {
 
 static void cmd_delmenow(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     long long cid = api->chat_id(ctx);
     long long my_id = api->get_me ? api->get_me(ctx) : 0;
@@ -137,7 +139,7 @@ static void cmd_delmenow(koto_ctx* ctx, const koto_api* api) {
     int ctype = api->chat_type ? api->chat_type(ctx) : KOTO_CHAT_UNKNOWN;
     if (ctype == KOTO_CHAT_PRIVATE || (my_id != 0 && cid == my_id)) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "В лс не чищу!", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "I don't clean private chats!" : "В лс не чищу!", KOTO_ENT_BOLD);
         send_result(ctx, api);
         return;
     }
@@ -160,14 +162,14 @@ static const koto_command COMMANDS[] = {
         "delme",
         &cmd_delme,
         KOTO_LEVEL_TRUSTED,
-        "Удаляет все сообщения от тебя с подтверждением.",
-        "[код]"
+        "[ru] Удаляет все сообщения от тебя с подтверждением. [en] Deletes all your messages in the chat with confirmation.",
+        "[code]"
     },
     {
         "delmenow",
         &cmd_delmenow,
         KOTO_LEVEL_TRUSTED,
-        "Удаляет все сообщения от тебя без вопросов.",
+        "[ru] Удаляет все сообщения от тебя без вопросов. [en] Deletes all your messages in the chat immediately.",
         NULL
     }
 };
@@ -175,7 +177,7 @@ static const koto_command COMMANDS[] = {
 static const koto_module MODULE = {
     KOTO_MODULE_ABI,
     "delme",
-    "Удаляет все сообщения от вас в текущем чате (KeyZenD port).",
+    "[ru] Удаляет все сообщения от вас в текущем чате (KeyZenD port). [en] Deletes all your messages in the current chat (KeyZenD port).",
     "1.1.0",
     71,
     0,

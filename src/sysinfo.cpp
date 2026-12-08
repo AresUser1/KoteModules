@@ -53,21 +53,21 @@ std::string property(const char* key) {
 #endif
     return {};
 }
-std::string quantity(Number value,double divisor=1,int precision=1,const char* unit="") {
-    if(!value || !std::isfinite(*value) || *value<0) return "недоступно";
+std::string quantity(Number value,double divisor=1,int precision=1,const char* unit="",bool en=false) {
+    if(!value || !std::isfinite(*value) || *value<0) return en ? "N/A" : "недоступно";
     std::ostringstream out;out<<std::fixed<<std::setprecision(precision)<<(*value/divisor)<<unit;return out.str();
 }
-std::string integer(std::optional<int> value) {return value?std::to_string(*value):"недоступно";}
+std::string integer(std::optional<int> value,bool en=false) {return value?std::to_string(*value):(en ? "N/A" : "недоступно");}
 std::string bar(double value) {
     int filled=static_cast<int>(std::round(std::clamp(value,0.0,100.0)/10));
     std::string out;for(int i=0;i<10;++i)out+=i<filled?"▰":"▱";return out;
 }
-std::string uptime(std::optional<long long> value) {
-    if(!value) return "недоступно";
+std::string uptime(std::optional<long long> value,bool en=false) {
+    if(!value) return en ? "N/A" : "недоступно";
     auto sec=*value;std::ostringstream out;
-    if(sec>=86400)out<<sec/86400<<" дн. ";
-    if(sec>=3600)out<<(sec/3600)%24<<" ч. ";
-    out<<(sec/60)%60<<" мин. "<<sec%60<<" сек.";return out.str();
+    if(sec>=86400)out<<sec/86400<<(en ? "d " : " дн. ");
+    if(sec>=3600)out<<(sec/3600)%24<<(en ? "h " : " ч. ");
+    out<<(sec/60)%60<<(en ? "m " : " мин. ")<<sec%60<<(en ? "s" : " сек.");return out.str();
 }
 void parse_load(const std::string& text,SysMetrics& m) {
     std::istringstream in(text);double a,b,c;
@@ -143,11 +143,11 @@ Number json_counter(const nlohmann::json& j,const char* key) {
     auto it=j.find(key);if(it==j.end() || !it->is_number_integer())return {};
     double value=it->get<double>();if(!std::isfinite(value)||value<0)return {};return value;
 }
-bool apply_host_metrics(const std::string& text,SysMetrics& m) {
+bool apply_host_metrics(const std::string& text,SysMetrics& m,bool en=false) {
     auto j=nlohmann::json::parse(text,nullptr,false);
     if(!j.is_object()||!j.contains("schema")||j["schema"]!=1)return false;
-    m.process_scope="Процесс Kotogram (хост)";
-    m.network_scope="Трафик приложения (UID, с загрузки устройства)";
+    m.process_scope=en ? "Kotogram process (host)" : "Процесс Kotogram (хост)";
+    m.network_scope=en ? "App traffic (UID, since boot)" : "Трафик приложения (UID, с загрузки устройства)";
     m.rss=json_counter(j,"process_rss_bytes");m.cpu_time_ms=json_counter(j,"process_cpu_time_ms");
     m.net_rx=json_counter(j,"app_rx_bytes");m.net_tx=json_counter(j,"app_tx_bytes");
     auto int_counter=[&](const char* name)->std::optional<int>{auto n=json_counter(j,name);return n&&*n>0&&*n<=std::numeric_limits<int>::max()?std::optional<int>(static_cast<int>(*n)):std::nullopt;};
@@ -155,10 +155,16 @@ bool apply_host_metrics(const std::string& text,SysMetrics& m) {
     return true;
 }
 SysMetrics collect_metrics(koto_ctx* ctx,const koto_api* api,const FileReader& read=read_text) {
+    bool en = (ctx && api) ? (koto_is_lang_en(ctx, api) != 0) : false;
     SysMetrics m;
+    if (en) {
+        m.hostname = m.os_name = m.kernel = m.arch = m.cpu_model = "N/A";
+        m.process_scope = "Host process";
+        m.network_scope = "Sum of interfaces except lo (since boot)";
+    }
 #if defined(__ANDROID__)
-    m.process_scope="Процесс модуля";
-    m.network_scope="Трафик приложения (UID, с загрузки устройства)";
+    m.process_scope=en ? "Module process" : "Процесс модуля";
+    m.network_scope=en ? "App traffic (UID, since boot)" : "Трафик приложения (UID, с загрузки устройства)";
 #endif
     char hostname[256]={};if(gethostname(hostname,sizeof(hostname)-1)==0)m.hostname=hostname;
     struct utsname un{};if(uname(&un)==0){m.kernel=un.release;m.arch=un.machine;}
@@ -188,7 +194,7 @@ SysMetrics collect_metrics(koto_ctx* ctx,const koto_api* api,const FileReader& r
         auto file=read(base+"cpuinfo_max_freq");if(!file)file=read(base+"scaling_max_freq");
         if(file){std::istringstream in(*file);long long n;if(in>>n&&n>max_khz)max_khz=n;}
     }
-    if(max_khz>0)m.cpu_model+=" (макс. "+quantity(double(max_khz),1000000,2," GHz")+")";
+    if(max_khz>0)m.cpu_model+=(en ? " (max " : " (макс. ")+quantity(double(max_khz),1000000,2," GHz",en)+")";
     if(auto file=read("/proc/loadavg"))parse_load(*file,m);
     if(auto file=read("/proc/stat"))if(auto first=parse_cpu(*file)) {
         std::this_thread::sleep_for(std::chrono::milliseconds(120));
@@ -221,67 +227,100 @@ SysMetrics collect_metrics(koto_ctx* ctx,const koto_api* api,const FileReader& r
 #endif
     if(api && api->host_version && api->host_version(ctx)>=63 && api->system_metrics_json) {
         char json[8192]={};int n=api->system_metrics_json(ctx,json,sizeof(json));
-        if(n>0&&n<int(sizeof(json)))apply_host_metrics(std::string(json,n),m);
+        if(n>0&&n<int(sizeof(json)))apply_host_metrics(std::string(json,n),m,en);
     }
     return m;
 }
-std::string load_text(const SysMetrics& m) {
-    if(!m.load_1m || !m.load_5m || !m.load_15m)return "недоступно (нет данных /proc/loadavg)";
-    return quantity(m.load_1m,1,2)+", "+quantity(m.load_5m,1,2)+", "+quantity(m.load_15m,1,2);
+std::string load_text(const SysMetrics& m,bool en=false) {
+    if(!m.load_1m || !m.load_5m || !m.load_15m)return en ? "N/A (no /proc/loadavg)" : "недоступно (нет данных /proc/loadavg)";
+    return quantity(m.load_1m,1,2,"",en)+", "+quantity(m.load_5m,1,2,"",en)+", "+quantity(m.load_15m,1,2,"",en);
 }
-std::string memory_text(const SysMetrics& m,bool details=false) {
+std::string memory_text(const SysMetrics& m,bool details=false,bool en=false) {
     std::ostringstream out;
-    if(m.ram_percent)out<<bar(*m.ram_percent)<<" "<<quantity(m.ram_percent,1,1,"%")<<"\n";
-    out<<"Использовано / всего: "<<quantity(m.ram_used,MiB,0)<<" / "<<quantity(m.ram_total,MiB,0)<<" МиБ\n"
-       <<"Доступно"<<(m.ram_available_estimated?" (оценка)":"")<<": "<<quantity(m.ram_available,MiB,0," МиБ")<<"\n";
-    if(details)out<<"Свободно без кеша: "<<quantity(m.ram_free,MiB,0," МиБ")<<"\nКеш: "<<quantity(m.ram_cached,MiB,0," МиБ")<<"\n";
-    out<<"Swap: "<<quantity(m.swap_used,MiB,0)<<" / "<<quantity(m.swap_total,MiB,0)<<" МиБ\n";return out.str();
-}
-std::string disk_text(const SysMetrics& m) {
-    std::ostringstream out;
-    if(m.disk_percent)out<<bar(*m.disk_percent)<<" "<<quantity(m.disk_percent,1,1,"%")<<"\n";
-    out<<"Использовано / всего: "<<quantity(m.disk_used,GiB,2)<<" / "<<quantity(m.disk_total,GiB,2)<<" ГиБ\n"
-       <<"Доступно приложению: "<<quantity(m.disk_available,GiB,2," ГиБ")<<"\n";
-    if(m.disk_reserved&&*m.disk_reserved>0)out<<"Резерв файловой системы: "<<quantity(m.disk_reserved,GiB,2," ГиБ")<<"\n";
+    if(m.ram_percent)out<<bar(*m.ram_percent)<<" "<<quantity(m.ram_percent,1,1,"%",en)<<"\n";
+    if (en) {
+        out<<"Used / total: "<<quantity(m.ram_used,MiB,0,"",true)<<" / "<<quantity(m.ram_total,MiB,0,"",true)<<" MiB\n"
+           <<"Available"<<(m.ram_available_estimated?" (est.)":"")<<": "<<quantity(m.ram_available,MiB,0," MiB",true)<<"\n";
+        if(details)out<<"Free (excl. cache): "<<quantity(m.ram_free,MiB,0," MiB",true)<<"\nCache: "<<quantity(m.ram_cached,MiB,0," MiB",true)<<"\n";
+        out<<"Swap: "<<quantity(m.swap_used,MiB,0,"",true)<<" / "<<quantity(m.swap_total,MiB,0,"",true)<<" MiB\n";
+    } else {
+        out<<"Использовано / всего: "<<quantity(m.ram_used,MiB,0)<<" / "<<quantity(m.ram_total,MiB,0)<<" МиБ\n"
+           <<"Доступно"<<(m.ram_available_estimated?" (оценка)":"")<<": "<<quantity(m.ram_available,MiB,0," МиБ")<<"\n";
+        if(details)out<<"Свободно без кеша: "<<quantity(m.ram_free,MiB,0," МиБ")<<"\nКеш: "<<quantity(m.ram_cached,MiB,0," МиБ")<<"\n";
+        out<<"Swap: "<<quantity(m.swap_used,MiB,0)<<" / "<<quantity(m.swap_total,MiB,0)<<" МиБ\n";
+    }
     return out.str();
 }
-std::string process_text(const SysMetrics& m) {
+std::string disk_text(const SysMetrics& m,bool en=false) {
+    std::ostringstream out;
+    if(m.disk_percent)out<<bar(*m.disk_percent)<<" "<<quantity(m.disk_percent,1,1,"%",en)<<"\n";
+    if (en) {
+        out<<"Used / total: "<<quantity(m.disk_used,GiB,2,"",true)<<" / "<<quantity(m.disk_total,GiB,2,"",true)<<" GiB\n"
+           <<"Available to app: "<<quantity(m.disk_available,GiB,2," GiB",true)<<"\n";
+        if(m.disk_reserved&&*m.disk_reserved>0)out<<"Filesystem reserve: "<<quantity(m.disk_reserved,GiB,2," GiB",true)<<"\n";
+    } else {
+        out<<"Использовано / всего: "<<quantity(m.disk_used,GiB,2)<<" / "<<quantity(m.disk_total,GiB,2)<<" ГиБ\n"
+           <<"Доступно приложению: "<<quantity(m.disk_available,GiB,2," ГиБ")<<"\n";
+        if(m.disk_reserved&&*m.disk_reserved>0)out<<"Резерв файловой системы: "<<quantity(m.disk_reserved,GiB,2," ГиБ")<<"\n";
+    }
+    return out.str();
+}
+std::string process_text(const SysMetrics& m,bool en=false) {
+    if (en) {
+        return "PID: "+integer(m.pid,true)+"\nRSS: "+quantity(m.rss,MiB,1," MiB",true)+"\nThreads: "+integer(m.threads,true)+
+            "\nProcess CPU time: "+quantity(m.cpu_time_ms,1000,2," s",true)+"\n";
+    }
     return "PID: "+integer(m.pid)+"\nRSS: "+quantity(m.rss,MiB,1," МиБ")+"\nПотоков: "+integer(m.threads)+
         "\nCPU-время процесса: "+quantity(m.cpu_time_ms,1000,2," с")+"\n";
 }
-std::string network_text(const SysMetrics& m) {
+std::string network_text(const SysMetrics& m,bool en=false) {
+    if (en) {
+        return m.network_scope+"\nReceived: "+quantity(m.net_rx,MiB,2," MiB",true)+"\nSent: "+quantity(m.net_tx,MiB,2," MiB",true)+"\n";
+    }
     return m.network_scope+"\nПолучено: "+quantity(m.net_rx,MiB,2," МиБ")+"\nОтправлено: "+quantity(m.net_tx,MiB,2," МиБ")+"\n";
 }
 void render_panel(koto_ctx* ctx,const koto_api* api,const SysMetrics& m,bool details=false) {
+    bool en = koto_is_lang_en(ctx, api) != 0;
     api->c_reset(ctx);api->c_emoji(ctx,"💻",ICON_LAPTOP);
-    api->c_fmt(ctx,details?" Детальные метрики Kotogram\n\n":" Системная информация Kotogram\n\n",KOTO_ENT_BOLD);
+    api->c_fmt(ctx,en ? (details?" Kotogram Detailed Metrics\n\n":" Kotogram System Information\n\n") : (details?" Детальные метрики Kotogram\n\n":" Системная информация Kotogram\n\n"),KOTO_ENT_BOLD);
     std::ostringstream out;
-    out<<"⚙️ Система и устройство\nХост: "<<m.hostname<<"\nОС: "<<m.os_name<<"\nЯдро: "<<m.kernel<<" ("<<m.arch<<")\nАптайм устройства: "<<uptime(m.uptime_sec)<<"\n\n"
-       <<"🚀 CPU\nМодель: "<<m.cpu_model<<"\nЯдер онлайн / настроено: "<<integer(m.cpu_online)<<" / "<<integer(m.cpu_configured)<<"\n"
-       <<"Загрузка CPU (замер): "<<quantity(m.cpu_percent,1,1,"%")<<"\n"
-       <<"Load Average (1/5/15 мин): "<<load_text(m)<<"\n\n"
-       <<"📊 RAM\n"<<memory_text(m,details)<<"\n"
-       <<"💾 Накопитель"<<(details&&!m.disk_path.empty()?" ("+m.disk_path+")":"")<<"\n"<<disk_text(m)<<"\n"
-       <<"🐾 "<<m.process_scope<<"\n"<<process_text(m)<<"\n🌐 "<<network_text(m);
+    if (en) {
+        out<<"⚙️ System & Device\nHost: "<<m.hostname<<"\nOS: "<<m.os_name<<"\nKernel: "<<m.kernel<<" ("<<m.arch<<")\nDevice uptime: "<<uptime(m.uptime_sec,true)<<"\n\n"
+           <<"🚀 CPU\nModel: "<<m.cpu_model<<"\nCores online / configured: "<<integer(m.cpu_online,true)<<" / "<<integer(m.cpu_configured,true)<<"\n"
+           <<"CPU usage (sampled): "<<quantity(m.cpu_percent,1,1,"%",true)<<"\n"
+           <<"Load Average (1/5/15 min): "<<load_text(m,true)<<"\n\n"
+           <<"📊 RAM\n"<<memory_text(m,details,true)<<"\n"
+           <<"💾 Storage"<<(details&&!m.disk_path.empty()?" ("+m.disk_path+")":"")<<"\n"<<disk_text(m,true)<<"\n"
+           <<"🐾 "<<m.process_scope<<"\n"<<process_text(m,true)<<"\n🌐 "<<network_text(m,true);
+    } else {
+        out<<"⚙️ Система и устройство\nХост: "<<m.hostname<<"\nОС: "<<m.os_name<<"\nЯдро: "<<m.kernel<<" ("<<m.arch<<")\nАптайм устройства: "<<uptime(m.uptime_sec)<<"\n\n"
+           <<"🚀 CPU\nМодель: "<<m.cpu_model<<"\nЯдер онлайн / настроено: "<<integer(m.cpu_online)<<" / "<<integer(m.cpu_configured)<<"\n"
+           <<"Загрузка CPU (замер): "<<quantity(m.cpu_percent,1,1,"%")<<"\n"
+           <<"Load Average (1/5/15 мин): "<<load_text(m)<<"\n\n"
+           <<"📊 RAM\n"<<memory_text(m,details)<<"\n"
+           <<"💾 Накопитель"<<(details&&!m.disk_path.empty()?" ("+m.disk_path+")":"")<<"\n"<<disk_text(m)<<"\n"
+           <<"🐾 "<<m.process_scope<<"\n"<<process_text(m)<<"\n🌐 "<<network_text(m);
+    }
     api->c_text(ctx,out.str().c_str());
-    api->c_button(ctx,"🔄 Обновить",details?"sys_details":"sys_refresh",0);
-    api->c_button(ctx,details?"⬅️ Назад":"📊 Подробно",details?"sys_main":"sys_details",0);
-    api->c_button(ctx,"🚫 Закрыть","sys_close",1);
+    api->c_button(ctx,en?"🔄 Refresh":"🔄 Обновить",details?"sys_details":"sys_refresh",0);
+    api->c_button(ctx,en?(details?"⬅️ Back":"📊 Details"):(details?"⬅️ Назад":"📊 Подробно"),details?"sys_main":"sys_details",0);
+    api->c_button(ctx,en?"🚫 Close":"🚫 Закрыть","sys_close",1);
 }
 void render_neofetch(koto_ctx* ctx,const koto_api* api,const SysMetrics& m) {
+    bool en = koto_is_lang_en(ctx, api) != 0;
     api->c_reset(ctx);api->c_emoji(ctx,"💻",ICON_LAPTOP);
     api->c_fmt(ctx," Kotogram Neofetch\n\n",KOTO_ENT_BOLD);
     std::ostringstream out;
     out<<"   /\\_/\\     Kotogram\n  ( o.o )\n   > ^ <\n\n"
        <<"OS: "<<m.os_name<<"\nHost: "<<m.hostname<<"\nKernel: "<<m.kernel<<" ("<<m.arch<<")\n"
-       <<"Uptime: "<<uptime(m.uptime_sec)<<"\nCPU: "<<m.cpu_model<<"\nLoad Average: "<<load_text(m)<<"\n\n"
-       <<"📊 RAM\n"<<memory_text(m)<<"\n"
-       <<"💾 Накопитель\n"<<disk_text(m)<<"\n"
-       <<"🐾 "<<m.process_scope<<"\n"<<process_text(m)<<"\n"
-       <<"🌐 "<<network_text(m);
+       <<"Uptime: "<<uptime(m.uptime_sec,en)<<"\nCPU: "<<m.cpu_model<<"\nLoad Average: "<<load_text(m,en)<<"\n\n"
+       <<"📊 RAM\n"<<memory_text(m,false,en)<<"\n"
+       <<(en?"💾 Storage\n":"💾 Накопитель\n")<<disk_text(m,en)<<"\n"
+       <<"🐾 "<<m.process_scope<<"\n"<<process_text(m,en)<<"\n"
+       <<"🌐 "<<network_text(m,en);
     std::string text = out.str(); while (!text.empty() && (text.back() == '\n' || text.back() == '\r' || text.back() == ' ')) text.pop_back();
     api->c_text(ctx, text.c_str());
-    api->c_button(ctx,"🔄 Обновить","sys_neofetch",0);api->c_button(ctx,"💻 Панель","sys_main",0);api->c_button(ctx,"🚫 Закрыть","sys_close",1);
+    api->c_button(ctx,en?"🔄 Refresh":"🔄 Обновить","sys_neofetch",0);api->c_button(ctx,en?"💻 Panel":"💻 Панель","sys_main",0);api->c_button(ctx,en?"🚫 Close":"🚫 Закрыть","sys_close",1);
 }
 void cmd_sys(koto_ctx* ctx,const koto_api* api) {
     if(!api->check_permission(ctx,KOTO_LEVEL_OWNER))return;
@@ -294,19 +333,20 @@ void cmd_neofetch(koto_ctx* ctx,const koto_api* api) {
 void on_callback(koto_ctx* ctx,const koto_api* api) {
     const char* raw=api->cb_data?api->cb_data(ctx):nullptr;
     if(!raw || (strncmp(raw, "sys_", 4) != 0 && strncmp(raw, "sysinfo:", 8) != 0)) return;
-    if(!api->check_permission(ctx,KOTO_LEVEL_OWNER)){if(api->cb_answer)api->cb_answer(ctx,"❌ Только для владельца",1);return;}
+    bool en = koto_is_lang_en(ctx, api) != 0;
+    if(!api->check_permission(ctx,KOTO_LEVEL_OWNER)){if(api->cb_answer)api->cb_answer(ctx,en?"❌ Owner only":"❌ Только для владельца",1);return;}
     std::string data=raw;
-    if(data=="sys_close"){if(api->cb_answer)api->cb_answer(ctx,"Закрыто",0);if(api->delete_msg)api->delete_msg(ctx);return;}
+    if(data=="sys_close"){if(api->cb_answer)api->cb_answer(ctx,en?"Closed":"Закрыто",0);if(api->delete_msg)api->delete_msg(ctx);return;}
     if(data!="sys_refresh"&&data!="sys_main"&&data!="sys_details"&&data!="sys_neofetch")return;
     auto m=collect_metrics(ctx,api);
     if(data=="sys_neofetch")render_neofetch(ctx,api,m);else render_panel(ctx,api,m,data=="sys_details");
-    if(api->cb_answer)api->cb_answer(ctx,"Данные обновлены",0);api->c_edit(ctx,0);
+    if(api->cb_answer)api->cb_answer(ctx,en?"Data refreshed":"Данные обновлены",0);api->c_edit(ctx,0);
 }
 const koto_command COMMANDS[]={
-    {"sys",cmd_sys,KOTO_LEVEL_OWNER,"Метрики устройства и процесса хоста; недоступные данные отмечены явно.",nullptr},
-    {"sysinfo",cmd_sys,KOTO_LEVEL_OWNER,"Система, RAM, накопитель и трафик приложения.",nullptr},
-    {"neofetch",cmd_neofetch,KOTO_LEVEL_OWNER,"Характеристики устройства с ASCII-котиком.",nullptr}
+    {"sys",cmd_sys,KOTO_LEVEL_OWNER,"[ru] Метрики устройства и процесса хоста; недоступные данные отмечены явно. [en] Device and host process metrics; unavailable values are explicitly marked.",nullptr},
+    {"sysinfo",cmd_sys,KOTO_LEVEL_OWNER,"[ru] Система, RAM, накопитель и трафик приложения. [en] System, RAM, storage, and app network traffic.",nullptr},
+    {"neofetch",cmd_neofetch,KOTO_LEVEL_OWNER,"[ru] Характеристики устройства с ASCII-котиком. [en] Device specs with an ASCII cat.",nullptr}
 };
-const koto_module MODULE={KOTO_MODULE_ABI,"sysinfo","Метрики устройства и хоста; Android TrafficStats и явная доступность данных.","1.2.1",63,0,COMMANDS,3,nullptr,0,on_callback,nullptr,0,"https://raw.githubusercontent.com/AresUser1/KoteModules/main/modules/sysinfo.so"};
+const koto_module MODULE={KOTO_MODULE_ABI,"sysinfo","[ru] Метрики устройства и хоста; Android TrafficStats и явная доступность данных. [en] Device and host metrics; Android TrafficStats and explicit data availability.","1.2.1",63,0,COMMANDS,3,nullptr,0,on_callback,nullptr,0,"https://raw.githubusercontent.com/AresUser1/KoteModules/main/modules/sysinfo.so"};
 }
 extern "C" const koto_module* koto_module_register(){return &MODULE;}

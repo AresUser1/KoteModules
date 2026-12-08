@@ -141,12 +141,13 @@ static bool check_trigger(const std::string& text) {
 
 static void cmd_addlastchat(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     long long target = resolve_target(ctx, api);
     if (target == 0) {
         api->c_reset(ctx);
         api->c_emoji(ctx, "⚠️", EMO_WARN);
-        api->c_fmt(ctx, " Не удалось найти чат.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " Could not find chat." : " Не удалось найти чат.", KOTO_ENT_BOLD);
         send_result(ctx, api);
         return;
     }
@@ -157,19 +158,20 @@ static void cmd_addlastchat(koto_ctx* ctx, const koto_api* api) {
         save_id_set(api, ctx, "last_chats", chats);
         api->c_reset(ctx);
         api->c_emoji(ctx, "✅", EMO_OK);
-        api->c_text(ctx, " Чат ");
+        api->c_text(ctx, en ? " Chat " : " Чат ");
         api->c_fmt(ctx, std::to_string(target).c_str(), KOTO_ENT_CODE);
-        api->c_fmt(ctx, " добавлен в список.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " added to the list." : " добавлен в список.", KOTO_ENT_BOLD);
     } else {
         api->c_reset(ctx);
         api->c_emoji(ctx, "ℹ️", EMO_INFO);
-        api->c_fmt(ctx, " Чат уже в списке.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " Chat is already in the list." : " Чат уже в списке.", KOTO_ENT_BOLD);
     }
     send_result(ctx, api);
 }
 
 static void cmd_rmlastchat(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     long long target = resolve_target(ctx, api);
     std::set<long long> chats = load_id_set(api, ctx, "last_chats");
@@ -178,19 +180,20 @@ static void cmd_rmlastchat(koto_ctx* ctx, const koto_api* api) {
         save_id_set(api, ctx, "last_chats", chats);
         api->c_reset(ctx);
         api->c_emoji(ctx, "🗑", EMO_DEL);
-        api->c_text(ctx, " Чат ");
+        api->c_text(ctx, en ? " Chat " : " Чат ");
         api->c_fmt(ctx, std::to_string(target).c_str(), KOTO_ENT_CODE);
-        api->c_fmt(ctx, " удален.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " removed." : " удален.", KOTO_ENT_BOLD);
     } else {
         api->c_reset(ctx);
         api->c_emoji(ctx, "⚠️", EMO_WARN);
-        api->c_fmt(ctx, " Чата нет в списке.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " Chat is not in the list." : " Чата нет в списке.", KOTO_ENT_BOLD);
     }
     send_result(ctx, api);
 }
 
 static void cmd_addlastuser(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     long long target = 0;
     if (api->reply_sender_id) target = api->reply_sender_id(ctx);
@@ -201,7 +204,8 @@ static void cmd_addlastuser(koto_ctx* ctx, const koto_api* api) {
 
     if (target == 0) {
         api->c_reset(ctx);
-        api->c_text(ctx, "❌ Укажите пользователя (ID или ответ на сообщение).");
+        api->c_text(ctx, en ? "❌ Specify a user (ID or reply to a message)."
+                            : "❌ Укажите пользователя (ID или ответ на сообщение).");
         send_result(ctx, api);
         return;
     }
@@ -212,19 +216,20 @@ static void cmd_addlastuser(koto_ctx* ctx, const koto_api* api) {
         save_id_set(api, ctx, "last_users", users);
         api->c_reset(ctx);
         api->c_emoji(ctx, "👤", EMO_USER);
-        api->c_text(ctx, " Юзер ");
+        api->c_text(ctx, en ? " User " : " Юзер ");
         api->c_fmt(ctx, std::to_string(target).c_str(), KOTO_ENT_CODE);
-        api->c_fmt(ctx, " добавлен в список.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " added to the list." : " добавлен в список.", KOTO_ENT_BOLD);
     } else {
         api->c_reset(ctx);
         api->c_emoji(ctx, "ℹ️", EMO_INFO);
-        api->c_fmt(ctx, " Юзер уже в списке.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " User is already in the list." : " Юзер уже в списке.", KOTO_ENT_BOLD);
     }
     send_result(ctx, api);
 }
 
 static void cmd_rmlastuser(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     long long target = 0;
     if (api->reply_sender_id) target = api->reply_sender_id(ctx);
@@ -239,45 +244,48 @@ static void cmd_rmlastuser(koto_ctx* ctx, const koto_api* api) {
         save_id_set(api, ctx, "last_users", users);
         api->c_reset(ctx);
         api->c_emoji(ctx, "🗑", EMO_DEL);
-        api->c_text(ctx, " Юзер ");
+        api->c_text(ctx, en ? " User " : " Юзер ");
         api->c_fmt(ctx, std::to_string(target).c_str(), KOTO_ENT_CODE);
-        api->c_fmt(ctx, " удален.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " removed." : " удален.", KOTO_ENT_BOLD);
     } else {
         api->c_reset(ctx);
         api->c_emoji(ctx, "⚠️", EMO_WARN);
-        api->c_fmt(ctx, " Юзера нет в списке.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " User is not in the list." : " Юзера нет в списке.", KOTO_ENT_BOLD);
     }
     send_result(ctx, api);
 }
 
 static void cmd_lastadmin(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     bool current = get_flag(api, ctx, "last_admin_only");
     set_flag(api, ctx, "last_admin_only", !current);
 
     api->c_reset(ctx);
     api->c_emoji(ctx, "🛡", EMO_ADMIN);
-    api->c_fmt(ctx, " Режим 'Только админы': ", KOTO_ENT_BOLD);
-    api->c_fmt(ctx, !current ? "ВКЛ" : "ВЫКЛ", KOTO_ENT_CODE);
+    api->c_fmt(ctx, en ? " 'Admins only' mode: " : " Режим 'Только админы': ", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? (!current ? "ON" : "OFF") : (!current ? "ВКЛ" : "ВЫКЛ"), KOTO_ENT_CODE);
     send_result(ctx, api);
 }
 
 static void cmd_lasthard(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     bool current = get_flag(api, ctx, "last_hardmode");
     set_flag(api, ctx, "last_hardmode", !current);
 
     api->c_reset(ctx);
     api->c_emoji(ctx, "🔴", EMO_HARD);
-    api->c_fmt(ctx, " Хардмод (отвечать на всё): ", KOTO_ENT_BOLD);
-    api->c_fmt(ctx, !current ? "ВКЛ" : "ВЫКЛ", KOTO_ENT_CODE);
+    api->c_fmt(ctx, en ? " Hardmode (reply to everything): " : " Хардмод (отвечать на всё): ", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? (!current ? "ON" : "OFF") : (!current ? "ВКЛ" : "ВЫКЛ"), KOTO_ENT_CODE);
     send_result(ctx, api);
 }
 
 static void cmd_listlast(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     std::set<long long> chats = load_id_set(api, ctx, "last_chats");
     std::set<long long> users = load_id_set(api, ctx, "last_users");
@@ -286,22 +294,22 @@ static void cmd_listlast(koto_ctx* ctx, const koto_api* api) {
 
     api->c_reset(ctx);
     api->c_emoji(ctx, "📝", EMO_LIST);
-    api->c_fmt(ctx, " Настройки Last:\n\n", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? " Last Settings:\n\n" : " Настройки Last:\n\n", KOTO_ENT_BOLD);
 
     api->c_emoji(ctx, "✅", EMO_OK);
-    api->c_text(ctx, " Чаты: ");
+    api->c_text(ctx, en ? " Chats: " : " Чаты: ");
     api->c_fmt(ctx, (std::to_string(chats.size()) + "\n").c_str(), KOTO_ENT_CODE);
 
     api->c_emoji(ctx, "👤", EMO_USER);
-    api->c_text(ctx, " Юзеры: ");
+    api->c_text(ctx, en ? " Users: " : " Юзеры: ");
     api->c_fmt(ctx, (std::to_string(users.size()) + "\n").c_str(), KOTO_ENT_CODE);
 
     api->c_emoji(ctx, "🛡", EMO_ADMIN);
-    api->c_text(ctx, " Только админы: ");
+    api->c_text(ctx, en ? " Admins only: " : " Только админы: ");
     api->c_text(ctx, admin_only ? "✅\n" : "❌\n");
 
     api->c_emoji(ctx, "🔴", EMO_HARD);
-    api->c_text(ctx, " Хардмод: ");
+    api->c_text(ctx, en ? " Hardmode: " : " Хардмод: ");
     api->c_text(ctx, hardmode ? "✅\n" : "❌\n");
 
     send_result(ctx, api);
@@ -351,49 +359,49 @@ const koto_command COMMANDS[] = {
         "addlastchat",
         &cmd_addlastchat,
         KOTO_LEVEL_TRUSTED,
-        "Добавить чат в белый список autolast.",
-        "<ID/ответ>"
+        "[ru] Добавить чат в белый список autolast. [en] Add chat to autolast whitelist.",
+        "<ID/reply>"
     },
     {
         "rmlastchat",
         &cmd_rmlastchat,
         KOTO_LEVEL_TRUSTED,
-        "Удалить чат из белого списка autolast.",
-        "<ID/ответ>"
+        "[ru] Удалить чат из белого списка autolast. [en] Remove chat from autolast whitelist.",
+        "<ID/reply>"
     },
     {
         "addlastuser",
         &cmd_addlastuser,
         KOTO_LEVEL_TRUSTED,
-        "Добавить юзера в белый список autolast.",
-        "<ID/ответ>"
+        "[ru] Добавить юзера в белый список autolast. [en] Add user to autolast whitelist.",
+        "<ID/reply>"
     },
     {
         "rmlastuser",
         &cmd_rmlastuser,
         KOTO_LEVEL_TRUSTED,
-        "Удалить юзера из белого списка autolast.",
-        "<ID/ответ>"
+        "[ru] Удалить юзера из белого списка autolast. [en] Remove user from autolast whitelist.",
+        "<ID/reply>"
     },
     {
         "lastadmin",
         &cmd_lastadmin,
         KOTO_LEVEL_TRUSTED,
-        "Переключить режим ответа только админам.",
+        "[ru] Переключить режим ответа только админам. [en] Toggle admins-only reply mode.",
         nullptr
     },
     {
         "lasthard",
         &cmd_lasthard,
         KOTO_LEVEL_TRUSTED,
-        "Переключить режим хардмода (отвечать на всё подряд).",
+        "[ru] Переключить режим хардмода (отвечать на всё подряд). [en] Toggle hardmode (reply to everything).",
         nullptr
     },
     {
         "listlast",
         &cmd_listlast,
         KOTO_LEVEL_TRUSTED,
-        "Показать конфигурацию и списки autolast.",
+        "[ru] Показать конфигурацию и списки autolast. [en] Show autolast configuration and lists.",
         nullptr
     }
 };
@@ -401,7 +409,7 @@ const koto_command COMMANDS[] = {
 const koto_module MODULE = {
     KOTO_MODULE_ABI,
     "autolast",
-    "Продвинутый 'ласт' автоответчик для игр (готовы / го) с хардмодом (C++ ABI 3).",
+    "[ru] Продвинутый 'ласт' автоответчик для игр (готовы / го) с хардмодом (C++ ABI 3). [en] Advanced 'last' auto-responder for games with hardmode (C++ ABI 3).",
     "1.8.0",
     26,
     0,

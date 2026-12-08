@@ -258,6 +258,7 @@ static void send_result(koto_ctx* ctx, const koto_api* api) {
 // ── Отрисовка интерактивной панели настроек ──────────────────────────────────
 
 static void render_settings_panel(koto_ctx* ctx, const koto_api* api, long long cid) {
+    bool en = koto_is_lang_en(ctx, api) != 0;
     std::set<long long> warn_chats = load_chat_set(api, ctx, "warn_chats");
     std::set<long long> mute_chats = load_chat_set(api, ctx, "mute_chats");
     bool has_warn = chat_in_set(warn_chats, cid);
@@ -268,38 +269,38 @@ static void render_settings_panel(koto_ctx* ctx, const koto_api* api, long long 
     std::string leave_reason = get_cfg_str(api, ctx, "cfg_leave_reason", "выход");
 
     api->c_reset(ctx);
-    api->c_fmt(ctx, "⚙️ Панель настроек MafiaTriggers v2.2.0\n\n", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? "⚙️ MafiaTriggers v2.2.0 Settings Panel\n\n" : "⚙️ Панель настроек MafiaTriggers v2.2.0\n\n", KOTO_ENT_BOLD);
 
-    api->c_text(ctx, "• Мут в текущем чате: ");
-    api->c_fmt(ctx, has_mute ? "⚪️ Включен\n" : "⚫️ Выключен\n", KOTO_ENT_BOLD);
+    api->c_text(ctx, en ? "• Mute in this chat: " : "• Мут в текущем чате: ");
+    api->c_fmt(ctx, has_mute ? (en ? "⚪️ Enabled\n" : "⚪️ Включен\n") : (en ? "⚫️ Disabled\n" : "⚫️ Выключен\n"), KOTO_ENT_BOLD);
 
-    api->c_text(ctx, "• Варн в текущем чате: ");
-    api->c_fmt(ctx, has_warn ? "⚪️ Включен\n" : "⚫️ Выключен\n", KOTO_ENT_BOLD);
+    api->c_text(ctx, en ? "• Warn in this chat: " : "• Варн в текущем чате: ");
+    api->c_fmt(ctx, has_warn ? (en ? "⚪️ Enabled\n" : "⚪️ Включен\n") : (en ? "⚫️ Disabled\n" : "⚫️ Выключен\n"), KOTO_ENT_BOLD);
 
-    api->c_text(ctx, "• Длительность мута: ");
+    api->c_text(ctx, en ? "• Mute duration: " : "• Длительность мута: ");
     api->c_fmt(ctx, (mute_time + "\n").c_str(), KOTO_ENT_CODE);
 
-    api->c_text(ctx, "• Причина за AFK: ");
+    api->c_text(ctx, en ? "• AFK reason: " : "• Причина за AFK: ");
     api->c_fmt(ctx, (afk_reason + "\n").c_str(), KOTO_ENT_CODE);
 
-    api->c_text(ctx, "• Причина за Выход: ");
+    api->c_text(ctx, en ? "• Leave reason: " : "• Причина за Выход: ");
     api->c_fmt(ctx, (leave_reason + "\n\n").c_str(), KOTO_ENT_CODE);
 
-    api->c_fmt(ctx, "💡 Выберите настройку кнопками ниже:", KOTO_ENT_ITALIC);
+    api->c_fmt(ctx, en ? "💡 Choose a setting using the buttons below:" : "💡 Выберите настройку кнопками ниже:", KOTO_ENT_ITALIC);
 
     if (api->c_button) {
         // Ряд 1: Вкл/выкл триггеров
-        std::string mtr_btn = has_mute ? "⚫️ Выкл Mute" : "⚪️ Вкл Mute";
-        std::string wtr_btn = has_warn ? "⚫️ Выкл Warn" : "⚪️ Вкл Warn";
+        std::string mtr_btn = has_mute ? (en ? "⚫️ Disable Mute" : "⚫️ Выкл Mute") : (en ? "⚪️ Enable Mute" : "⚪️ Вкл Mute");
+        std::string wtr_btn = has_warn ? (en ? "⚫️ Disable Warn" : "⚫️ Выкл Warn") : (en ? "⚪️ Enable Warn" : "⚪️ Вкл Warn");
         api->c_button(ctx, mtr_btn.c_str(), "mtr:togglemute", 1);
         api->c_button(ctx, wtr_btn.c_str(), "mtr:togglewarn", 0);
 
         // Ряд 2: Быстрый выбор длительности мута
-        api->c_button(ctx, (mute_time == "30m" ? "✅ 30м" : "⏱ 30м"), "mtr:time:30m", 1);
-        api->c_button(ctx, (mute_time == "1h"  ? "✅ 1ч"  : "⏱ 1ч"),  "mtr:time:1h",  0);
-        api->c_button(ctx, (mute_time == "2h"  ? "✅ 2ч"  : "⏱ 2ч"),  "mtr:time:2h",  0);
-        api->c_button(ctx, (mute_time == "4h"  ? "✅ 4ч"  : "⏱ 4ч"),  "mtr:time:4h",  0);
-        api->c_button(ctx, (mute_time == "1d"  ? "✅ 1д"  : "⏱ 1д"),  "mtr:time:1d",  0);
+        api->c_button(ctx, (mute_time == "30m" ? (en ? "✅ 30m" : "✅ 30м") : (en ? "⏱ 30m" : "⏱ 30м")), "mtr:time:30m", 1);
+        api->c_button(ctx, (mute_time == "1h"  ? (en ? "✅ 1h"  : "✅ 1ч")  : (en ? "⏱ 1h"  : "⏱ 1ч")),  "mtr:time:1h",  0);
+        api->c_button(ctx, (mute_time == "2h"  ? (en ? "✅ 2h"  : "✅ 2ч")  : (en ? "⏱ 2h"  : "⏱ 2ч")),  "mtr:time:2h",  0);
+        api->c_button(ctx, (mute_time == "4h"  ? (en ? "✅ 4h"  : "✅ 4ч")  : (en ? "⏱ 4h"  : "⏱ 4ч")),  "mtr:time:4h",  0);
+        api->c_button(ctx, (mute_time == "1d"  ? (en ? "✅ 1d"  : "✅ 1д")  : (en ? "⏱ 1d"  : "⏱ 1д")),  "mtr:time:1d",  0);
 
         // Ряд 3: Быстрый выбор причины AFK
         api->c_button(ctx, (afk_reason == "сон"     ? "✅ 'сон'"     : "💤 'сон'"),     "mtr:afk:сон",     1);
@@ -309,10 +310,10 @@ static void render_settings_panel(koto_ctx* ctx, const koto_api* api, long long 
         // Ряд 4: Причина выхода и Сброс
         api->c_button(ctx, (leave_reason == "выход"   ? "✅ 'выход'"   : "🚪 'выход'"),   "mtr:leave:выход",   1);
         api->c_button(ctx, (leave_reason == "1.3 Лив" ? "✅ '1.3 Лив'" : "🚪 '1.3 Лив'"), "mtr:leave:1.3 Лив", 0);
-        api->c_button(ctx, "🔄 Сброс", "mtr:reset", 0);
+        api->c_button(ctx, en ? "🔄 Reset" : "🔄 Сброс", "mtr:reset", 0);
 
         // Ряд 5: Закрыть
-        api->c_button(ctx, "❌ Закрыть", "mtr:close", 1);
+        api->c_button(ctx, en ? "❌ Close" : "❌ Закрыть", "mtr:close", 1);
     }
 }
 
@@ -320,6 +321,7 @@ static void render_settings_panel(koto_ctx* ctx, const koto_api* api, long long 
 
 static void cmd_wtr(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     long long cid = api->chat_id(ctx);
     if (cid == 0) return;
@@ -345,9 +347,9 @@ static void cmd_wtr(koto_ctx* ctx, const koto_api* api) {
     api->c_reset(ctx);
     api->c_fmt(ctx, "MafiTriggers: ", KOTO_ENT_BOLD);
     if (active) {
-        api->c_text(ctx, "⚪️ Активирован (Warn)");
+        api->c_text(ctx, en ? "⚪️ Activated (Warn)" : "⚪️ Активирован (Warn)");
     } else {
-        api->c_text(ctx, "⚫️ Деактивирован (Warn)");
+        api->c_text(ctx, en ? "⚫️ Deactivated (Warn)" : "⚫️ Деактивирован (Warn)");
     }
     send_result(ctx, api);
 }
@@ -356,6 +358,7 @@ static void cmd_wtr(koto_ctx* ctx, const koto_api* api) {
 
 static void cmd_mtr(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     long long cid = api->chat_id(ctx);
     if (cid == 0) return;
@@ -381,9 +384,9 @@ static void cmd_mtr(koto_ctx* ctx, const koto_api* api) {
     api->c_reset(ctx);
     api->c_fmt(ctx, "MafiTriggers: ", KOTO_ENT_BOLD);
     if (active) {
-        api->c_text(ctx, "⚪️ Активирован (Mute)");
+        api->c_text(ctx, en ? "⚪️ Activated (Mute)" : "⚪️ Активирован (Mute)");
     } else {
-        api->c_text(ctx, "⚫️ Деактивирован (Mute)");
+        api->c_text(ctx, en ? "⚫️ Deactivated (Mute)" : "⚫️ Деактивирован (Mute)");
     }
     send_result(ctx, api);
 }
@@ -392,6 +395,7 @@ static void cmd_mtr(koto_ctx* ctx, const koto_api* api) {
 
 static void cmd_mtrcfg(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     std::string args;
     if (api->cmd_args) {
@@ -417,34 +421,34 @@ static void cmd_mtrcfg(koto_ctx* ctx, const koto_api* api) {
         std::string leave_reason = get_cfg_str(api, ctx, "cfg_leave_reason", "выход");
 
         api->c_reset(ctx);
-        api->c_fmt(ctx, "⚙️ Настройки MafiaTriggers v2.2.0\n\n", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "⚙️ MafiaTriggers v2.2.0 Settings\n\n" : "⚙️ Настройки MafiaTriggers v2.2.0\n\n", KOTO_ENT_BOLD);
 
-        api->c_text(ctx, "• Мут в текущем чате: ");
-        api->c_fmt(ctx, has_mute ? "⚪️ Включен\n" : "⚫️ Выключен\n", KOTO_ENT_BOLD);
+        api->c_text(ctx, en ? "• Mute in this chat: " : "• Мут в текущем чате: ");
+        api->c_fmt(ctx, has_mute ? (en ? "⚪️ Enabled\n" : "⚪️ Включен\n") : (en ? "⚫️ Disabled\n" : "⚫️ Выключен\n"), KOTO_ENT_BOLD);
 
-        api->c_text(ctx, "• Варн в текущем чате: ");
-        api->c_fmt(ctx, has_warn ? "⚪️ Включен\n" : "⚫️ Выключен\n", KOTO_ENT_BOLD);
+        api->c_text(ctx, en ? "• Warn in this chat: " : "• Варн в текущем чате: ");
+        api->c_fmt(ctx, has_warn ? (en ? "⚪️ Enabled\n" : "⚪️ Включен\n") : (en ? "⚫️ Disabled\n" : "⚫️ Выключен\n"), KOTO_ENT_BOLD);
 
-        api->c_text(ctx, "• Длительность мута: ");
+        api->c_text(ctx, en ? "• Mute duration: " : "• Длительность мута: ");
         api->c_fmt(ctx, (mute_time + "\n").c_str(), KOTO_ENT_CODE);
 
-        api->c_text(ctx, "• Причина за AFK: ");
+        api->c_text(ctx, en ? "• AFK reason: " : "• Причина за AFK: ");
         api->c_fmt(ctx, (afk_reason + "\n").c_str(), KOTO_ENT_CODE);
 
-        api->c_text(ctx, "• Причина за Выход: ");
+        api->c_text(ctx, en ? "• Leave reason: " : "• Причина за Выход: ");
         api->c_fmt(ctx, (leave_reason + "\n\n").c_str(), KOTO_ENT_CODE);
 
-        api->c_fmt(ctx, "💡 Команды управления:\n", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "💡 Control commands:\n" : "💡 Команды управления:\n", KOTO_ENT_BOLD);
         api->c_fmt(ctx, ".mtrcfg time <30m|1h|2h|4h|1d>", KOTO_ENT_CODE);
-        api->c_text(ctx, " — время мута\n");
-        api->c_fmt(ctx, ".mtrcfg reason <причина>", KOTO_ENT_CODE);
-        api->c_text(ctx, " — причина/пункт правил за AFK (напр. 1.2 АФК)\n");
-        api->c_fmt(ctx, ".mtrcfg leave <причина>", KOTO_ENT_CODE);
-        api->c_text(ctx, " — причина за лив из игры (напр. 1.3 Лив)\n");
+        api->c_text(ctx, en ? " — mute duration\n" : " — время мута\n");
+        api->c_fmt(ctx, en ? ".mtrcfg reason <reason>" : ".mtrcfg reason <причина>", KOTO_ENT_CODE);
+        api->c_text(ctx, en ? " — AFK reason/rule (e.g. 1.2 AFK)\n" : " — причина/пункт правил за AFK (напр. 1.2 АФК)\n");
+        api->c_fmt(ctx, en ? ".mtrcfg leave <reason>" : ".mtrcfg leave <причина>", KOTO_ENT_CODE);
+        api->c_text(ctx, en ? " — leave reason (e.g. 1.3 Leave)\n" : " — причина за лив из игры (напр. 1.3 Лив)\n");
         api->c_fmt(ctx, ".mtrcfg reset", KOTO_ENT_CODE);
-        api->c_text(ctx, " — сброс на умолчания (2h, сон, выход)\n");
+        api->c_text(ctx, en ? " — reset to defaults (2h, сон, выход)\n" : " — сброс на умолчания (2h, сон, выход)\n");
         api->c_fmt(ctx, ".mtrsettings", KOTO_ENT_CODE);
-        api->c_text(ctx, " — открыть интерактивную панель с кнопками");
+        api->c_text(ctx, en ? " — open interactive button panel" : " — открыть интерактивную панель с кнопками");
 
         send_result(ctx, api);
         return;
@@ -458,7 +462,7 @@ static void cmd_mtrcfg(koto_ctx* ctx, const koto_api* api) {
         set_cfg_str(api, ctx, "cfg_leave_reason", "выход");
         api->c_reset(ctx);
         api->c_text(ctx, "✅ ");
-        api->c_fmt(ctx, "Настройки сброшены: мут 2h, AFK 'сон', выход 'выход'", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "Settings reset: mute 2h, AFK 'сон', leave 'выход'" : "Настройки сброшены: мут 2h, AFK 'сон', выход 'выход'", KOTO_ENT_BOLD);
         send_result(ctx, api);
         return;
     }
@@ -470,7 +474,7 @@ static void cmd_mtrcfg(koto_ctx* ctx, const koto_api* api) {
         set_cfg_str(api, ctx, "cfg_mute_time", val);
         api->c_reset(ctx);
         api->c_text(ctx, "✅ ");
-        api->c_fmt(ctx, "Длительность мута установлена: ", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "Mute duration set: " : "Длительность мута установлена: ", KOTO_ENT_BOLD);
         api->c_fmt(ctx, val.c_str(), KOTO_ENT_CODE);
         send_result(ctx, api);
         return;
@@ -483,7 +487,7 @@ static void cmd_mtrcfg(koto_ctx* ctx, const koto_api* api) {
         set_cfg_str(api, ctx, "cfg_afk_reason", val);
         api->c_reset(ctx);
         api->c_text(ctx, "✅ ");
-        api->c_fmt(ctx, "Причина за AFK установлена: ", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "AFK reason set: " : "Причина за AFK установлена: ", KOTO_ENT_BOLD);
         api->c_fmt(ctx, val.c_str(), KOTO_ENT_CODE);
         send_result(ctx, api);
         return;
@@ -496,7 +500,7 @@ static void cmd_mtrcfg(koto_ctx* ctx, const koto_api* api) {
         set_cfg_str(api, ctx, "cfg_leave_reason", val);
         api->c_reset(ctx);
         api->c_text(ctx, "✅ ");
-        api->c_fmt(ctx, "Причина за Выход установлена: ", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "Leave reason set: " : "Причина за Выход установлена: ", KOTO_ENT_BOLD);
         api->c_fmt(ctx, val.c_str(), KOTO_ENT_CODE);
         send_result(ctx, api);
         return;
@@ -504,7 +508,8 @@ static void cmd_mtrcfg(koto_ctx* ctx, const koto_api* api) {
 
     api->c_reset(ctx);
     api->c_text(ctx, "ℹ️ ");
-    api->c_fmt(ctx, "Использование: .mtrcfg [time <время> | reason <причина> | leave <причина> | reset]", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? "Usage: .mtrcfg [time <duration> | reason <reason> | leave <reason> | reset]"
+                       : "Использование: .mtrcfg [time <время> | reason <причина> | leave <причина> | reset]", KOTO_ENT_BOLD);
     send_result(ctx, api);
 }
 
@@ -512,6 +517,7 @@ static void cmd_mtrcfg(koto_ctx* ctx, const koto_api* api) {
 
 static void cmd_mtrtime(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     std::string args;
     if (api->cmd_args) {
@@ -527,9 +533,9 @@ static void cmd_mtrtime(koto_ctx* ctx, const koto_api* api) {
     if (args.empty()) {
         std::string cur = get_cfg_str(api, ctx, "cfg_mute_time", "2h");
         api->c_reset(ctx);
-        api->c_fmt(ctx, "⏱ Текущая длительность мута: ", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "⏱ Current mute duration: " : "⏱ Текущая длительность мута: ", KOTO_ENT_BOLD);
         api->c_fmt(ctx, cur.c_str(), KOTO_ENT_CODE);
-        api->c_text(ctx, "\nДля изменения: .mtrtime 30m / 1h / 2h / 4h / 1d");
+        api->c_text(ctx, en ? "\nTo change: .mtrtime 30m / 1h / 2h / 4h / 1d" : "\nДля изменения: .mtrtime 30m / 1h / 2h / 4h / 1d");
         send_result(ctx, api);
         return;
     }
@@ -537,7 +543,7 @@ static void cmd_mtrtime(koto_ctx* ctx, const koto_api* api) {
     set_cfg_str(api, ctx, "cfg_mute_time", args);
     api->c_reset(ctx);
     api->c_text(ctx, "✅ ");
-    api->c_fmt(ctx, "Длительность мута установлена: ", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? "Mute duration set: " : "Длительность мута установлена: ", KOTO_ENT_BOLD);
     api->c_fmt(ctx, args.c_str(), KOTO_ENT_CODE);
     send_result(ctx, api);
 }
@@ -546,6 +552,7 @@ static void cmd_mtrtime(koto_ctx* ctx, const koto_api* api) {
 
 static void cmd_mtrreason(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     std::string args;
     if (api->cmd_args) {
@@ -561,9 +568,9 @@ static void cmd_mtrreason(koto_ctx* ctx, const koto_api* api) {
     if (args.empty()) {
         std::string cur = get_cfg_str(api, ctx, "cfg_afk_reason", "сон");
         api->c_reset(ctx);
-        api->c_fmt(ctx, "💤 Текущая причина за AFK: ", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "💤 Current AFK reason: " : "💤 Текущая причина за AFK: ", KOTO_ENT_BOLD);
         api->c_fmt(ctx, cur.c_str(), KOTO_ENT_CODE);
-        api->c_text(ctx, "\nДля изменения: .mtrreason 1.2 АФК или сон");
+        api->c_text(ctx, en ? "\nTo change: .mtrreason 1.2 AFK or сон" : "\nДля изменения: .mtrreason 1.2 АФК или сон");
         send_result(ctx, api);
         return;
     }
@@ -571,7 +578,7 @@ static void cmd_mtrreason(koto_ctx* ctx, const koto_api* api) {
     set_cfg_str(api, ctx, "cfg_afk_reason", args);
     api->c_reset(ctx);
     api->c_text(ctx, "✅ ");
-    api->c_fmt(ctx, "Причина за AFK установлена: ", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? "AFK reason set: " : "Причина за AFK установлена: ", KOTO_ENT_BOLD);
     api->c_fmt(ctx, args.c_str(), KOTO_ENT_CODE);
     send_result(ctx, api);
 }
@@ -580,6 +587,7 @@ static void cmd_mtrreason(koto_ctx* ctx, const koto_api* api) {
 
 static void cmd_mtrleave(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     std::string args;
     if (api->cmd_args) {
@@ -595,9 +603,9 @@ static void cmd_mtrleave(koto_ctx* ctx, const koto_api* api) {
     if (args.empty()) {
         std::string cur = get_cfg_str(api, ctx, "cfg_leave_reason", "выход");
         api->c_reset(ctx);
-        api->c_fmt(ctx, "🚪 Текущая причина за Выход: ", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "🚪 Current leave reason: " : "🚪 Текущая причина за Выход: ", KOTO_ENT_BOLD);
         api->c_fmt(ctx, cur.c_str(), KOTO_ENT_CODE);
-        api->c_text(ctx, "\nДля изменения: .mtrleave 1.3 Лив или выход");
+        api->c_text(ctx, en ? "\nTo change: .mtrleave 1.3 Leave or выход" : "\nДля изменения: .mtrleave 1.3 Лив или выход");
         send_result(ctx, api);
         return;
     }
@@ -605,7 +613,7 @@ static void cmd_mtrleave(koto_ctx* ctx, const koto_api* api) {
     set_cfg_str(api, ctx, "cfg_leave_reason", args);
     api->c_reset(ctx);
     api->c_text(ctx, "✅ ");
-    api->c_fmt(ctx, "Причина за Выход установлена: ", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? "Leave reason set: " : "Причина за Выход установлена: ", KOTO_ENT_BOLD);
     api->c_fmt(ctx, args.c_str(), KOTO_ENT_CODE);
     send_result(ctx, api);
 }
@@ -622,20 +630,21 @@ static void cmd_mtrsettings(koto_ctx* ctx, const koto_api* api) {
 // ── Inline Callback обработчик (on_callback) ─────────────────────────────────
 
 static void on_callback(koto_ctx* ctx, const koto_api* api) {
+    bool en = koto_is_lang_en(ctx, api) != 0;
     const char* data_raw = api->cb_data ? api->cb_data(ctx) : nullptr;
     if (!data_raw) return;
     std::string data = data_raw;
     if (data.rfind("mtr:", 0) != 0) return;
 
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) {
-        if (api->cb_answer) api->cb_answer(ctx, "Недостаточно прав", 1);
+        if (api->cb_answer) api->cb_answer(ctx, en ? "Insufficient permissions" : "Недостаточно прав", 1);
         return;
     }
 
     long long cid = api->chat_id(ctx);
 
     if (data == "mtr:close") {
-        if (api->cb_answer) api->cb_answer(ctx, "Закрыто", 0);
+        if (api->cb_answer) api->cb_answer(ctx, en ? "Closed" : "Закрыто", 0);
         if (api->delete_msg) api->delete_msg(ctx);
         return;
     }
@@ -651,10 +660,10 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
             if (s.rfind("-100", 0) == 0 && s.size() > 4) {
                 try { chats.erase(std::stoll(s.substr(4))); } catch (...) {}
             }
-            if (api->cb_answer) api->cb_answer(ctx, "Mute выключен", 0);
+            if (api->cb_answer) api->cb_answer(ctx, en ? "Mute disabled" : "Mute выключен", 0);
         } else {
             chats.insert(cid);
-            if (api->cb_answer) api->cb_answer(ctx, "Mute включен", 0);
+            if (api->cb_answer) api->cb_answer(ctx, en ? "Mute enabled" : "Mute включен", 0);
         }
         save_chat_set(api, ctx, "mute_chats", chats);
     } else if (data == "mtr:togglewarn") {
@@ -668,16 +677,16 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
             if (s.rfind("-100", 0) == 0 && s.size() > 4) {
                 try { chats.erase(std::stoll(s.substr(4))); } catch (...) {}
             }
-            if (api->cb_answer) api->cb_answer(ctx, "Warn выключен", 0);
+            if (api->cb_answer) api->cb_answer(ctx, en ? "Warn disabled" : "Warn выключен", 0);
         } else {
             chats.insert(cid);
-            if (api->cb_answer) api->cb_answer(ctx, "Warn включен", 0);
+            if (api->cb_answer) api->cb_answer(ctx, en ? "Warn enabled" : "Warn включен", 0);
         }
         save_chat_set(api, ctx, "warn_chats", chats);
     } else if (data.rfind("mtr:time:", 0) == 0) {
         std::string val = data.substr(9);
         set_cfg_str(api, ctx, "cfg_mute_time", val);
-        if (api->cb_answer) api->cb_answer(ctx, ("Мут: " + val).c_str(), 0);
+        if (api->cb_answer) api->cb_answer(ctx, ((en ? "Mute: " : "Мут: ") + val).c_str(), 0);
     } else if (data.rfind("mtr:afk:", 0) == 0) {
         std::string val = data.substr(8);
         set_cfg_str(api, ctx, "cfg_afk_reason", val);
@@ -685,12 +694,12 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
     } else if (data.rfind("mtr:leave:", 0) == 0) {
         std::string val = data.substr(10);
         set_cfg_str(api, ctx, "cfg_leave_reason", val);
-        if (api->cb_answer) api->cb_answer(ctx, ("Выход: " + val).c_str(), 0);
+        if (api->cb_answer) api->cb_answer(ctx, ((en ? "Leave: " : "Выход: ") + val).c_str(), 0);
     } else if (data == "mtr:reset") {
         set_cfg_str(api, ctx, "cfg_mute_time", "2h");
         set_cfg_str(api, ctx, "cfg_afk_reason", "сон");
         set_cfg_str(api, ctx, "cfg_leave_reason", "выход");
-        if (api->cb_answer) api->cb_answer(ctx, "Настройки сброшены", 0);
+        if (api->cb_answer) api->cb_answer(ctx, en ? "Settings reset" : "Настройки сброшены", 0);
     }
 
     render_settings_panel(ctx, api, cid);
@@ -899,63 +908,63 @@ const koto_command COMMANDS[] = {
         "wtr",
         &cmd_wtr,
         KOTO_LEVEL_TRUSTED,
-        "Вкл/Выкл Warn-триггер для Мафии (варнит вышедших/afk).",
+        "[ru] Вкл/Выкл Warn-триггер для Мафии (варнит вышедших/afk). [en] Toggle Mafia Warn trigger (warns leavers/AFK).",
         nullptr
     },
     {
         "mtr",
         &cmd_mtr,
         KOTO_LEVEL_TRUSTED,
-        "Вкл/Выкл Mute-триггер для Мафии (мутит вышедших/afk).",
+        "[ru] Вкл/Выкл Mute-триггер для Мафии (мутит вышедших/afk). [en] Toggle Mafia Mute trigger (mutes leavers/AFK).",
         nullptr
     },
     {
         "mtrcfg",
         &cmd_mtrcfg,
         KOTO_LEVEL_TRUSTED,
-        "Настройки MafiaTriggers: время мута, причины AFK и лива.",
-        "[time <время> | reason <причина> | leave <причина> | reset]"
+        "[ru] Настройки MafiaTriggers: время мута, причины AFK и лива. [en] MafiaTriggers settings: mute duration, AFK and leave reasons.",
+        "[ru] [time <время> | reason <причина> | leave <причина> | reset] [en] [time <duration> | reason <reason> | leave <reason> | reset]"
     },
     {
         "mtrtime",
         &cmd_mtrtime,
         KOTO_LEVEL_TRUSTED,
-        "Установить длительность мута (напр. .mtrtime 30m / 1h / 2h / 1d).",
-        "<время>"
+        "[ru] Установить длительность мута (напр. .mtrtime 30m / 1h / 2h / 1d). [en] Set mute duration (e.g. .mtrtime 30m / 1h / 2h / 1d).",
+        "[ru] <время> [en] <duration>"
     },
     {
         "mtrreason",
         &cmd_mtrreason,
         KOTO_LEVEL_TRUSTED,
-        "Установить причину/пункт правил за AFK (напр. .mtrreason 1.2 АФК).",
-        "<причина>"
+        "[ru] Установить причину/пункт правил за AFK (напр. .mtrreason 1.2 АФК). [en] Set AFK reason/rule (e.g. .mtrreason 1.2 AFK).",
+        "[ru] <причина> [en] <reason>"
     },
     {
         "mtrleave",
         &cmd_mtrleave,
         KOTO_LEVEL_TRUSTED,
-        "Установить причину/пункт правил за выход (напр. .mtrleave 1.3 Лив).",
-        "<причина>"
+        "[ru] Установить причину/пункт правил за выход (напр. .mtrleave 1.3 Лив). [en] Set leave reason/rule (e.g. .mtrleave 1.3 Leave).",
+        "[ru] <причина> [en] <reason>"
     },
     {
         "mtrsettings",
         &cmd_mtrsettings,
         KOTO_LEVEL_TRUSTED,
-        "Интерактивная панель настроек MafiaTriggers с кнопками.",
+        "[ru] Интерактивная панель настроек MafiaTriggers с кнопками. [en] Interactive MafiaTriggers settings panel with buttons.",
         nullptr
     }
 };
 
 static const koto_setting_field SETTINGS[] = {
-    {"cfg_mute_time", "Длительность мута (напр. 30m, 1h, 2h, 1d)", KOTO_FIELD_STR, "2h", nullptr},
-    {"cfg_afk_reason", "Причина AFK (текст или пункт правил, напр. 1.2 АФК)", KOTO_FIELD_STR, "сон", nullptr},
-    {"cfg_leave_reason", "Причина Выхода (текст или пункт правил, напр. 1.3 Лив)", KOTO_FIELD_STR, "выход", nullptr}
+    {"cfg_mute_time", "[ru] Длительность мута (напр. 30m, 1h, 2h, 1d) [en] Mute duration (e.g. 30m, 1h, 2h, 1d)", KOTO_FIELD_STR, "2h", nullptr},
+    {"cfg_afk_reason", "[ru] Причина AFK (текст или пункт правил, напр. 1.2 АФК) [en] AFK reason (text or rule, e.g. 1.2 AFK)", KOTO_FIELD_STR, "сон", nullptr},
+    {"cfg_leave_reason", "[ru] Причина Выхода (текст или пункт правил, напр. 1.3 Лив) [en] Leave reason (text or rule, e.g. 1.3 Leave)", KOTO_FIELD_STR, "выход", nullptr}
 };
 
 const koto_module MODULE = {
     KOTO_MODULE_ABI,
     "mafia_triggers",
-    "Триггеры для Мафии: авто-наказание (Warn/Mute) за AFK и лив с выбором времени и правил (C++ ABI 3).",
+    "[ru] Триггеры для Мафии: авто-наказание (Warn/Mute) за AFK и лив с выбором времени и правил (C++ ABI 3). [en] Mafia Triggers: auto-punishment (Warn/Mute) for AFK and leaving with configurable duration and rules (C++ ABI 3).",
     "2.3.0",
     26,
     0,

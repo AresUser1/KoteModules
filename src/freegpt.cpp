@@ -42,6 +42,7 @@ static std::string url_encode(const std::string& value) {
 // ── Command: .gf <вопрос> ─────────────────────────────────────────────────────
 void cmd_gf(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     std::string query;
     const char* raw_args = api->cmd_args(ctx);
@@ -54,7 +55,8 @@ void cmd_gf(koto_ctx* ctx, const koto_api* api) {
 
     if (query.empty()) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "❌ Нужно указать вопрос: .gf <вопрос> или в ответ на сообщение", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "❌ Please provide a question: .gf <question> or reply to a message"
+                           : "❌ Нужно указать вопрос: .gf <вопрос> или в ответ на сообщение", KOTO_ENT_BOLD);
         if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
         else api->c_reply(ctx, 0);
         return;
@@ -62,7 +64,7 @@ void cmd_gf(koto_ctx* ctx, const koto_api* api) {
 
     // Сообщение о начале генерации
     api->c_reset(ctx);
-    api->c_fmt(ctx, "🔄 Спрашиваю ChatGPT…", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? "🔄 Asking ChatGPT…" : "🔄 Спрашиваю ChatGPT…", KOTO_ENT_BOLD);
     if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
     else api->c_reply(ctx, 0);
 
@@ -82,7 +84,8 @@ void cmd_gf(koto_ctx* ctx, const koto_api* api) {
 
     if (n <= 0) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "🚫 Ошибка получения ответа от нейросети. Попробуйте позже.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "🚫 Error getting response from AI. Please try again later."
+                           : "🚫 Ошибка получения ответа от нейросети. Попробуйте позже.", KOTO_ENT_BOLD);
         if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
         else api->c_reply(ctx, 0);
         return;
@@ -92,14 +95,14 @@ void cmd_gf(koto_ctx* ctx, const koto_api* api) {
 
     // Формируем результат
     api->c_reset(ctx);
-    api->c_fmt(ctx, "👨‍💻 Вопрос: ", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? "👨‍💻 Question: " : "👨‍💻 Вопрос: ", KOTO_ENT_BOLD);
     api->c_text(ctx, (query + "\n\n").c_str());
 
-    api->c_fmt(ctx, "🤖 Ответ:\n", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? "🤖 Answer:\n" : "🤖 Ответ:\n", KOTO_ENT_BOLD);
     api->c_markdown(ctx, answer.c_str());
 
     api->c_text(ctx, "\n\n🖥 ");
-    api->c_fmt(ctx, "Модель: ", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? "Model: " : "Модель: ", KOTO_ENT_BOLD);
     api->c_fmt(ctx, model.c_str(), KOTO_ENT_CODE);
 
     if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
@@ -109,6 +112,7 @@ void cmd_gf(koto_ctx* ctx, const koto_api* api) {
 // ── Command: .gfi <промпт> ────────────────────────────────────────────────────
 void cmd_gfi(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     std::string prompt;
     const char* raw_args = api->cmd_args(ctx);
@@ -121,7 +125,8 @@ void cmd_gfi(koto_ctx* ctx, const koto_api* api) {
 
     if (prompt.empty()) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "❌ Нужно указать промпт для генерации: .gfi <промпт>", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "❌ Please provide a prompt for generation: .gfi <prompt>"
+                           : "❌ Нужно указать промпт для генерации: .gfi <промпт>", KOTO_ENT_BOLD);
         if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
         else api->c_reply(ctx, 0);
         return;
@@ -129,7 +134,7 @@ void cmd_gfi(koto_ctx* ctx, const koto_api* api) {
 
     // Сообщение о начале генерации
     api->c_reset(ctx);
-    api->c_fmt(ctx, "🔄 Генерирую изображение (Flux AI)…", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? "🔄 Generating image (Flux AI)…" : "🔄 Генерирую изображение (Flux AI)…", KOTO_ENT_BOLD);
     if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
     else api->c_reply(ctx, 0);
 
@@ -151,10 +156,10 @@ void cmd_gfi(koto_ctx* ctx, const koto_api* api) {
     if (n > 1000) {
         // Формируем подпись
         api->c_reset(ctx);
-        api->c_fmt(ctx, "🖼 Промпт: ", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "🖼 Prompt: " : "🖼 Промпт: ", KOTO_ENT_BOLD);
         api->c_fmt(ctx, prompt.c_str(), KOTO_ENT_CODE);
         api->c_text(ctx, "\n🖥 ");
-        api->c_fmt(ctx, "Модель: ", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "Model: " : "Модель: ", KOTO_ENT_BOLD);
         api->c_fmt(ctx, img_model.c_str(), KOTO_ENT_CODE);
 
         // Отправляем изображение в чат
@@ -169,7 +174,8 @@ void cmd_gfi(koto_ctx* ctx, const koto_api* api) {
 
     // Если не удалось скачать изображение
     api->c_reset(ctx);
-    api->c_fmt(ctx, "🚫 Ошибка при генерации изображения. Попробуйте другой промпт.", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? "🚫 Error generating image. Try a different prompt."
+                       : "🚫 Ошибка при генерации изображения. Попробуйте другой промпт.", KOTO_ENT_BOLD);
     if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
     else api->c_reply(ctx, 0);
 }
@@ -181,14 +187,14 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
 static const koto_setting_field SETTINGS[] = {
     {
         "model",
-        "Текстовая модель (по умолчанию gpt-4o)",
+        "[ru] Текстовая модель (по умолчанию gpt-4o) [en] Text model (default gpt-4o)",
         KOTO_FIELD_STR,
         "gpt-4o",
         nullptr
     },
     {
         "image_model",
-        "Модель генерации изображений (flux, turbo)",
+        "[ru] Модель генерации изображений (flux, turbo) [en] Image generation model (flux, turbo)",
         KOTO_FIELD_STR,
         "flux",
         nullptr

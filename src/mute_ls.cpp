@@ -25,14 +25,14 @@ namespace {
 
 using json = nlohmann::json;
 
-static constexpr const char* MOD_VERSION = "1.0.0";
+static constexpr const char* MOD_VERSION = "1.0.4";
 static constexpr const char* DB_MUTED_KEY = "muted_users";
+static constexpr const char* DB_REV_KEY   = "muted_rev";
 
 // Премиум эмодзи (стандартная палитра KoteLoader)
 static constexpr long long EMO_MUTE    = 5471952986970267163LL; // 🔇
 static constexpr long long EMO_CHECK   = 5776375003280838798LL; // ✅
 static constexpr long long EMO_CROSS   = 5778527486270770928LL; // ❌
-static constexpr long long EMO_CLOCK   = 5456591761558245861LL; // ⏳
 static constexpr long long EMO_INFO    = 5386596911463541476LL; // ℹ️
 
 struct MutedEntry {
@@ -45,6 +45,7 @@ struct MutedEntry {
 
 static std::mutex g_mtx;
 static bool g_cache_loaded = false;
+static long long g_cached_rev = -1;
 static std::map<long long, MutedEntry> g_muted;
 
 // ── Утилиты настроек и строк ──────────────────────────────────────────────────
@@ -117,6 +118,49 @@ static void respond(koto_ctx* ctx, const koto_api* api, int flags = 0) {
     }
 }
 
+static bool is_en_lang(koto_ctx* ctx, const koto_api* api) {
+    if (!api || !api->setting_get) return false;
+    char buf[32] = {};
+    int n = api->setting_get(ctx, "app_language", buf, sizeof(buf));
+    if (n <= 0) return false;
+    std::string lang(buf, static_cast<size_t>(n));
+    return lang == "en" || lang == "EN";
+}
+
+static void get_twin_roles(koto_ctx* ctx, const koto_api* api,
+                           long long& out_main_uid, bool& out_on_twin,
+                           std::vector<long long>* out_all_account_uids = nullptr) {
+    out_main_uid = 0;
+    out_on_twin = false;
+    long long me = (api && api->get_me) ? api->get_me(ctx) : 0;
+    if (!api || !api->get_twins_json) return;
+    char tbuf[16384];
+    int tlen = api->get_twins_json(ctx, tbuf, sizeof(tbuf));
+    if (tlen <= 0) return;
+    try {
+        json arr = json::parse(std::string(tbuf, static_cast<size_t>(tlen)));
+        if (!arr.is_array()) return;
+        for (const auto& item : arr) {
+            if (!item.is_object()) continue;
+            long long uid = item.value("uid", 0LL);
+            bool is_main = item.value("is_main", false);
+            if (uid > 0 && out_all_account_uids) out_all_account_uids->push_back(uid);
+            if (is_main && uid > 0) out_main_uid = uid;
+            if (me > 0 && uid == me && !is_main) out_on_twin = true;
+        }
+    } catch (...) {}
+}
+
+static bool should_skip_twin_cmd(koto_ctx* ctx, const koto_api* api) {
+    long long main_uid = 0;
+    bool on_twin = false;
+    get_twin_roles(ctx, api, main_uid, on_twin);
+    if (!on_twin) return false;
+    if (api && api->is_outgoing && api->is_outgoing(ctx)) return false;
+    long long sid = (api && api->sender_id) ? api->sender_id(ctx) : 0;
+    return main_uid > 0 && sid == main_uid;
+}
+
 static bool is_private_chat(koto_ctx* ctx, const koto_api* api, long long cid) {
     if (api && api->chat_type) {
         int ct = api->chat_type(ctx);
@@ -161,8 +205,10 @@ static std::string fetch_display_name(koto_ctx* ctx, const koto_api* api, long l
 // ── Хранилище замьюченных пользователей ───────────────────────────────────────
 
 static void load_cache_locked(koto_ctx* ctx, const koto_api* api) {
-    if (g_cache_loaded) return;
+    long long rev = (api && api->db_get_int) ? api->db_get_int(ctx, DB_REV_KEY, 0) : 0;
+    if (g_cache_loaded && rev == g_cached_rev) return;
     g_cache_loaded = true;
+    g_cached_rev = rev;
     g_muted.clear();
     if (!api || !api->db_get) return;
     std::vector<char> buf(65536);
@@ -205,6 +251,10 @@ static void save_cache_locked(koto_ctx* ctx, const koto_api* api) {
     }
     std::string dump = j.dump();
     api->db_set(ctx, DB_MUTED_KEY, dump.c_str());
+    long long prev_rev = (api->db_get_int) ? api->db_get_int(ctx, DB_REV_KEY, 0) : 0;
+    long long new_rev = std::max(prev_rev, g_cached_rev) + 1;
+    g_cached_rev = new_rev;
+    if (api->db_set_int) api->db_set_int(ctx, DB_REV_KEY, new_rev);
 }
 
 static bool prune_expired_locked(koto_ctx* ctx, const koto_api* api, long long now_sec) {
@@ -227,8 +277,35 @@ static bool prune_expired_locked(koto_ctx* ctx, const koto_api* api, long long n
 //   == 0 : явно указано «навсегда» (0 / forever / навсегда / perm)
 //   < 0  : неверный формат
 
+static std::string strip_duration_filler_words(const std::string& raw) {
+    std::istringstream iss(raw);
+    std::string out;
+    std::string tok;
+    while (iss >> tok) {
+        std::string low = to_lower_utf8(tok);
+        if (low == "на" || low == "for" || low == "в" || low == "на.") continue;
+        if (!out.empty()) out += ' ';
+        out += tok;
+    }
+    return out;
+}
+
+static long long unit_multiplier(const std::string& u) {
+    if (u == "s" || u == "sec" || u == "secs" || u == "second" || u == "seconds" ||
+        u == "с" || u == "сек" || u == "секунд" || u == "секунда" || u == "секунду" || u == "секунды") return 1;
+    if (u == "m" || u == "min" || u == "mins" || u == "minute" || u == "minutes" ||
+        u == "м" || u == "мин" || u == "минут" || u == "минута" || u == "минуту" || u == "минуты") return 60;
+    if (u == "h" || u == "hr" || u == "hrs" || u == "hour" || u == "hours" ||
+        u == "ч" || u == "час" || u == "часа" || u == "часов") return 3600;
+    if (u == "d" || u == "day" || u == "days" ||
+        u == "д" || u == "дн" || u == "ден" || u == "день" || u == "дня" || u == "дней") return 86400;
+    if (u == "w" || u == "wk" || u == "wks" || u == "week" || u == "weeks" ||
+        u == "н" || u == "нед" || u == "неделя" || u == "недели" || u == "недель" || u == "неделю") return 604800;
+    return 0;
+}
+
 static long long parse_duration_sec(const std::string& raw) {
-    std::string s = to_lower_utf8(koto_utils::trim(raw));
+    std::string s = to_lower_utf8(strip_duration_filler_words(koto_utils::trim(raw)));
     if (s.empty()) return -1;
     if (s == "0" || s == "forever" || s == "perm" || s == "inf" ||
         s == "навсегда" || s == "вечно" || s == "перм") {
@@ -263,26 +340,15 @@ static long long parse_duration_sec(const std::string& raw) {
         while (i < s.size() && std::isspace(static_cast<unsigned char>(s[i]))) ++i;
         if (i >= s.size()) return -1;
 
-        long long mult = 0;
-        unsigned char c = static_cast<unsigned char>(s[i]);
-        if (c == 's') { mult = 1; ++i; }
-        else if (c == 'm') { mult = 60; ++i; }
-        else if (c == 'h') { mult = 3600; ++i; }
-        else if (c == 'd') { mult = 86400; ++i; }
-        else if (c == 'w') { mult = 604800; ++i; }
-        else if (c == 0xD0 || c == 0xD1) {
-            if (i + 1 >= s.size()) return -1;
-            unsigned char c2 = static_cast<unsigned char>(s[i + 1]);
-            // UTF-8 строчные кириллические: с(D1 81), м(D0 BC), ч(D1 87), д(D0 B4), н(D0 BD)
-            if (c == 0xD1 && c2 == 0x81) { mult = 1; i += 2; }
-            else if (c == 0xD0 && c2 == 0xBC) { mult = 60; i += 2; }
-            else if (c == 0xD1 && c2 == 0x87) { mult = 3600; i += 2; }
-            else if (c == 0xD0 && c2 == 0xB4) { mult = 86400; i += 2; }
-            else if (c == 0xD0 && c2 == 0xBD) { mult = 604800; i += 2; }
-            else return -1;
-        } else {
-            return -1;
+        size_t ustart = i;
+        while (i < s.size() && !std::isspace(static_cast<unsigned char>(s[i])) &&
+               !std::isdigit(static_cast<unsigned char>(s[i]))) {
+            ++i;
         }
+        std::string u = s.substr(ustart, i - ustart);
+        while (!u.empty() && (u.back() == '.' || u.back() == ',')) u.pop_back();
+        long long mult = unit_multiplier(u);
+        if (mult <= 0) return -1;
         total += num * mult;
         found = true;
     }
@@ -291,8 +357,8 @@ static long long parse_duration_sec(const std::string& raw) {
     return total;
 }
 
-static std::string fmt_until(long long until_sec) {
-    if (until_sec <= 0) return "навсегда";
+static std::string fmt_until(long long until_sec, bool en = false) {
+    if (until_sec <= 0) return en ? "forever" : "навсегда";
     time_t t = static_cast<time_t>(until_sec);
     struct tm tm_buf{};
     localtime_r(&t, &tm_buf);
@@ -302,31 +368,37 @@ static std::string fmt_until(long long until_sec) {
     return out;
 }
 
-static std::string fmt_remaining(long long until_sec, long long now_sec) {
-    if (until_sec <= 0) return "навсегда";
+static std::string fmt_remaining(long long until_sec, long long now_sec, bool en = false) {
+    if (until_sec <= 0) return en ? "forever" : "навсегда";
     long long rem = until_sec - now_sec;
-    if (rem <= 0) return "истёк";
+    if (rem <= 0) return en ? "expired" : "истёк";
     long long d = rem / 86400; rem %= 86400;
     long long h = rem / 3600;  rem %= 3600;
     long long m = rem / 60;    rem %= 60;
     std::string out;
-    if (d > 0) out += std::to_string(d) + "д ";
-    if (h > 0) out += std::to_string(h) + "ч ";
-    if (m > 0) out += std::to_string(m) + "м ";
-    if (out.empty()) out = std::to_string(rem) + "с";
+    if (d > 0) out += std::to_string(d) + (en ? "d " : "д ");
+    if (h > 0) out += std::to_string(h) + (en ? "h " : "ч ");
+    if (m > 0) out += std::to_string(m) + (en ? "m " : "м ");
+    if (out.empty()) out = std::to_string(rem) + (en ? "s" : "с");
     else if (!out.empty() && out.back() == ' ') out.pop_back();
     return out;
 }
 
-static bool is_numeric_id(const std::string& tok, long long& out_id) {
+static std::string strip_tok_punct(std::string s) {
+    s = koto_utils::trim(s);
+    while (!s.empty() && (s.back() == ',' || s.back() == ';' || s.back() == ':' || s.back() == '>')) s.pop_back();
+    while (!s.empty() && (s.front() == '<' || s.front() == ',')) s.erase(0, 1);
+    return s;
+}
+
+static bool is_numeric_id(const std::string& tok_raw, long long& out_id) {
+    std::string tok = strip_tok_punct(tok_raw);
     if (tok.empty()) return false;
-    size_t i = (tok[0] == '+' || tok[0] == '-') ? 1 : 0;
-    if (i >= tok.size()) return false;
-    for (; i < tok.size(); ++i) {
-        if (!std::isdigit(static_cast<unsigned char>(tok[i]))) return false;
+    for (char c : tok) {
+        if (!std::isdigit(static_cast<unsigned char>(c))) return false;
     }
     long long v = std::strtoll(tok.c_str(), nullptr, 10);
-    // Telegram user IDs обычно >= 100000; числа <= 99999 считаем длительностью (минутами), если не 6+ цифр
+    // Telegram user IDs >= 100000; числа < 100000 считаем длительностью (минутами)
     if (v >= 100000LL) {
         out_id = v;
         return true;
@@ -334,43 +406,240 @@ static bool is_numeric_id(const std::string& tok, long long& out_id) {
     return false;
 }
 
-static std::string extract_username_token(const std::string& tok) {
-    std::string s = koto_utils::trim(tok);
+static bool parse_tg_user_url(const std::string& url, long long& out_uid) {
+    std::string low = to_lower_utf8(koto_utils::trim(url));
+    static constexpr const char* PREFIX = "tg://user?id=";
+    if (low.rfind(PREFIX, 0) != 0) return false;
+    std::string rest = low.substr(std::strlen(PREFIX));
+    size_t stop = rest.find_first_not_of("0123456789");
+    if (stop != std::string::npos) rest.resize(stop);
+    if (rest.empty()) return false;
+    long long v = std::strtoll(rest.c_str(), nullptr, 10);
+    if (v <= 0) return false;
+    out_uid = v;
+    return true;
+}
+
+static std::string extract_username_token(const std::string& tok_raw) {
+    std::string s = strip_tok_punct(tok_raw);
     if (s.empty()) return "";
     static const char* PREFIXES[] = {
-        "https://t.me/", "http://t.me/", "https://telegram.me/", "http://telegram.me/", "t.me/"
+        "https://t.me/", "http://t.me/", "https://telegram.me/", "http://telegram.me/", "t.me/",
+        "tg://resolve?domain="
     };
     std::string low = to_lower_utf8(s);
     for (const char* p : PREFIXES) {
         size_t plen = std::strlen(p);
         if (low.rfind(p, 0) == 0) {
             std::string rest = s.substr(plen);
-            auto slash = rest.find_first_of("/?");
-            if (slash != std::string::npos) rest.resize(slash);
+            auto sep = rest.find_first_of("/?&");
+            if (sep != std::string::npos) rest.resize(sep);
             if (!rest.empty() && rest[0] == '@') rest.erase(0, 1);
-            return rest;
+            if (rest.size() >= 4) return rest;
+            return "";
         }
     }
     if (s[0] == '@' && s.size() >= 5) return s.substr(1);
     return "";
 }
 
-static long long resolve_target_user(koto_ctx* ctx, const koto_api* api,
-                                     const std::string& tok, std::string& out_hint) {
-    long long uid = 0;
-    if (is_numeric_id(tok, uid)) {
-        out_hint = "ID " + std::to_string(uid);
-        return uid;
-    }
-    std::string uname = extract_username_token(tok);
-    if (!uname.empty() && api && api->resolve) {
-        uid = api->resolve(ctx, uname.c_str());
-        if (uid > 0) {
-            out_hint = "@" + uname;
-            return uid;
+static bool is_bare_username_candidate(const std::string& tok_raw) {
+    std::string s = strip_tok_punct(tok_raw);
+    if (s.size() < 5 || s.size() > 32) return false;
+    unsigned char f = static_cast<unsigned char>(s[0]);
+    if (!((f >= 'a' && f <= 'z') || (f >= 'A' && f <= 'Z'))) return false;
+    for (unsigned char c : s) {
+        if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+              (c >= '0' && c <= '9') || c == '_')) {
+            return false;
         }
     }
-    return 0;
+    std::string low = to_lower_utf8(s);
+    if (low == "forever" || low == "perm" || low == "inf" || low == "all" || low == "for") return false;
+    if (unit_multiplier(low) > 0) return false;
+    return true;
+}
+
+static std::vector<size_t> build_utf16_to_byte_map(const std::string& s) {
+    std::vector<size_t> map;
+    map.reserve(s.size() + 1);
+    for (size_t i = 0; i < s.size();) {
+        unsigned char c = static_cast<unsigned char>(s[i]);
+        size_t bytes = (c < 0x80) ? 1 : ((c & 0xE0) == 0xC0) ? 2 : ((c & 0xF0) == 0xE0) ? 3 : 4;
+        if (i + bytes > s.size()) bytes = s.size() - i;
+        map.push_back(i);
+        if (bytes == 4) map.push_back(i);
+        i += bytes;
+    }
+    map.push_back(s.size());
+    return map;
+}
+
+struct TargetResolution {
+    long long uid = 0;
+    std::string hint;
+    std::string dur_args;
+    std::string error_text;
+};
+
+static TargetResolution resolve_command_target(koto_ctx* ctx, const koto_api* api,
+                                               const std::string& args_raw, bool is_unmute_cmd = false,
+                                               bool en = false) {
+    TargetResolution res;
+    long long cid = (api && api->chat_id) ? api->chat_id(ctx) : 0;
+    long long self_id = (api && api->get_me) ? api->get_me(ctx) : 0;
+    bool in_pm = is_private_chat(ctx, api, cid);
+
+    std::string work_args = koto_utils::trim(args_raw);
+    std::string full_msg = (api && api->msg_text && api->msg_text(ctx)) ? api->msg_text(ctx) : "";
+
+    // 1. Проверяем inline text-mentions (tg://user?id=...) в аргументах команды
+    if (!full_msg.empty() && api && api->msg_entity_count && api->msg_entity) {
+        size_t args_pos = !work_args.empty() ? full_msg.find(work_args) : std::string::npos;
+        size_t cmd_end = 0;
+        if (args_pos != std::string::npos) {
+            cmd_end = args_pos;
+        } else {
+            while (cmd_end < full_msg.size() && std::isspace(static_cast<unsigned char>(full_msg[cmd_end]))) ++cmd_end;
+            while (cmd_end < full_msg.size() && !std::isspace(static_cast<unsigned char>(full_msg[cmd_end]))) ++cmd_end;
+        }
+        auto u16map = build_utf16_to_byte_map(full_msg);
+        int cnt = api->msg_entity_count(ctx);
+        std::string masked_full = full_msg;
+        bool stripped_mention = false;
+        for (int i = 0; i < cnt; ++i) {
+            int etype = 0, eoff = 0, elen = 0;
+            long long doc_id = 0;
+            char ubuf[512] = {};
+            if (api->msg_entity(ctx, i, &etype, &eoff, &elen, &doc_id, ubuf, sizeof(ubuf)) <= 0 &&
+                etype == 0) {
+                continue;
+            }
+            if (etype == KOTO_ENT_URL && eoff >= 0 && elen > 0) {
+                long long ent_uid = 0;
+                if (parse_tg_user_url(ubuf, ent_uid)) {
+                    size_t b_start = (static_cast<size_t>(eoff) < u16map.size()) ? u16map[static_cast<size_t>(eoff)] : full_msg.size();
+                    size_t u_end = static_cast<size_t>(eoff + elen);
+                    size_t b_end = (u_end < u16map.size()) ? u16map[u_end] : full_msg.size();
+                    if (b_start >= cmd_end && b_end > b_start) {
+                        if (res.uid == 0) {
+                            res.uid = ent_uid;
+                            res.hint = koto_utils::trim(full_msg.substr(b_start, b_end - b_start));
+                        }
+                        for (size_t k = b_start; k < b_end; ++k) masked_full[k] = ' ';
+                        stripped_mention = true;
+                    }
+                }
+            }
+        }
+        if (stripped_mention) {
+            work_args = (cmd_end < masked_full.size()) ? koto_utils::trim(masked_full.substr(cmd_end)) : "";
+        }
+    }
+
+    // 2. Разбираем текстовые токены (ID / tg://user?id= / @user / t.me/user / bare username)
+    std::istringstream iss(work_args);
+    std::string tok;
+    while (iss >> tok) {
+        if (res.uid == 0) {
+            std::string clean = strip_tok_punct(tok);
+            long long uid = 0;
+            if (is_numeric_id(clean, uid)) {
+                res.uid = uid;
+                res.hint = "ID " + std::to_string(uid);
+                continue;
+            }
+            if (parse_tg_user_url(clean, uid)) {
+                res.uid = uid;
+                res.hint = "ID " + std::to_string(uid);
+                continue;
+            }
+            std::string uname = extract_username_token(clean);
+            if (!uname.empty()) {
+                if (api && api->resolve) {
+                    uid = api->resolve(ctx, uname.c_str());
+                }
+                if (uid > 0) {
+                    res.uid = uid;
+                    res.hint = "@" + uname;
+                    continue;
+                }
+                res.error_text = (en ? "User not found: " : "Не удалось найти пользователя ") + clean;
+                return res;
+            }
+            if (!(is_unmute_cmd && (to_lower_utf8(clean) == "all")) &&
+                is_bare_username_candidate(clean) && api && api->resolve) {
+                uid = api->resolve(ctx, clean.c_str());
+                if (uid > 0) {
+                    res.uid = uid;
+                    res.hint = "@" + clean;
+                    continue;
+                }
+            }
+        }
+        if (!res.dur_args.empty()) res.dur_args += ' ';
+        res.dur_args += tok;
+    }
+
+    // 3. Reply / пересланное сообщение имеет приоритет над текущим ЛС
+    //    (чтобы в Избранном или в чате с твином реплай на пересылку работал корректно)
+    if (res.uid == 0) {
+        long long ruid = (api && api->reply_sender_id) ? api->reply_sender_id(ctx) : 0;
+        long long fwd_uid = 0;
+        std::string fwd_name;
+        bool has_reply = (ruid > 0) || (api && api->reply_msg_id && api->reply_msg_id(ctx) > 0);
+        if (api && api->host_call_json) {
+            char rbuf[4096] = {};
+            int rlen = api->host_call_json(ctx, "koto.reply_meta.v1", "{}", rbuf, sizeof(rbuf));
+            if (rlen > 0) {
+                try {
+                    json rm = json::parse(std::string(rbuf, static_cast<size_t>(rlen)));
+                    if (rm.is_object()) {
+                        if (rm.value("id", 0LL) > 0) has_reply = true;
+                        if (ruid <= 0) ruid = rm.value("sender_id", 0LL);
+                        if (rm.contains("fwd_from") && rm["fwd_from"].is_object()) {
+                            const auto& fwd = rm["fwd_from"];
+                            fwd_uid = fwd.value("from_id", 0LL);
+                            fwd_name = fwd.value("from_name", std::string());
+                        }
+                    }
+                } catch (...) {}
+            }
+        }
+        if (has_reply) {
+            long long main_uid = 0;
+            bool on_twin = false;
+            std::vector<long long> own_uids;
+            get_twin_roles(ctx, api, main_uid, on_twin, &own_uids);
+            auto is_own_acc = [&](long long u) {
+                if (u <= 0) return false;
+                if (u == self_id || (main_uid > 0 && u == main_uid)) return true;
+                return std::find(own_uids.begin(), own_uids.end(), u) != own_uids.end();
+            };
+            bool prefer_fwd = (cid == self_id || is_own_acc(ruid) || is_own_acc(cid));
+            if (fwd_uid > 0 && fwd_uid != self_id && prefer_fwd) {
+                res.uid = fwd_uid;
+                if (!fwd_name.empty()) res.hint = fwd_name;
+            } else if ((cid == self_id || is_own_acc(ruid)) && fwd_uid <= 0 && !fwd_name.empty()) {
+                res.error_text = en
+                    ? ("Forwarded message from \"" + fwd_name + "\" has a hidden profile (forward privacy). Specify @username or ID.")
+                    : ("У пересланного сообщения от «" + fwd_name + "» скрыт профиль (настройки приватности пересылки). Укажите @username или ID.");
+                return res;
+            } else if (ruid > 0 && !(ruid == self_id && in_pm && cid > 0 && cid != self_id)) {
+                res.uid = ruid;
+            } else if (fwd_uid > 0) {
+                res.uid = fwd_uid;
+                if (!fwd_name.empty()) res.hint = fwd_name;
+            }
+        }
+    }
+
+    // 4. Только если цель не задана явно и нет реплая — текущий собеседник в ЛС
+    if (res.uid == 0 && in_pm && cid > 0 && cid != self_id) {
+        res.uid = cid;
+    }
+
+    return res;
 }
 
 static void send_peer_notice(koto_ctx* ctx, const koto_api* api, long long uid,
@@ -387,57 +656,36 @@ static void send_peer_notice(koto_ctx* ctx, const koto_api* api, long long uid,
 // ── Команды ───────────────────────────────────────────────────────────────────
 
 static void cmd_mutels(koto_ctx* ctx, const koto_api* api) {
+    if (should_skip_twin_cmd(ctx, api)) return;
     if (!api->check_permission(ctx, KOTO_LEVEL_OWNER)) return;
+    bool en = is_en_lang(ctx, api);
     std::string args = koto_utils::trim(api->cmd_args ? (api->cmd_args(ctx) ? api->cmd_args(ctx) : "") : "");
     long long cid = api->chat_id ? api->chat_id(ctx) : 0;
     long long self_id = api->get_me ? api->get_me(ctx) : 0;
     bool in_pm = is_private_chat(ctx, api, cid);
 
-    std::istringstream iss(args);
-    std::vector<std::string> toks;
-    for (std::string t; iss >> t;) toks.push_back(t);
-
-    long long target_uid = 0;
-    std::string target_hint;
-    std::string dur_tok;
-
-    for (const auto& tok : toks) {
-        if (target_uid == 0) {
-            std::string hint;
-            long long resolved = resolve_target_user(ctx, api, tok, hint);
-            if (resolved > 0) {
-                target_uid = resolved;
-                target_hint = hint;
-                continue;
-            }
-            if (!extract_username_token(tok).empty()) {
-                api->c_reset(ctx);
-                api->c_emoji(ctx, "❌", EMO_CROSS);
-                api->c_text(ctx, (" Не удалось найти пользователя " + tok).c_str());
-                respond(ctx, api);
-                return;
-            }
-        }
-        if (!dur_tok.empty()) dur_tok += " ";
-        dur_tok += tok;
+    TargetResolution tr = resolve_command_target(ctx, api, args, false, en);
+    if (!tr.error_text.empty()) {
+        api->c_reset(ctx);
+        api->c_emoji(ctx, "❌", EMO_CROSS);
+        api->c_text(ctx, (" " + tr.error_text).c_str());
+        respond(ctx, api);
+        return;
     }
 
-    if (target_uid == 0) {
-        if (in_pm && cid > 0) {
-            target_uid = cid;
-        } else if (api->reply_sender_id) {
-            long long ruid = api->reply_sender_id(ctx);
-            if (ruid > 0) target_uid = ruid;
-        }
-    }
+    long long target_uid = tr.uid;
+    std::string target_hint = tr.hint;
+    std::string dur_tok = strip_duration_filler_words(tr.dur_args);
 
     if (target_uid <= 0) {
         std::string pfx = get_prefix(ctx, api);
         api->c_reset(ctx);
         api->c_emoji(ctx, "❌", EMO_CROSS);
-        api->c_text(ctx, " Укажите пользователя или выполните команду в ЛС.\nПример: ");
+        api->c_text(ctx, en
+            ? " Specify a user (@username, ID, reply) or run in PM.\nExample: "
+            : " Укажите пользователя (@username, ID, ответ на сообщение) или выполните команду в ЛС.\nПример: ");
         api->c_fmt(ctx, (pfx + "mutels 30m").c_str(), KOTO_ENT_CODE);
-        api->c_text(ctx, " или ");
+        api->c_text(ctx, en ? " or " : " или ");
         api->c_fmt(ctx, (pfx + "mutels @username 2h").c_str(), KOTO_ENT_CODE);
         respond(ctx, api);
         return;
@@ -446,7 +694,7 @@ static void cmd_mutels(koto_ctx* ctx, const koto_api* api) {
     if (self_id > 0 && target_uid == self_id) {
         api->c_reset(ctx);
         api->c_emoji(ctx, "❌", EMO_CROSS);
-        api->c_text(ctx, " Нельзя замутить самого себя.");
+        api->c_text(ctx, en ? " Cannot mute yourself." : " Нельзя замутить самого себя.");
         respond(ctx, api);
         return;
     }
@@ -465,7 +713,7 @@ static void cmd_mutels(koto_ctx* ctx, const koto_api* api) {
         if (sec < 0) {
             api->c_reset(ctx);
             api->c_emoji(ctx, "❌", EMO_CROSS);
-            api->c_text(ctx, " Неверный формат времени. Примеры: ");
+            api->c_text(ctx, en ? " Invalid duration format. Examples: " : " Неверный формат времени. Примеры: ");
             api->c_fmt(ctx, "30m", KOTO_ENT_CODE);
             api->c_text(ctx, ", ");
             api->c_fmt(ctx, "2h", KOTO_ENT_CODE);
@@ -474,7 +722,7 @@ static void cmd_mutels(koto_ctx* ctx, const koto_api* api) {
             api->c_text(ctx, ", ");
             api->c_fmt(ctx, "1w", KOTO_ENT_CODE);
             api->c_text(ctx, ", ");
-            api->c_fmt(ctx, "навсегда", KOTO_ENT_CODE);
+            api->c_fmt(ctx, en ? "forever" : "навсегда", KOTO_ENT_CODE);
             respond(ctx, api);
             return;
         }
@@ -524,15 +772,19 @@ static void cmd_mutels(koto_ctx* ctx, const koto_api* api) {
     api->c_text(ctx, " ");
     api->c_fmt(ctx, disp_name.c_str(), KOTO_ENT_BOLD);
     if (until_sec > 0) {
-        api->c_text(ctx, (" замучен в ЛС до " + fmt_until(until_sec) + " (" + fmt_remaining(until_sec, now_sec) + ").").c_str());
+        api->c_text(ctx, (en
+            ? (" muted in PM until " + fmt_until(until_sec, true) + " (" + fmt_remaining(until_sec, now_sec, true) + ").")
+            : (" замучен в ЛС до " + fmt_until(until_sec, false) + " (" + fmt_remaining(until_sec, now_sec, false) + ").")).c_str());
     } else {
-        api->c_text(ctx, " замучен в ЛС навсегда.");
+        api->c_text(ctx, en ? " muted in PM forever." : " замучен в ЛС навсегда.");
     }
     respond(ctx, api);
 }
 
 static void cmd_unmutels(koto_ctx* ctx, const koto_api* api) {
+    if (should_skip_twin_cmd(ctx, api)) return;
     if (!api->check_permission(ctx, KOTO_LEVEL_OWNER)) return;
+    bool en = is_en_lang(ctx, api);
     std::string args = koto_utils::trim(api->cmd_args ? (api->cmd_args(ctx) ? api->cmd_args(ctx) : "") : "");
     std::string low = to_lower_utf8(args);
     long long cid = api->chat_id ? api->chat_id(ctx) : 0;
@@ -552,38 +804,35 @@ static void cmd_unmutels(koto_ctx* ctx, const koto_api* api) {
         api->c_reset(ctx);
         api->c_emoji(ctx, "✅", EMO_CHECK);
         if (count > 0) {
-            api->c_text(ctx, (" Размутил всех в ЛС (убрано: " + std::to_string(count) + ").").c_str());
+            api->c_text(ctx, (en
+                ? (" Unmuted everyone in PM (removed: " + std::to_string(count) + ").")
+                : (" Размутил всех в ЛС (убрано: " + std::to_string(count) + ").")).c_str());
         } else {
-            api->c_text(ctx, " В муте ЛС никого не было.");
+            api->c_text(ctx, en ? " No users were muted in PM." : " В муте ЛС никого не было.");
         }
         respond(ctx, api);
         return;
     }
 
-    long long target_uid = 0;
-    std::string hint;
-    if (!args.empty()) {
-        std::istringstream iss(args);
-        std::string first;
-        iss >> first;
-        target_uid = resolve_target_user(ctx, api, first, hint);
+    TargetResolution tr = resolve_command_target(ctx, api, args, true, en);
+    if (!tr.error_text.empty()) {
+        api->c_reset(ctx);
+        api->c_emoji(ctx, "❌", EMO_CROSS);
+        api->c_text(ctx, (" " + tr.error_text).c_str());
+        respond(ctx, api);
+        return;
     }
-    if (target_uid == 0) {
-        if (in_pm && cid > 0) {
-            target_uid = cid;
-        } else if (api->reply_sender_id) {
-            long long ruid = api->reply_sender_id(ctx);
-            if (ruid > 0) target_uid = ruid;
-        }
-    }
+    long long target_uid = (!tr.dur_args.empty() && tr.hint.empty()) ? 0 : tr.uid;
 
     if (target_uid <= 0) {
         std::string pfx = get_prefix(ctx, api);
         api->c_reset(ctx);
         api->c_emoji(ctx, "❌", EMO_CROSS);
-        api->c_text(ctx, " Укажите пользователя или выполните в ЛС.\nПример: ");
+        api->c_text(ctx, en
+            ? " Specify a user (@username, ID, reply) or run in PM.\nExample: "
+            : " Укажите пользователя (@username, ID, ответ) или выполните в ЛС.\nПример: ");
         api->c_fmt(ctx, (pfx + "unmutels @username").c_str(), KOTO_ENT_CODE);
-        api->c_text(ctx, " или ");
+        api->c_text(ctx, en ? " or " : " или ");
         api->c_fmt(ctx, (pfx + "unmutels all").c_str(), KOTO_ENT_CODE);
         respond(ctx, api);
         return;
@@ -607,7 +856,7 @@ static void cmd_unmutels(koto_ctx* ctx, const koto_api* api) {
     if (!removed) {
         api->c_reset(ctx);
         api->c_emoji(ctx, "ℹ️", EMO_INFO);
-        api->c_text(ctx, " Этот пользователь не в муте ЛС.");
+        api->c_text(ctx, en ? " This user is not muted in PM." : " Этот пользователь не в муте ЛС.");
         respond(ctx, api);
         return;
     }
@@ -624,30 +873,26 @@ static void cmd_unmutels(koto_ctx* ctx, const koto_api* api) {
     api->c_emoji(ctx, "✅", EMO_CHECK);
     api->c_text(ctx, " ");
     api->c_fmt(ctx, name.c_str(), KOTO_ENT_BOLD);
-    api->c_text(ctx, " размучен в ЛС.");
+    api->c_text(ctx, en ? " unmuted in PM." : " размучен в ЛС.");
     respond(ctx, api);
 }
 
 static void cmd_mutelsstatus(koto_ctx* ctx, const koto_api* api) {
+    if (should_skip_twin_cmd(ctx, api)) return;
     if (!api->check_permission(ctx, KOTO_LEVEL_OWNER)) return;
+    bool en = is_en_lang(ctx, api);
     std::string args = koto_utils::trim(api->cmd_args ? (api->cmd_args(ctx) ? api->cmd_args(ctx) : "") : "");
-    long long cid = api->chat_id ? api->chat_id(ctx) : 0;
-    bool in_pm = is_private_chat(ctx, api, cid);
     long long now_sec = static_cast<long long>(std::time(nullptr));
 
-    long long target_uid = 0;
-    std::string hint;
-    if (!args.empty()) {
-        std::istringstream iss(args);
-        std::string first;
-        iss >> first;
-        target_uid = resolve_target_user(ctx, api, first, hint);
-    } else if (in_pm && cid > 0) {
-        target_uid = cid;
-    } else if (api->reply_sender_id) {
-        long long ruid = api->reply_sender_id(ctx);
-        if (ruid > 0) target_uid = ruid;
+    TargetResolution tr = resolve_command_target(ctx, api, args, false, en);
+    if (!tr.error_text.empty()) {
+        api->c_reset(ctx);
+        api->c_emoji(ctx, "❌", EMO_CROSS);
+        api->c_text(ctx, (" " + tr.error_text).c_str());
+        respond(ctx, api);
+        return;
     }
+    long long target_uid = (!tr.dur_args.empty() && tr.hint.empty()) ? 0 : tr.uid;
 
     bool enabled = get_cfg_bool(ctx, api, "enabled", true);
     bool found = false;
@@ -671,32 +916,38 @@ static void cmd_mutelsstatus(koto_ctx* ctx, const koto_api* api) {
     api->c_emoji(ctx, "🔇", EMO_MUTE);
     api->c_text(ctx, " ");
     api->c_fmt(ctx, "Mute LS", KOTO_ENT_BOLD);
-    api->c_text(ctx, enabled ? " · активен\n" : " · выключен в .cfg\n");
+    api->c_text(ctx, en
+        ? (enabled ? " · active\n" : " · disabled in .cfg\n")
+        : (enabled ? " · активен\n" : " · выключен в .cfg\n"));
 
     if (target_uid > 0) {
         if (found) {
-            api->c_text(ctx, "Пользователь: ");
+            api->c_text(ctx, en ? "User: " : "Пользователь: ");
             api->c_fmt(ctx, entry.name.c_str(), KOTO_ENT_BOLD);
-            api->c_text(ctx, "\nСтатус: ");
+            api->c_text(ctx, en ? "\nStatus: " : "\nСтатус: ");
             if (entry.until > 0) {
-                api->c_text(ctx, ("в муте до " + fmt_until(entry.until) + " (осталось " + fmt_remaining(entry.until, now_sec) + ")").c_str());
+                api->c_text(ctx, (en
+                    ? ("muted until " + fmt_until(entry.until, true) + " (" + fmt_remaining(entry.until, now_sec, true) + " left)")
+                    : ("в муте до " + fmt_until(entry.until, false) + " (осталось " + fmt_remaining(entry.until, now_sec, false) + ")")).c_str());
             } else {
-                api->c_text(ctx, "в муте навсегда");
+                api->c_text(ctx, en ? "muted forever" : "в муте навсегда");
             }
             if (entry.deleted_count > 0) {
-                api->c_text(ctx, ("\nУдалено сообщений: " + std::to_string(entry.deleted_count)).c_str());
+                api->c_text(ctx, ((en ? "\nDeleted messages: " : "\nУдалено сообщений: ") + std::to_string(entry.deleted_count)).c_str());
             }
         } else {
-            api->c_text(ctx, "Этот пользователь не в муте ЛС.");
+            api->c_text(ctx, en ? "This user is not muted in PM." : "Этот пользователь не в муте ЛС.");
         }
     } else {
-        api->c_text(ctx, ("Всего в муте ЛС: " + std::to_string(total_muted)).c_str());
+        api->c_text(ctx, ((en ? "Total muted in PM: " : "Всего в муте ЛС: ") + std::to_string(total_muted)).c_str());
     }
     respond(ctx, api);
 }
 
 static void cmd_mutelslist(koto_ctx* ctx, const koto_api* api) {
+    if (should_skip_twin_cmd(ctx, api)) return;
     if (!api->check_permission(ctx, KOTO_LEVEL_OWNER)) return;
+    bool en = is_en_lang(ctx, api);
     long long now_sec = static_cast<long long>(std::time(nullptr));
     std::vector<MutedEntry> list;
     {
@@ -710,12 +961,12 @@ static void cmd_mutelslist(koto_ctx* ctx, const koto_api* api) {
     api->c_reset(ctx);
     api->c_emoji(ctx, "🔇", EMO_MUTE);
     api->c_text(ctx, " ");
-    api->c_fmt(ctx, "Замьюченные в ЛС", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? "Muted in PM" : "Замьюченные в ЛС", KOTO_ENT_BOLD);
     if (list.empty()) {
         std::string pfx = get_prefix(ctx, api);
-        api->c_text(ctx, "\nСписок пуст. Используйте ");
-        api->c_fmt(ctx, (pfx + "mutels [30m|2h|1d|навсегда]").c_str(), KOTO_ENT_CODE);
-        api->c_text(ctx, " в личном чате.");
+        api->c_text(ctx, en ? "\nList is empty. Use " : "\nСписок пуст. Используйте ");
+        api->c_fmt(ctx, (pfx + (en ? "mutels [30m|2h|1d|forever]" : "mutels [30m|2h|1d|навсегда]")).c_str(), KOTO_ENT_CODE);
+        api->c_text(ctx, en ? " in a private chat." : " в личном чате.");
         respond(ctx, api);
         return;
     }
@@ -732,12 +983,12 @@ static void cmd_mutelslist(koto_ctx* ctx, const koto_api* api) {
         api->c_fmt(ctx, std::to_string(e.uid).c_str(), KOTO_ENT_CODE);
         api->c_text(ctx, ") — ");
         if (e.until > 0) {
-            api->c_text(ctx, ("до " + fmt_until(e.until) + " · " + fmt_remaining(e.until, now_sec)).c_str());
+            api->c_text(ctx, ((en ? "until " : "до ") + fmt_until(e.until, en) + " · " + fmt_remaining(e.until, now_sec, en)).c_str());
         } else {
-            api->c_text(ctx, "навсегда");
+            api->c_text(ctx, en ? "forever" : "навсегда");
         }
         if (e.deleted_count > 0) {
-            api->c_text(ctx, (" · удалено " + std::to_string(e.deleted_count)).c_str());
+            api->c_text(ctx, ((en ? " · deleted " : " · удалено ") + std::to_string(e.deleted_count)).c_str());
         }
         api->c_text(ctx, "\n");
     }
@@ -839,7 +1090,7 @@ static const koto_module MODULE = {
     "Мут собеседника в ЛС: автоматически удаляет все входящие сообщения от замьюченных пользователей с таймером и уведомлениями (by Kote).",
     MOD_VERSION,
     60,
-    0,
+    KOTO_MOD_TWINS,
     COMMANDS,
     static_cast<int>(sizeof(COMMANDS) / sizeof(COMMANDS[0])),
     &on_watch,

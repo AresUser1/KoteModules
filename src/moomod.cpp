@@ -21,14 +21,16 @@ static void send_result(koto_ctx* ctx, const koto_api* api) {
     }
 }
 
-static void start_request(koto_ctx* ctx, const koto_api* api, const char* bot_cmd, const char* title) {
+static void start_request(koto_ctx* ctx, const koto_api* api, const char* bot_cmd, const char* title_ru, const char* title_en) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
+    const char* title = en ? title_en : title_ru;
 
     // 1. Показываем статус ожидания
     api->c_reset(ctx);
     api->c_emoji(ctx, "⏳", ICON_WAIT);
     api->c_text(ctx, " ");
-    api->c_fmt(ctx, (std::string("Запрос к ") + title + "...").c_str(), KOTO_ENT_BOLD);
+    api->c_fmt(ctx, (std::string(en ? "Requesting " : "Запрос к ") + title + "...").c_str(), KOTO_ENT_BOLD);
     send_result(ctx, api);
 
     // 2. Сохраняем состояние в БД модуля
@@ -53,38 +55,38 @@ static void start_request(koto_ctx* ctx, const koto_api* api, const char* bot_cm
 }
 
 static void cmd_forest(koto_ctx* ctx, const koto_api* api) {
-    start_request(ctx, api, "/forest", "Лес");
+    start_request(ctx, api, "/forest", "Лес", "Forest");
 }
 
 static void cmd_task(koto_ctx* ctx, const koto_api* api) {
-    start_request(ctx, api, "/task", "Задание");
+    start_request(ctx, api, "/task", "Задание", "Task");
 }
 
 static void cmd_craft(koto_ctx* ctx, const koto_api* api) {
-    start_request(ctx, api, "/craft", "Крафт");
+    start_request(ctx, api, "/craft", "Крафт", "Craft");
 }
 
 static void cmd_moon(koto_ctx* ctx, const koto_api* api) {
-    start_request(ctx, api, "муни", "Муни");
+    start_request(ctx, api, "муни", "Муни", "Moons");
 }
 
 static void cmd_crystal(koto_ctx* ctx, const koto_api* api) {
-    start_request(ctx, api, "мукри", "Кристаллы");
+    start_request(ctx, api, "мукри", "Кристаллы", "Crystals");
 }
 
 static void cmd_blood(koto_ctx* ctx, const koto_api* api) {
-    start_request(ctx, api, "мукр", "Кровь");
+    start_request(ctx, api, "мукр", "Кровь", "Blood");
 }
 
 static void cmd_profile(koto_ctx* ctx, const koto_api* api) {
-    start_request(ctx, api, "бб", "Профиль");
+    start_request(ctx, api, "бб", "Профиль", "Profile");
 }
 
 static void cmd_donate(koto_ctx* ctx, const koto_api* api) {
     const char* raw = api->cmd_args(ctx);
     std::string arg = raw ? koto_utils::trim(raw) : "";
     std::string cmd = arg.empty() ? "мудон" : ("мудон " + arg);
-    start_request(ctx, api, cmd.c_str(), "Донат");
+    start_request(ctx, api, cmd.c_str(), "Донат", "Donate");
 }
 
 static int on_watch(koto_ctx* ctx, const koto_api* api) {
@@ -180,20 +182,20 @@ static int on_watch(koto_ctx* ctx, const koto_api* api) {
 } // namespace
 
 static const koto_command COMMANDS[] = {
-    { "лес",   &cmd_forest,  KOTO_LEVEL_TRUSTED, "Отправить /forest боту MooBot.", "" },
-    { "таск",  &cmd_task,    KOTO_LEVEL_TRUSTED, "Отправить /task боту MooBot.", "" },
-    { "крафт", &cmd_craft,   KOTO_LEVEL_TRUSTED, "Отправить /craft боту MooBot.", "" },
-    { "мун",   &cmd_moon,    KOTO_LEVEL_TRUSTED, "Узнать количество муней.", "" },
-    { "мукри", &cmd_crystal, KOTO_LEVEL_TRUSTED, "Узнать количество кристаллов.", "" },
-    { "мукр",  &cmd_blood,   KOTO_LEVEL_TRUSTED, "Узнать баланс крови.", "" },
-    { "бб",    &cmd_profile, KOTO_LEVEL_TRUSTED, "Узнать профиль теленка.", "" },
-    { "мудон", &cmd_donate,  KOTO_LEVEL_TRUSTED, "Узнать прайс доната.", "[число]" }
+    { "лес",   &cmd_forest,  KOTO_LEVEL_TRUSTED, "[ru] Отправить /forest боту MooBot. [en] Send /forest to MooBot.", "" },
+    { "таск",  &cmd_task,    KOTO_LEVEL_TRUSTED, "[ru] Отправить /task боту MooBot. [en] Send /task to MooBot.", "" },
+    { "крафт", &cmd_craft,   KOTO_LEVEL_TRUSTED, "[ru] Отправить /craft боту MooBot. [en] Send /craft to MooBot.", "" },
+    { "мун",   &cmd_moon,    KOTO_LEVEL_TRUSTED, "[ru] Узнать количество муней. [en] Check moons count.", "" },
+    { "мукри", &cmd_crystal, KOTO_LEVEL_TRUSTED, "[ru] Узнать количество кристаллов. [en] Check crystals count.", "" },
+    { "мукр",  &cmd_blood,   KOTO_LEVEL_TRUSTED, "[ru] Узнать баланс крови. [en] Check blood balance.", "" },
+    { "бб",    &cmd_profile, KOTO_LEVEL_TRUSTED, "[ru] Узнать профиль теленка. [en] Check calf profile.", "" },
+    { "мудон", &cmd_donate,  KOTO_LEVEL_TRUSTED, "[ru] Узнать прайс доната. [en] Check donation prices.", "[number]" }
 };
 
 static const koto_module MODULE = {
     KOTO_MODULE_ABI,
     "moomod",
-    "Взаимодействие с игрой @moolokobot (MooBot) (C++ ABI 3).",
+    "[ru] Взаимодействие с игрой @moolokobot (MooBot) (C++ ABI 3). [en] Interaction with @moolokobot (MooBot) game (C++ ABI 3).",
     "1.4.0",
     26,
     0,

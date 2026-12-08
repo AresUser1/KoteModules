@@ -73,7 +73,7 @@ static std::string get_bot_token(koto_ctx* ctx, const koto_api* api) {
 static const koto_setting_field SETTINGS[] = {
     {
         "bot_token",
-        "Токен бота, в которого идут звезды",
+        "[ru] Токен бота, в которого идут звезды [en] Bot token that receives Stars",
         KOTO_FIELD_STR,
         "",
         nullptr
@@ -81,6 +81,7 @@ static const koto_setting_field SETTINGS[] = {
 };
 
 static void cmd_invoice(koto_ctx* ctx, const koto_api* api) {
+    bool en = koto_is_lang_en(ctx, api) != 0;
     const char* raw = api->cmd_args ? api->cmd_args(ctx) : nullptr;
     std::string args = trim(raw ? raw : "");
 
@@ -91,7 +92,7 @@ static void cmd_invoice(koto_ctx* ctx, const koto_api* api) {
             api->c_reset(ctx);
             api->c_emoji(ctx, "\xE2\x9D\x8C", 5980869107891838347LL);
             api->c_text(ctx, " ");
-            api->c_fmt(ctx, "Укажи токен: ", KOTO_ENT_BOLD);
+            api->c_fmt(ctx, en ? "Specify token: " : "Укажи токен: ", KOTO_ENT_BOLD);
             api->c_fmt(ctx, ".invoice token 123456:ABC...", KOTO_ENT_CODE);
             reply_or_edit(ctx, api);
             return;
@@ -99,7 +100,7 @@ static void cmd_invoice(koto_ctx* ctx, const koto_api* api) {
         if (api->cfg_set) api->cfg_set(ctx, "bot_token", tok.c_str());
         if (api->db_set) api->db_set(ctx, "bot_token", tok.c_str());
         api->c_reset(ctx);
-        api->c_fmt(ctx, "\xE2\x9C\x85 Токен бота сохранён!", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "\xE2\x9C\x85 Bot token saved!" : "\xE2\x9C\x85 Токен бота сохранён!", KOTO_ENT_BOLD);
         reply_or_edit(ctx, api);
         return;
     }
@@ -109,10 +110,10 @@ static void cmd_invoice(koto_ctx* ctx, const koto_api* api) {
         api->c_reset(ctx);
         api->c_emoji(ctx, "\xE2\x9D\x8C", 5980869107891838347LL);
         api->c_text(ctx, " ");
-        api->c_fmt(ctx, "Укажи токен бота: ", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "Specify bot token: " : "Укажи токен бота: ", KOTO_ENT_BOLD);
         api->c_fmt(ctx, ".cfg invoice", KOTO_ENT_CODE);
-        api->c_text(ctx, " или ");
-        api->c_fmt(ctx, ".invoice token <токен>", KOTO_ENT_CODE);
+        api->c_text(ctx, en ? " or " : " или ");
+        api->c_fmt(ctx, en ? ".invoice token <token>" : ".invoice token <токен>", KOTO_ENT_CODE);
         reply_or_edit(ctx, api);
         return;
     }
@@ -132,7 +133,7 @@ static void cmd_invoice(koto_ctx* ctx, const koto_api* api) {
         api->c_reset(ctx);
         api->c_emoji(ctx, "\xE2\x9D\x8C", 5980869107891838347LL);
         api->c_text(ctx, " ");
-        api->c_fmt(ctx, "Использование: ", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "Usage: " : "Использование: ", KOTO_ENT_BOLD);
         api->c_fmt(ctx, ".invoice 50", KOTO_ENT_CODE);
         reply_or_edit(ctx, api);
         return;
@@ -140,19 +141,19 @@ static void cmd_invoice(koto_ctx* ctx, const koto_api* api) {
 
     if (!api->http_post) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "\xE2\x9D\x8C Требуется Kotogram Host >= 92 (http_post).", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "\xE2\x9D\x8C Requires Kotogram Host >= 92 (http_post)." : "\xE2\x9D\x8C Требуется Kotogram Host >= 92 (http_post).", KOTO_ENT_BOLD);
         reply_or_edit(ctx, api);
         return;
     }
 
     // Статус ожидания
     api->c_reset(ctx);
-    api->c_fmt(ctx, "\xE2\x8F\xB3 Создаю инвойс...", KOTO_ENT_ITALIC);
+    api->c_fmt(ctx, en ? "\xE2\x8F\xB3 Creating invoice..." : "\xE2\x8F\xB3 Создаю инвойс...", KOTO_ENT_ITALIC);
     reply_or_edit(ctx, api);
 
     std::string star_label = std::to_string(amount) + " \xE2\xAD\x90\xEF\xB8\x8F";
     json payload = {
-        {"title", "оплату счета"},
+        {"title", en ? "invoice payment" : "оплату счета"},
         {"description", star_label},
         {"payload", random_hex_32()},
         {"currency", "XTR"},
@@ -170,8 +171,8 @@ static void cmd_invoice(koto_ctx* ctx, const koto_api* api) {
         api->c_reset(ctx);
         api->c_emoji(ctx, "\xE2\x9D\x8C", 5980869107891838347LL);
         api->c_text(ctx, " ");
-        api->c_fmt(ctx, "Ошибка Bot API: ", KOTO_ENT_BOLD);
-        api->c_text(ctx, "нет ответа от api.telegram.org");
+        api->c_fmt(ctx, en ? "Bot API error: " : "Ошибка Bot API: ", KOTO_ENT_BOLD);
+        api->c_text(ctx, en ? "no response from api.telegram.org" : "нет ответа от api.telegram.org");
         reply_or_edit(ctx, api);
         return;
     }
@@ -181,11 +182,11 @@ static void cmd_invoice(koto_ctx* ctx, const koto_api* api) {
     if (!j.is_object() || !j.value("ok", false) || !j.contains("result") || !j["result"].is_string()) {
         std::string err = (j.is_object() && j.contains("description") && j["description"].is_string())
                               ? j["description"].get<std::string>()
-                              : "некорректный ответ API";
+                              : (en ? "invalid API response" : "некорректный ответ API");
         api->c_reset(ctx);
         api->c_emoji(ctx, "\xE2\x9D\x8C", 5980869107891838347LL);
         api->c_text(ctx, " ");
-        api->c_fmt(ctx, "Ошибка Bot API: ", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "Bot API error: " : "Ошибка Bot API: ", KOTO_ENT_BOLD);
         api->c_text(ctx, err.c_str());
         reply_or_edit(ctx, api);
         return;
@@ -194,17 +195,18 @@ static void cmd_invoice(koto_ctx* ctx, const koto_api* api) {
     std::string link = j["result"].get<std::string>();
 
     api->c_reset(ctx);
-    api->c_fmt(ctx, ("Счет на " + std::to_string(amount)).c_str(), KOTO_ENT_BOLD);
+    api->c_fmt(ctx, ((en ? "Invoice for " : "Счет на ") + std::to_string(amount)).c_str(), KOTO_ENT_BOLD);
     api->c_text(ctx, " ");
     api->c_emoji(ctx, "\xE2\xAD\x90\xEF\xB8\x8F", 5924870095925942277LL);
 
+    const char* pay_label = en ? "Pay" : "Оплатить";
     if (api->c_button_ex) {
-        api->c_button_ex(ctx, "Оплатить", link.c_str(), 1, KOTO_BTN_PRIMARY, 0);
+        api->c_button_ex(ctx, pay_label, link.c_str(), 1, KOTO_BTN_PRIMARY, 0);
     } else if (api->c_button) {
-        api->c_button(ctx, "Оплатить", link.c_str(), 1);
+        api->c_button(ctx, pay_label, link.c_str(), 1);
     } else {
         api->c_text(ctx, "\n");
-        api->c_url(ctx, "Оплатить", link.c_str());
+        api->c_url(ctx, pay_label, link.c_str());
     }
     reply_or_edit(ctx, api, KOTO_NO_LINK_PREVIEW);
 }

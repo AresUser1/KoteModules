@@ -504,11 +504,12 @@ static int amount_decimals(double a) {
     return (std::abs(a - std::llround(a)) < 1e-6) ? 0 : 4;
 }
 
-static void emit_valute_line(koto_ctx* ctx, const koto_api* api, const ValuteRate& v, double amount) {
+static void emit_valute_line(koto_ctx* ctx, const koto_api* api, const ValuteRate& v, double amount, bool en) {
     const auto* meta = find_currency_meta(v.code);
     std::string flag = meta ? meta->flag : "🏳";
+    std::string display_name = meta ? (en ? meta->en_name : meta->ru_name) : v.name;
     double total = v.rub * amount;
-    std::string line = flag + " [" + format_number(amount, amount_decimals(amount)) + "] " + v.name
+    std::string line = flag + " [" + format_number(amount, amount_decimals(amount)) + "] " + display_name
                      + " (" + v.code + ") — " + format_number(total, 3) + " ₽";
     api->c_text(ctx, line.c_str());
 }
@@ -548,7 +549,7 @@ static void respond(koto_ctx* ctx, const koto_api* api) {
 
 void cmd_valute(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
-    bool en = koto_utils::is_en(ctx, api);
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     std::string raw_args = api->cmd_args ? (api->cmd_args(ctx) ? api->cmd_args(ctx) : "") : "";
     std::vector<std::string> args = split_ws(raw_args);
@@ -613,7 +614,7 @@ void cmd_valute(koto_ctx* ctx, const koto_api* api) {
             respond(ctx, api);
             return;
         }
-        emit_valute_line(ctx, api, *found, amount);
+        emit_valute_line(ctx, api, *found, amount, en);
         respond(ctx, api);
         return;
     }
@@ -621,7 +622,7 @@ void cmd_valute(koto_ctx* ctx, const koto_api* api) {
     int mark = api->c_mark ? api->c_mark(ctx) : -1;
     for (size_t i = 0; i < rates.size(); ++i) {
         if (i > 0) api->c_text(ctx, "\n");
-        emit_valute_line(ctx, api, rates[i], amount);
+        emit_valute_line(ctx, api, rates[i], amount, en);
     }
     if (mark >= 0 && api->c_wrap) {
         api->c_wrap(ctx, mark, KOTO_ENT_BLOCKQUOTE, 1);
@@ -631,7 +632,7 @@ void cmd_valute(koto_ctx* ctx, const koto_api* api) {
 
 void cmd_crypto(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
-    bool en = koto_utils::is_en(ctx, api);
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     std::string raw_args = api->cmd_args ? (api->cmd_args(ctx) ? api->cmd_args(ctx) : "") : "";
     std::vector<std::string> args = split_ws(raw_args);

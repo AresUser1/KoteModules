@@ -46,6 +46,7 @@ static std::string url_encode(const std::string& s) {
 
 void cmd_spotsave(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     std::string track_url;
 
@@ -63,7 +64,8 @@ void cmd_spotsave(koto_ctx* ctx, const koto_api* api) {
 
     if (track_url.empty()) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "❌ Укажите ссылку на трек Spotify или ответьте на сообщение со ссылкой:", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "❌ Provide a Spotify track link or reply to a message with a link:"
+                           : "❌ Укажите ссылку на трек Spotify или ответьте на сообщение со ссылкой:", KOTO_ENT_BOLD);
         api->c_text(ctx, "\n• .spotsave https://open.spotify.com/track/...");
         if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
         else api->c_reply(ctx, 0);
@@ -71,7 +73,7 @@ void cmd_spotsave(koto_ctx* ctx, const koto_api* api) {
     }
 
     api->c_reset(ctx);
-    api->c_fmt(ctx, "🎧 Загружаю информацию о треке Spotify...", KOTO_ENT_ITALIC);
+    api->c_fmt(ctx, en ? "🎧 Loading Spotify track info..." : "🎧 Загружаю информацию о треке Spotify...", KOTO_ENT_ITALIC);
     if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
     else api->c_reply(ctx, 0);
 
@@ -80,7 +82,7 @@ void cmd_spotsave(koto_ctx* ctx, const koto_api* api) {
 
     if (resp.empty()) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "❌ Не удалось получить данные трека от Spotify.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "❌ Failed to fetch track data from Spotify." : "❌ Не удалось получить данные трека от Spotify.", KOTO_ENT_BOLD);
         if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
         else api->c_reply(ctx, 0);
         return;
@@ -88,26 +90,26 @@ void cmd_spotsave(koto_ctx* ctx, const koto_api* api) {
 
     try {
         json j = json::parse(resp);
-        std::string title = j.value("title", "Неизвестный трек");
+        std::string title = j.value("title", en ? "Unknown track" : "Неизвестный трек");
         std::string thumb = j.value("thumbnail_url", "");
 
         api->c_reset(ctx);
         api->c_fmt(ctx, "🎵 Spotify Track (by kote)", KOTO_ENT_BOLD);
         api->c_text(ctx, "\n\n");
 
-        api->c_text(ctx, "🎼 Название: ");
+        api->c_text(ctx, en ? "🎼 Title: " : "🎼 Название: ");
         api->c_fmt(ctx, title.c_str(), KOTO_ENT_BOLD);
 
         api->c_text(ctx, "\n\n🔗 ");
-        api->c_url(ctx, "Открыть в Spotify", track_url.c_str());
+        api->c_url(ctx, en ? "Open in Spotify" : "Открыть в Spotify", track_url.c_str());
 
         if (!thumb.empty()) {
             api->c_text(ctx, "  |  🖼 ");
-            api->c_url(ctx, "Обложка трека", thumb.c_str());
+            api->c_url(ctx, en ? "Track cover" : "Обложка трека", thumb.c_str());
         }
 
         api->c_text(ctx, "\n\n💡 ");
-        api->c_fmt(ctx, "Для скачивания MP3 в чат отправьте:", KOTO_ENT_ITALIC);
+        api->c_fmt(ctx, en ? "To download MP3 to chat, send:" : "Для скачивания MP3 в чат отправьте:", KOTO_ENT_ITALIC);
         api->c_text(ctx, "\n");
         std::string download_cmd = ".m " + title;
         api->c_fmt(ctx, download_cmd.c_str(), KOTO_ENT_CODE);
@@ -117,7 +119,7 @@ void cmd_spotsave(koto_ctx* ctx, const koto_api* api) {
 
     } catch (const std::exception& e) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "❌ Ошибка парсинга: ", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "❌ Parsing error: " : "❌ Ошибка парсинга: ", KOTO_ENT_BOLD);
         api->c_text(ctx, e.what());
         if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
         else api->c_reply(ctx, 0);

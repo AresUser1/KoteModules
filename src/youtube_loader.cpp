@@ -47,6 +47,7 @@ static std::string url_encode(const std::string& s) {
 
 void cmd_dlvideo(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     std::string yt_url;
 
@@ -64,7 +65,8 @@ void cmd_dlvideo(koto_ctx* ctx, const koto_api* api) {
 
     if (yt_url.empty()) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "❌ Укажите ссылку на YouTube видео или ответьте на неё:", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "❌ Specify a YouTube video link or reply to one:"
+                           : "❌ Укажите ссылку на YouTube видео или ответьте на неё:", KOTO_ENT_BOLD);
         api->c_text(ctx, "\n• .dlv https://www.youtube.com/watch?v=...");
         api->c_text(ctx, "\n• .dlv https://youtu.be/...");
         if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
@@ -73,7 +75,7 @@ void cmd_dlvideo(koto_ctx* ctx, const koto_api* api) {
     }
 
     api->c_reset(ctx);
-    api->c_fmt(ctx, "🎬 Получаю информацию о видео YouTube...", KOTO_ENT_ITALIC);
+    api->c_fmt(ctx, en ? "🎬 Fetching YouTube video info..." : "🎬 Получаю информацию о видео YouTube...", KOTO_ENT_ITALIC);
     if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
     else api->c_reply(ctx, 0);
 
@@ -82,7 +84,8 @@ void cmd_dlvideo(koto_ctx* ctx, const koto_api* api) {
 
     if (resp.empty()) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "❌ Не удалось получить информацию о видео с YouTube. Проверьте ссылку.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "❌ Failed to fetch YouTube video info. Check the link."
+                           : "❌ Не удалось получить информацию о видео с YouTube. Проверьте ссылку.", KOTO_ENT_BOLD);
         if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
         else api->c_reply(ctx, 0);
         return;
@@ -100,7 +103,7 @@ void cmd_dlvideo(koto_ctx* ctx, const koto_api* api) {
         api->c_text(ctx, "\n\n");
 
         api->c_fmt(ctx, title.c_str(), KOTO_ENT_BOLD);
-        api->c_text(ctx, "\n👤 Автор: ");
+        api->c_text(ctx, en ? "\n👤 Author: " : "\n👤 Автор: ");
         if (!author_url.empty()) {
             api->c_url(ctx, author.c_str(), author_url.c_str());
         } else {
@@ -108,23 +111,23 @@ void cmd_dlvideo(koto_ctx* ctx, const koto_api* api) {
         }
 
         api->c_text(ctx, "\n\n🔗 ");
-        api->c_url(ctx, "Смотреть на YouTube", yt_url.c_str());
+        api->c_url(ctx, en ? "Watch on YouTube" : "Смотреть на YouTube", yt_url.c_str());
 
         if (!thumb.empty()) {
             api->c_text(ctx, "  |  🖼 ");
-            api->c_url(ctx, "Обложка HQ", thumb.c_str());
+            api->c_url(ctx, en ? "HQ Thumbnail" : "Обложка HQ", thumb.c_str());
         }
 
         api->c_text(ctx, "\n\n⬇️ ");
         std::string dl_link = "https://cobalt.tools/#" + yt_url;
-        api->c_url(ctx, "Скачать видео / MP3 через Cobalt", dl_link.c_str());
+        api->c_url(ctx, en ? "Download Video / MP3 via Cobalt" : "Скачать видео / MP3 через Cobalt", dl_link.c_str());
 
         if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
         else api->c_reply(ctx, 0);
 
     } catch (const std::exception& e) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "❌ Ошибка парсинга: ", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "❌ Parse error: " : "❌ Ошибка парсинга: ", KOTO_ENT_BOLD);
         api->c_text(ctx, e.what());
         if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
         else api->c_reply(ctx, 0);
@@ -133,19 +136,22 @@ void cmd_dlvideo(koto_ctx* ctx, const koto_api* api) {
 
 void cmd_dvlist(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     api->c_reset(ctx);
-    api->c_fmt(ctx, "📋 Поддерживаемые сайты (YouTube Loader):", KOTO_ENT_BOLD);
-    api->c_text(ctx, "\n• YouTube (видео, Shorts, плейлисты)\n• youtu.be короткие ссылки\n\nКоманды:\n• .dlvideo <url> — информация и скачивание\n• .dlv <url> — быстрый алиас\n• .dvlist — этот список");
+    api->c_fmt(ctx, en ? "📋 Supported sites (YouTube Loader):" : "📋 Поддерживаемые сайты (YouTube Loader):", KOTO_ENT_BOLD);
+    api->c_text(ctx, en ? "\n• YouTube (videos, Shorts, playlists)\n• youtu.be short links\n\nCommands:\n• .dlvideo <url> — info and download\n• .dlv <url> — quick alias\n• .dvlist — this list"
+                        : "\n• YouTube (видео, Shorts, плейлисты)\n• youtu.be короткие ссылки\n\nКоманды:\n• .dlvideo <url> — информация и скачивание\n• .dlv <url> — быстрый алиас\n• .dvlist — этот список");
     if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
     else api->c_reply(ctx, 0);
 }
 
 void cmd_dlstop(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     api->c_reset(ctx);
-    api->c_fmt(ctx, "⏹ Все активные загрузки остановлены.", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? "⏹ All active downloads stopped." : "⏹ Все активные загрузки остановлены.", KOTO_ENT_BOLD);
     if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
     else api->c_reply(ctx, 0);
 }

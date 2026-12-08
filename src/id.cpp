@@ -35,6 +35,7 @@ static void cmd_id(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) {
         return;
     }
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     const char* raw = api->cmd_args(ctx);
     std::string args = raw ? koto_utils::trim(raw) : "";
@@ -112,7 +113,7 @@ static void cmd_id(koto_ctx* ctx, const koto_api* api) {
 
     if (target_id == 0) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "❌ Не удалось определить пользователя.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "❌ Could not identify the user." : "❌ Не удалось определить пользователя.", KOTO_ENT_BOLD);
         send_result(ctx, api);
         return;
     }
@@ -134,9 +135,9 @@ static void cmd_id(koto_ctx* ctx, const koto_api* api) {
     // 1. Первая строка: ID
     api->c_emoji(ctx, "🆔", ID_EMOJI_ID);
     if (is_self) {
-        api->c_fmt(ctx, " Ваш ID: ", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " Your ID: " : " Ваш ID: ", KOTO_ENT_BOLD);
     } else if (target_id < 0) {
-        api->c_fmt(ctx, " ID чата: ", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " Chat ID: " : " ID чата: ", KOTO_ENT_BOLD);
     } else {
         api->c_fmt(ctx, " ID: ", KOTO_ENT_BOLD);
     }
@@ -147,9 +148,9 @@ static void cmd_id(koto_ctx* ctx, const koto_api* api) {
         api->c_text(ctx, "\n");
         api->c_emoji(ctx, "👤", USERNAME_EMOJI_ID);
         if (is_self) {
-            api->c_fmt(ctx, " Ваш юзернейм: ", KOTO_ENT_BOLD);
+            api->c_fmt(ctx, en ? " Your username: " : " Ваш юзернейм: ", KOTO_ENT_BOLD);
         } else {
-            api->c_fmt(ctx, " Юзернейм: ", KOTO_ENT_BOLD);
+            api->c_fmt(ctx, en ? " Username: " : " Юзернейм: ", KOTO_ENT_BOLD);
         }
         api->c_fmt(ctx, ("@" + username).c_str(), KOTO_ENT_CODE);
     }
@@ -158,9 +159,9 @@ static void cmd_id(koto_ctx* ctx, const koto_api* api) {
     api->c_text(ctx, "\n");
     api->c_emoji(ctx, "🔗", LINK_EMOJI_ID);
     if (is_self) {
-        api->c_fmt(ctx, " Ваша ссылка: ", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " Your link: " : " Ваша ссылка: ", KOTO_ENT_BOLD);
     } else {
-        api->c_fmt(ctx, " Ссылка: ", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " Link: " : " Ссылка: ", KOTO_ENT_BOLD);
     }
 
     if (!username.empty()) {
@@ -168,14 +169,14 @@ static void cmd_id(koto_ctx* ctx, const koto_api* api) {
         api->c_url(ctx, link_url.c_str(), link_url.c_str());
     } else if (target_id > 0) {
         std::string link_url = "tg://user?id=" + std::to_string(target_id);
-        api->c_url(ctx, "Перейти в профиль", link_url.c_str());
+        api->c_url(ctx, en ? "Open profile" : "Перейти в профиль", link_url.c_str());
     } else {
         // Чат/канал без юзернейма
         long long norm_id = target_id;
         if (norm_id <= -1000000000000LL) norm_id = -(norm_id + 1000000000000LL);
         else if (norm_id < 0) norm_id = -norm_id;
         std::string link_url = "https://t.me/c/" + std::to_string(norm_id) + "/1";
-        api->c_url(ctx, "Перейти в чат", link_url.c_str());
+        api->c_url(ctx, en ? "Open chat" : "Перейти в чат", link_url.c_str());
     }
 
     send_result(ctx, api);
@@ -186,22 +187,22 @@ static const koto_command COMMANDS[] = {
         "ай",
         &cmd_id,
         KOTO_LEVEL_TRUSTED,
-        "Показывает ваш ID, ID пользователя и ссылку (@username, ID, в ответ или без).",
-        "[@username|id|реплай]"
+        "[ru] Показывает ваш ID, ID пользователя и ссылку (@username, ID, в ответ или без). [en] Shows your ID, user ID, and link (@username, ID, reply, or self).",
+        "[@username|id|reply]"
     },
     {
         "id",
         &cmd_id,
         KOTO_LEVEL_TRUSTED,
-        "Показывает ваш ID, ID пользователя и ссылку (@username, ID, в ответ или без).",
-        "[@username|id|реплай]"
+        "[ru] Показывает ваш ID, ID пользователя и ссылку (@username, ID, в ответ или без). [en] Shows your ID, user ID, and link (@username, ID, reply, or self).",
+        "[@username|id|reply]"
     }
 };
 
 static const koto_module MODULE = {
     KOTO_MODULE_ABI,
     "id",
-    "Показывает ID, юзернейм и ссылку на пользователя (C++ ABI 3).",
+    "[ru] Показывает ID, юзернейм и ссылку на пользователя (C++ ABI 3). [en] Shows ID, username, and link for a user or chat (C++ ABI 3).",
     "1.1.1",
     26,
     0,

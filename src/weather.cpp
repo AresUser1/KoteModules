@@ -107,32 +107,32 @@ static std::string get_condition_emoji(int code) {
     return "🌦️";
 }
 
-static std::pair<std::string, std::string> wmo_code_info(int code) {
+static std::pair<std::string, std::string> wmo_code_info(int code, bool en) {
     switch (code) {
-        case 0: return {"☀️", "Ясно"};
-        case 1: return {"🌤️", "Преимущественно ясно"};
-        case 2: return {"⛅", "Переменная облачность"};
-        case 3: return {"☁️", "Пасмурно"};
-        case 45: case 48: return {"🌫️", "Туман"};
-        case 51: case 53: case 55: return {"🌧️", "Морось"};
-        case 56: case 57: return {"🌨️", "Ледяная морось"};
-        case 61: return {"🌧️", "Небольшой дождь"};
-        case 63: return {"🌧️", "Умеренный дождь"};
-        case 65: return {"🌧️", "Сильный дождь"};
-        case 66: case 67: return {"🌨️", "Ледяной дождь"};
-        case 71: return {"❄️", "Небольшой снег"};
-        case 73: return {"❄️", "Умеренный снег"};
-        case 75: return {"❄️", "Сильный снегопад"};
-        case 77: return {"🌨️", "Снежные зерна"};
-        case 80: case 81: case 82: return {"🌧️", "Ливень"};
-        case 85: case 86: return {"🌨️", "Снегопад"};
-        case 95: return {"🌩️", "Гроза"};
-        case 96: case 99: return {"⛈️", "Гроза с градом"};
-        default: return {"🌦️", "Переменная облачность"};
+        case 0: return {"☀️", en ? "Clear" : "Ясно"};
+        case 1: return {"🌤️", en ? "Mostly clear" : "Преимущественно ясно"};
+        case 2: return {"⛅", en ? "Partly cloudy" : "Переменная облачность"};
+        case 3: return {"☁️", en ? "Overcast" : "Пасмурно"};
+        case 45: case 48: return {"🌫️", en ? "Fog" : "Туман"};
+        case 51: case 53: case 55: return {"🌧️", en ? "Drizzle" : "Морось"};
+        case 56: case 57: return {"🌨️", en ? "Freezing drizzle" : "Ледяная морось"};
+        case 61: return {"🌧️", en ? "Light rain" : "Небольшой дождь"};
+        case 63: return {"🌧️", en ? "Moderate rain" : "Умеренный дождь"};
+        case 65: return {"🌧️", en ? "Heavy rain" : "Сильный дождь"};
+        case 66: case 67: return {"🌨️", en ? "Freezing rain" : "Ледяной дождь"};
+        case 71: return {"❄️", en ? "Light snow" : "Небольшой снег"};
+        case 73: return {"❄️", en ? "Moderate snow" : "Умеренный снег"};
+        case 75: return {"❄️", en ? "Heavy snow" : "Сильный снегопад"};
+        case 77: return {"🌨️", en ? "Snow grains" : "Снежные зерна"};
+        case 80: case 81: case 82: return {"🌧️", en ? "Rain showers" : "Ливень"};
+        case 85: case 86: return {"🌨️", en ? "Snow showers" : "Снегопад"};
+        case 95: return {"🌩️", en ? "Thunderstorm" : "Гроза"};
+        case 96: case 99: return {"⛈️", en ? "Thunderstorm with hail" : "Гроза с градом"};
+        default: return {"🌦️", en ? "Partly cloudy" : "Переменная облачность"};
     }
 }
 
-static std::string format_date_label(int day_idx, const std::string& date_iso) {
+static std::string format_date_label(int day_idx, const std::string& date_iso, bool en) {
     std::string day_str = date_iso;
     std::string dow_str = "";
     if (date_iso.size() >= 10 && date_iso[4] == '-' && date_iso[7] == '-') {
@@ -149,17 +149,18 @@ static std::string format_date_label(int day_idx, const std::string& date_iso) {
             int sy = y - (m < 3);
             int dow = (sy + sy/4 - sy/100 + sy/400 + t[m-1] + d) % 7;
             if (dow < 0) dow += 7;
-            static const char* dows[] = { "Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб" };
-            if (dow >= 0 && dow < 7) dow_str = dows[dow];
+            static const char* dows_ru[] = { "Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб" };
+            static const char* dows_en[] = { "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat" };
+            if (dow >= 0 && dow < 7) dow_str = en ? dows_en[dow] : dows_ru[dow];
         }
     }
 
     if (day_idx == 0) {
-        return "Сегодня (" + day_str + (!dow_str.empty() ? ", " + dow_str : "") + ")";
+        return std::string(en ? "Today (" : "Сегодня (") + day_str + (!dow_str.empty() ? ", " + dow_str : "") + ")";
     } else if (day_idx == 1) {
-        return "Завтра (" + day_str + (!dow_str.empty() ? ", " + dow_str : "") + ")";
+        return std::string(en ? "Tomorrow (" : "Завтра (") + day_str + (!dow_str.empty() ? ", " + dow_str : "") + ")";
     } else if (day_idx == 2) {
-        return "Послезавтра (" + day_str + (!dow_str.empty() ? ", " + dow_str : "") + ")";
+        return std::string(en ? "Day after tomorrow (" : "Послезавтра (") + day_str + (!dow_str.empty() ? ", " + dow_str : "") + ")";
     }
     return day_str + (!dow_str.empty() ? " (" + dow_str + ")" : "");
 }
@@ -167,8 +168,9 @@ static std::string format_date_label(int day_idx, const std::string& date_iso) {
 // ── Прогноз на 7 дней через Open-Meteo ─────────────────────────────────────────
 
 static bool fetch_open_meteo_7days(koto_ctx* ctx, const koto_api* api, const std::string& location) {
+    bool en = koto_is_lang_en(ctx, api) != 0;
     std::string geo_url = "https://geocoding-api.open-meteo.com/v1/search?name=" +
-                          koto_utils::url_encode(location) + "&count=1&language=ru";
+                          koto_utils::url_encode(location) + "&count=1&language=" + (en ? "en" : "ru");
     std::string geo_json = koto_utils::http_get(api, ctx, geo_url);
     if (geo_json.empty()) return false;
 
@@ -207,13 +209,13 @@ static bool fetch_open_meteo_7days(koto_ctx* ctx, const koto_api* api, const std
 
         api->c_reset(ctx);
         api->c_emoji(ctx, "📍", EMO_LOC);
-        api->c_fmt(ctx, " Прогноз на 7 дней: ", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " 7-day forecast: " : " Прогноз на 7 дней: ", KOTO_ENT_BOLD);
         std::string loc_header = city_name + (!country.empty() ? ", " + country : "") + "\n\n";
         api->c_fmt(ctx, loc_header.c_str(), KOTO_ENT_CODE);
 
         for (size_t i = 0; i < n && i < 7; ++i) {
-            std::string date_label = format_date_label(static_cast<int>(i), times[i]);
-            auto [emoji, desc] = wmo_code_info(i < codes.size() ? codes[i] : 0);
+            std::string date_label = format_date_label(static_cast<int>(i), times[i], en);
+            auto [emoji, desc] = wmo_code_info(i < codes.size() ? codes[i] : 0, en);
             std::string min_t = format_temp_double(i < mins.size() ? mins[i] : 0.0);
             std::string max_t = format_temp_double(i < maxs.size() ? maxs[i] : 0.0);
 
@@ -224,7 +226,7 @@ static bool fetch_open_meteo_7days(koto_ctx* ctx, const koto_api* api, const std
             api->c_text(ctx, (" · " + desc).c_str());
 
             if (i < rains.size() && rains[i] > 15) {
-                api->c_text(ctx, (" (осадки " + std::to_string(rains[i]) + "%)").c_str());
+                api->c_text(ctx, (std::string(en ? " (precip " : " (осадки ") + std::to_string(rains[i]) + "%)").c_str());
             }
             api->c_text(ctx, "\n");
         }
@@ -239,8 +241,9 @@ static bool fetch_open_meteo_7days(koto_ctx* ctx, const koto_api* api, const std
 // ── Прогноз на завтра через Open-Meteo (отказоустойчивый fallback) ─────────────
 
 static bool fetch_open_meteo_tomorrow(koto_ctx* ctx, const koto_api* api, const std::string& location) {
+    bool en = koto_is_lang_en(ctx, api) != 0;
     std::string geo_url = "https://geocoding-api.open-meteo.com/v1/search?name=" +
-                          koto_utils::url_encode(location) + "&count=1&language=ru";
+                          koto_utils::url_encode(location) + "&count=1&language=" + (en ? "en" : "ru");
     std::string geo_json = koto_utils::http_get(api, ctx, geo_url);
     if (geo_json.empty()) return false;
 
@@ -277,9 +280,9 @@ static bool fetch_open_meteo_tomorrow(koto_ctx* ctx, const koto_api* api, const 
 
         if (times.size() < 2) return false;
 
-        std::string date_label = format_date_label(1, times[1]);
+        std::string date_label = format_date_label(1, times[1], en);
         int code = codes.size() > 1 ? codes[1] : 0;
-        auto [emoji, desc] = wmo_code_info(code);
+        auto [emoji, desc] = wmo_code_info(code, en);
         std::string min_t = format_temp_double(mins.size() > 1 ? mins[1] : 0.0);
         std::string max_t = format_temp_double(maxs.size() > 1 ? maxs[1] : 0.0);
         int rain = rains.size() > 1 ? rains[1] : 0;
@@ -287,7 +290,7 @@ static bool fetch_open_meteo_tomorrow(koto_ctx* ctx, const koto_api* api, const 
 
         api->c_reset(ctx);
         api->c_emoji(ctx, "📍", EMO_LOC);
-        api->c_fmt(ctx, " Прогноз на завтра: ", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " Tomorrow's forecast: " : " Прогноз на завтра: ", KOTO_ENT_BOLD);
         std::string loc_header = city_name + (!country.empty() ? ", " + country : "") + "\n\n";
         api->c_fmt(ctx, loc_header.c_str(), KOTO_ENT_CODE);
 
@@ -299,7 +302,7 @@ static bool fetch_open_meteo_tomorrow(koto_ctx* ctx, const koto_api* api, const 
 
         api->c_text(ctx, "  ");
         api->c_emoji(ctx, "☀️", EMO_SUN);
-        api->c_fmt(ctx, " Днём: ", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " Day: " : " Днём: ", KOTO_ENT_BOLD);
         api->c_fmt(ctx, max_t.c_str(), KOTO_ENT_CODE);
         if (rain > 15) {
             api->c_text(ctx, (" · 🌧️ " + std::to_string(rain) + "%").c_str());
@@ -308,15 +311,15 @@ static bool fetch_open_meteo_tomorrow(koto_ctx* ctx, const koto_api* api, const 
 
         api->c_text(ctx, "  ");
         api->c_emoji(ctx, "🌙", EMO_MOON);
-        api->c_fmt(ctx, " Ночью: ", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " Night: " : " Ночью: ", KOTO_ENT_BOLD);
         api->c_fmt(ctx, min_t.c_str(), KOTO_ENT_CODE);
         if (wind > 0) {
-            api->c_text(ctx, (" · 💨 до " + std::to_string(wind) + " км/ч\n\n").c_str());
+            api->c_text(ctx, (std::string(en ? " · 💨 up to " : " · 💨 до ") + std::to_string(wind) + (en ? " km/h\n\n" : " км/ч\n\n")).c_str());
         } else {
             api->c_text(ctx, "\n\n");
         }
 
-        api->c_fmt(ctx, "💡 Прогноз на 7 дней: ", KOTO_ENT_ITALIC);
+        api->c_fmt(ctx, en ? "💡 7-day forecast: " : "💡 Прогноз на 7 дней: ", KOTO_ENT_ITALIC);
         api->c_fmt(ctx, (".w " + city_name + " 7\n").c_str(), KOTO_ENT_CODE);
 
         send_result(ctx, api);
@@ -329,8 +332,9 @@ static bool fetch_open_meteo_tomorrow(koto_ctx* ctx, const koto_api* api, const 
 // ── Текущая погода и прогноз на 3 дня через Open-Meteo (отказоустойчивый fallback) ──
 
 static bool fetch_open_meteo_current(koto_ctx* ctx, const koto_api* api, const std::string& location) {
+    bool en = koto_is_lang_en(ctx, api) != 0;
     std::string geo_url = "https://geocoding-api.open-meteo.com/v1/search?name=" +
-                          koto_utils::url_encode(location) + "&count=1&language=ru";
+                          koto_utils::url_encode(location) + "&count=1&language=" + (en ? "en" : "ru");
     std::string geo_json = koto_utils::http_get(api, ctx, geo_url);
     if (geo_json.empty()) return false;
 
@@ -364,30 +368,30 @@ static bool fetch_open_meteo_current(koto_ctx* ctx, const koto_api* api, const s
         int cur_code = 0;
         if (cur.contains("weather_code")) cur_code = cur.value("weather_code", 0);
         else if (cur.contains("weathercode")) cur_code = cur.value("weathercode", 0);
-        auto [cond_emoji, cond_desc] = wmo_code_info(cur_code);
+        auto [cond_emoji, cond_desc] = wmo_code_info(cur_code, en);
 
         api->c_reset(ctx);
         api->c_emoji(ctx, "📍", EMO_LOC);
-        api->c_fmt(ctx, " Погода в: ", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " Weather in: " : " Погода в: ", KOTO_ENT_BOLD);
         api->c_fmt(ctx, (city_name + (!country.empty() ? ", " + country : "") + "\n\n").c_str(), KOTO_ENT_CODE);
 
         api->c_text(ctx, (cond_emoji + " ").c_str());
         api->c_fmt(ctx, (cond_desc + "\n\n").c_str(), KOTO_ENT_BOLD);
 
         api->c_emoji(ctx, "🌡️", EMO_TEMP);
-        api->c_fmt(ctx, " Температура: ", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " Temperature: " : " Температура: ", KOTO_ENT_BOLD);
         api->c_fmt(ctx, (format_temp_double(temp) + "\n").c_str(), KOTO_ENT_CODE);
 
         api->c_emoji(ctx, "🥵", EMO_FEELS);
-        api->c_fmt(ctx, " Ощущается как: ", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " Feels like: " : " Ощущается как: ", KOTO_ENT_BOLD);
         api->c_fmt(ctx, (format_temp_double(feels) + "\n").c_str(), KOTO_ENT_CODE);
 
         api->c_emoji(ctx, "💨", EMO_WIND);
-        api->c_fmt(ctx, " Ветер: ", KOTO_ENT_BOLD);
-        api->c_fmt(ctx, (std::to_string(static_cast<int>(std::round(wind))) + " км/ч\n").c_str(), KOTO_ENT_CODE);
+        api->c_fmt(ctx, en ? " Wind: " : " Ветер: ", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, (std::to_string(static_cast<int>(std::round(wind))) + (en ? " km/h\n" : " км/ч\n")).c_str(), KOTO_ENT_CODE);
 
         api->c_emoji(ctx, "💧", EMO_HUMIDITY);
-        api->c_fmt(ctx, " Влажность: ", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " Humidity: " : " Влажность: ", KOTO_ENT_BOLD);
         api->c_fmt(ctx, (std::to_string(static_cast<int>(std::round(humidity))) + "%\n\n").c_str(), KOTO_ENT_CODE);
 
         if (cj.contains("daily")) {
@@ -403,10 +407,10 @@ static bool fetch_open_meteo_current(koto_ctx* ctx, const koto_api* api, const s
             size_t max_d = std::min(size_t(3), times.size());
             if (max_d > 0) {
                 api->c_emoji(ctx, "📅", EMO_CALENDAR);
-                api->c_fmt(ctx, " Прогноз на 3 дня:\n", KOTO_ENT_BOLD);
+                api->c_fmt(ctx, en ? " 3-day forecast:\n" : " Прогноз на 3 дня:\n", KOTO_ENT_BOLD);
                 for (size_t d = 0; d < max_d; ++d) {
-                    std::string d_label = format_date_label(static_cast<int>(d), times[d]);
-                    auto [d_emoji, d_desc] = wmo_code_info(d < codes.size() ? codes[d] : 0);
+                    std::string d_label = format_date_label(static_cast<int>(d), times[d], en);
+                    auto [d_emoji, d_desc] = wmo_code_info(d < codes.size() ? codes[d] : 0, en);
                     std::string d_min = format_temp_double(d < mins.size() ? mins[d] : 0.0);
                     std::string d_max = format_temp_double(d < maxs.size() ? maxs[d] : 0.0);
 
@@ -416,7 +420,7 @@ static bool fetch_open_meteo_current(koto_ctx* ctx, const koto_api* api, const s
                     api->c_fmt(ctx, (d_min + " ... " + d_max).c_str(), KOTO_ENT_CODE);
                     api->c_text(ctx, (" · " + d_desc).c_str());
                     if (d < rains.size() && rains[d] > 0) {
-                        api->c_text(ctx, (" (" + std::to_string(rains[d]) + "% осадки)").c_str());
+                        api->c_text(ctx, (" (" + std::to_string(rains[d]) + (en ? "% precip)" : "% осадки)")).c_str());
                     }
                     api->c_text(ctx, "\n");
                 }
@@ -433,12 +437,13 @@ static bool fetch_open_meteo_current(koto_ctx* ctx, const koto_api* api, const s
 // ── Подробный прогноз на 3 дня (wttr.in) ──────────────────────────────────────
 
 static void show_detailed_forecast(koto_ctx* ctx, const koto_api* api, const nlohmann::json& j, int single_day = -1) {
-    std::string area_name = "Локация";
+    bool en = koto_is_lang_en(ctx, api) != 0;
+    std::string area_name = en ? "Location" : "Локация";
     std::string country = "";
     if (j.contains("nearest_area") && !j["nearest_area"].empty()) {
         auto nearest = j["nearest_area"][0];
         if (nearest.contains("areaName") && !nearest["areaName"].empty()) {
-            area_name = nearest["areaName"][0].value("value", "Локация");
+            area_name = nearest["areaName"][0].value("value", en ? "Location" : "Локация");
         }
         if (nearest.contains("country") && !nearest["country"].empty()) {
             country = nearest["country"][0].value("value", "");
@@ -448,9 +453,9 @@ static void show_detailed_forecast(koto_ctx* ctx, const koto_api* api, const nlo
     api->c_reset(ctx);
     api->c_emoji(ctx, "📍", EMO_LOC);
     if (single_day == 1) {
-        api->c_fmt(ctx, " Прогноз на завтра: ", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " Tomorrow's forecast: " : " Прогноз на завтра: ", KOTO_ENT_BOLD);
     } else {
-        api->c_fmt(ctx, " Прогноз погоды на 3 дня: ", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " 3-day weather forecast: " : " Прогноз погоды на 3 дня: ", KOTO_ENT_BOLD);
     }
     api->c_fmt(ctx, (area_name + (!country.empty() ? ", " + country : "") + "\n\n").c_str(), KOTO_ENT_CODE);
 
@@ -462,7 +467,7 @@ static void show_detailed_forecast(koto_ctx* ctx, const koto_api* api, const nlo
         for (size_t d = start_day; d < end_day; ++d) {
             const auto& day = weather_days[d];
             std::string date_str = day.value("date", "");
-            std::string date_label = format_date_label(static_cast<int>(d), date_str);
+            std::string date_label = format_date_label(static_cast<int>(d), date_str, en);
 
             std::string min_c = format_temp(day.value("mintempC", "0"));
             std::string max_c = format_temp(day.value("maxtempC", "0"));
@@ -473,11 +478,11 @@ static void show_detailed_forecast(koto_ctx* ctx, const koto_api* api, const nlo
             if (day.contains("hourly") && !day["hourly"].empty()) {
                 const auto& hourly = day["hourly"];
                 const auto& noon = (hourly.size() > 4) ? hourly[4] : hourly[0];
-                std::string noon_desc = "Ясно";
-                if (noon.contains("lang_ru") && !noon["lang_ru"].empty()) {
+                std::string noon_desc = en ? "Clear" : "Ясно";
+                if (!en && noon.contains("lang_ru") && !noon["lang_ru"].empty()) {
                     noon_desc = noon["lang_ru"][0].value("value", "Ясно");
                 } else if (noon.contains("weatherDesc") && !noon["weatherDesc"].empty()) {
-                    noon_desc = noon["weatherDesc"][0].value("value", "Ясно");
+                    noon_desc = noon["weatherDesc"][0].value("value", en ? "Clear" : "Ясно");
                 }
                 int noon_code = 113;
                 if (noon.contains("weatherCode")) {
@@ -488,11 +493,11 @@ static void show_detailed_forecast(koto_ctx* ctx, const koto_api* api, const nlo
                 std::string noon_rain = noon.value("chanceofrain", "0");
 
                 const auto& night = hourly[0];
-                std::string night_desc = "Ясно";
-                if (night.contains("lang_ru") && !night["lang_ru"].empty()) {
+                std::string night_desc = en ? "Clear" : "Ясно";
+                if (!en && night.contains("lang_ru") && !night["lang_ru"].empty()) {
                     night_desc = night["lang_ru"][0].value("value", "Ясно");
                 } else if (night.contains("weatherDesc") && !night["weatherDesc"].empty()) {
-                    night_desc = night["weatherDesc"][0].value("value", "Ясно");
+                    night_desc = night["weatherDesc"][0].value("value", en ? "Clear" : "Ясно");
                 }
                 int night_code = 113;
                 if (night.contains("weatherCode")) {
@@ -506,7 +511,7 @@ static void show_detailed_forecast(koto_ctx* ctx, const koto_api* api, const nlo
 
                 api->c_text(ctx, "  ");
                 api->c_emoji(ctx, "☀️", EMO_SUN);
-                api->c_fmt(ctx, " Днём: ", KOTO_ENT_BOLD);
+                api->c_fmt(ctx, en ? " Day: " : " Днём: ", KOTO_ENT_BOLD);
                 api->c_fmt(ctx, (max_c + " (" + noon_desc + ")").c_str(), KOTO_ENT_CODE);
                 if (std::atoi(noon_rain.c_str()) > 20) {
                     api->c_text(ctx, (" · 🌧️ " + noon_rain + "%").c_str());
@@ -515,9 +520,9 @@ static void show_detailed_forecast(koto_ctx* ctx, const koto_api* api, const nlo
 
                 api->c_text(ctx, "  ");
                 api->c_emoji(ctx, "🌙", EMO_MOON);
-                api->c_fmt(ctx, " Ночью: ", KOTO_ENT_BOLD);
+                api->c_fmt(ctx, en ? " Night: " : " Ночью: ", KOTO_ENT_BOLD);
                 api->c_fmt(ctx, (min_c + " (" + night_desc + ")").c_str(), KOTO_ENT_CODE);
-                api->c_text(ctx, (" · 💨 " + wind_speed + " км/ч (" + wind_dir + ") · 💧 " + humidity + "%\n\n").c_str());
+                api->c_text(ctx, (" · 💨 " + wind_speed + (en ? " km/h (" : " км/ч (") + wind_dir + ") · 💧 " + humidity + "%\n\n").c_str());
             } else {
                 api->c_text(ctx, "  ");
                 api->c_fmt(ctx, (min_c + " ... " + max_c + "\n\n").c_str(), KOTO_ENT_CODE);
@@ -525,7 +530,7 @@ static void show_detailed_forecast(koto_ctx* ctx, const koto_api* api, const nlo
         }
     }
 
-    api->c_fmt(ctx, "💡 Прогноз на 7 дней: ", KOTO_ENT_ITALIC);
+    api->c_fmt(ctx, en ? "💡 7-day forecast: " : "💡 Прогноз на 7 дней: ", KOTO_ENT_ITALIC);
     api->c_fmt(ctx, (".w " + area_name + " 7\n").c_str(), KOTO_ENT_CODE);
 
     send_result(ctx, api);
@@ -625,6 +630,7 @@ static WeatherQuery parse_weather_query(koto_ctx* ctx, const koto_api* api, cons
 
 static void cmd_weather(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     const char* raw = api->cmd_args(ctx);
     std::string args = raw ? raw : "";
@@ -635,12 +641,12 @@ static void cmd_weather(koto_ctx* ctx, const koto_api* api) {
         if (q.set_location.empty()) {
             api->c_reset(ctx);
             api->c_text(ctx, "❌ ");
-            api->c_fmt(ctx, "Укажите город для сохранения: .w set Москва", KOTO_ENT_BOLD);
+            api->c_fmt(ctx, en ? "Specify a city to save: .w set London" : "Укажите город для сохранения: .w set Москва", KOTO_ENT_BOLD);
         } else {
             api->db_set(ctx, "default_city", q.set_location.c_str());
             api->c_reset(ctx);
             api->c_emoji(ctx, "✅", EMO_LOC);
-            api->c_fmt(ctx, " Город по умолчанию сохранён: ", KOTO_ENT_BOLD);
+            api->c_fmt(ctx, en ? " Default city saved: " : " Город по умолчанию сохранён: ", KOTO_ENT_BOLD);
             api->c_fmt(ctx, q.set_location.c_str(), KOTO_ENT_CODE);
         }
         send_result(ctx, api);
@@ -654,13 +660,13 @@ static void cmd_weather(koto_ctx* ctx, const koto_api* api) {
 
         api->c_reset(ctx);
         api->c_text(ctx, "❌ ");
-        api->c_fmt(ctx, "Укажите город.", KOTO_ENT_BOLD);
-        api->c_text(ctx, "\nПримеры:");
-        api->c_text(ctx, "\n• "); api->c_fmt(ctx, (p + "weather Москва").c_str(), KOTO_ENT_CODE); api->c_text(ctx, " — текущая погода и прогноз");
-        api->c_text(ctx, "\n• "); api->c_fmt(ctx, (p + "w Москва завтра").c_str(), KOTO_ENT_CODE); api->c_text(ctx, " — прогноз на завтра");
-        api->c_text(ctx, "\n• "); api->c_fmt(ctx, (p + "fc Москва").c_str(), KOTO_ENT_CODE); api->c_text(ctx, " — подробный прогноз на 3 дня");
-        api->c_text(ctx, "\n• "); api->c_fmt(ctx, (p + "w Москва 7").c_str(), KOTO_ENT_CODE); api->c_text(ctx, " — прогноз на неделю");
-        api->c_text(ctx, "\n• "); api->c_fmt(ctx, (p + "w set Москва").c_str(), KOTO_ENT_CODE); api->c_text(ctx, " — сохранить город по умолчанию");
+        api->c_fmt(ctx, en ? "Specify a city." : "Укажите город.", KOTO_ENT_BOLD);
+        api->c_text(ctx, en ? "\nExamples:" : "\nПримеры:");
+        api->c_text(ctx, "\n• "); api->c_fmt(ctx, (p + (en ? "weather London" : "weather Москва")).c_str(), KOTO_ENT_CODE); api->c_text(ctx, en ? " — current weather & forecast" : " — текущая погода и прогноз");
+        api->c_text(ctx, "\n• "); api->c_fmt(ctx, (p + (en ? "w London tomorrow" : "w Москва завтра")).c_str(), KOTO_ENT_CODE); api->c_text(ctx, en ? " — tomorrow's forecast" : " — прогноз на завтра");
+        api->c_text(ctx, "\n• "); api->c_fmt(ctx, (p + (en ? "fc London" : "fc Москва")).c_str(), KOTO_ENT_CODE); api->c_text(ctx, en ? " — detailed 3-day forecast" : " — подробный прогноз на 3 дня");
+        api->c_text(ctx, "\n• "); api->c_fmt(ctx, (p + (en ? "w London 7" : "w Москва 7")).c_str(), KOTO_ENT_CODE); api->c_text(ctx, en ? " — 7-day forecast" : " — прогноз на неделю");
+        api->c_text(ctx, "\n• "); api->c_fmt(ctx, (p + (en ? "w set London" : "w set Москва")).c_str(), KOTO_ENT_CODE); api->c_text(ctx, en ? " — save default city" : " — сохранить город по умолчанию");
         send_result(ctx, api);
         return;
     }
@@ -674,7 +680,7 @@ static void cmd_weather(koto_ctx* ctx, const koto_api* api) {
 
     // Запрос через wttr.in
     std::string encoded_loc = koto_utils::url_encode(q.location);
-    std::string url = "https://wttr.in/" + encoded_loc + "?format=j1&lang=ru";
+    std::string url = "https://wttr.in/" + encoded_loc + (en ? "?format=j1" : "?format=j1&lang=ru");
     std::string json_str = koto_utils::http_get(api, ctx, url);
 
     if (json_str.empty()) {
@@ -689,7 +695,7 @@ static void cmd_weather(koto_ctx* ctx, const koto_api* api) {
         }
         api->c_reset(ctx);
         api->c_text(ctx, "❌ ");
-        api->c_fmt(ctx, "Ошибка получения данных о погоде. Проверьте город или сеть.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "Failed to fetch weather data. Check the city or network." : "Ошибка получения данных о погоде. Проверьте город или сеть.", KOTO_ENT_BOLD);
         send_result(ctx, api);
         return;
     }
@@ -717,11 +723,11 @@ static void cmd_weather(koto_ctx* ctx, const koto_api* api) {
         std::string area_name = nearest["areaName"][0].value("value", q.location);
         std::string country = nearest["country"][0].value("value", "");
 
-        std::string desc_text = "Ясно";
-        if (current.contains("lang_ru") && !current["lang_ru"].empty()) {
+        std::string desc_text = en ? "Clear" : "Ясно";
+        if (!en && current.contains("lang_ru") && !current["lang_ru"].empty()) {
             desc_text = current["lang_ru"][0].value("value", "Ясно");
         } else if (current.contains("weatherDesc") && !current["weatherDesc"].empty()) {
-            desc_text = current["weatherDesc"][0].value("value", "Ясно");
+            desc_text = current["weatherDesc"][0].value("value", en ? "Clear" : "Ясно");
         }
 
         int weather_code = 113;
@@ -741,7 +747,7 @@ static void cmd_weather(koto_ctx* ctx, const koto_api* api) {
 
         // Город и локация
         api->c_emoji(ctx, "📍", EMO_LOC);
-        api->c_fmt(ctx, " Погода в: ", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " Weather in: " : " Погода в: ", KOTO_ENT_BOLD);
         api->c_fmt(ctx, (area_name + (!country.empty() ? ", " + country : "") + "\n\n").c_str(), KOTO_ENT_CODE);
 
         // Состояние
@@ -750,48 +756,48 @@ static void cmd_weather(koto_ctx* ctx, const koto_api* api) {
 
         // Температура
         api->c_emoji(ctx, "🌡️", EMO_TEMP);
-        api->c_fmt(ctx, " Температура: ", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " Temperature: " : " Температура: ", KOTO_ENT_BOLD);
         api->c_fmt(ctx, (temp_c + "\n").c_str(), KOTO_ENT_CODE);
 
         // Ощущается как
         api->c_emoji(ctx, "🥵", EMO_FEELS);
-        api->c_fmt(ctx, " Ощущается как: ", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " Feels like: " : " Ощущается как: ", KOTO_ENT_BOLD);
         api->c_fmt(ctx, (feels_c + "\n").c_str(), KOTO_ENT_CODE);
 
         // Ветер
         api->c_emoji(ctx, "💨", EMO_WIND);
-        api->c_fmt(ctx, " Ветер: ", KOTO_ENT_BOLD);
-        std::string wind_str = wind_kmph + " км/ч";
+        api->c_fmt(ctx, en ? " Wind: " : " Ветер: ", KOTO_ENT_BOLD);
+        std::string wind_str = wind_kmph + (en ? " km/h" : " км/ч");
         if (!wind_dir.empty()) wind_str += " (" + wind_dir + ")";
         api->c_fmt(ctx, (wind_str + "\n").c_str(), KOTO_ENT_CODE);
 
         // Влажность
         api->c_emoji(ctx, "💧", EMO_HUMIDITY);
-        api->c_fmt(ctx, " Влажность: ", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " Humidity: " : " Влажность: ", KOTO_ENT_BOLD);
         api->c_fmt(ctx, (humidity + "%\n\n").c_str(), KOTO_ENT_CODE);
 
         // Блок прогноза на 3 дня наперёд
         if (j.contains("weather") && !j["weather"].empty()) {
             api->c_emoji(ctx, "📅", EMO_CALENDAR);
-            api->c_fmt(ctx, " Прогноз на 3 дня:\n", KOTO_ENT_BOLD);
+            api->c_fmt(ctx, en ? " 3-day forecast:\n" : " Прогноз на 3 дня:\n", KOTO_ENT_BOLD);
 
             const auto& wdays = j["weather"];
             for (size_t i = 0; i < wdays.size() && i < 3; ++i) {
                 const auto& wd = wdays[i];
-                std::string d_label = format_date_label(static_cast<int>(i), wd.value("date", ""));
+                std::string d_label = format_date_label(static_cast<int>(i), wd.value("date", ""), en);
                 std::string d_min = format_temp(wd.value("mintempC", "0"));
                 std::string d_max = format_temp(wd.value("maxtempC", "0"));
 
-                std::string d_desc = "Ясно";
+                std::string d_desc = en ? "Clear" : "Ясно";
                 int d_code = 113;
                 std::string d_rain = "0";
 
                 if (wd.contains("hourly") && !wd["hourly"].empty()) {
                     const auto& h_mid = (wd["hourly"].size() > 4) ? wd["hourly"][4] : wd["hourly"][0];
-                    if (h_mid.contains("lang_ru") && !h_mid["lang_ru"].empty()) {
+                    if (!en && h_mid.contains("lang_ru") && !h_mid["lang_ru"].empty()) {
                         d_desc = h_mid["lang_ru"][0].value("value", "Ясно");
                     } else if (h_mid.contains("weatherDesc") && !h_mid["weatherDesc"].empty()) {
-                        d_desc = h_mid["weatherDesc"][0].value("value", "Ясно");
+                        d_desc = h_mid["weatherDesc"][0].value("value", en ? "Clear" : "Ясно");
                     }
                     if (h_mid.contains("weatherCode")) {
                         if (h_mid["weatherCode"].is_number()) d_code = h_mid["weatherCode"].get<int>();
@@ -808,7 +814,7 @@ static void cmd_weather(koto_ctx* ctx, const koto_api* api) {
                 api->c_fmt(ctx, (d_min + " ... " + d_max).c_str(), KOTO_ENT_CODE);
                 api->c_text(ctx, (" · " + d_desc).c_str());
                 if (std::atoi(d_rain.c_str()) > 20) {
-                    api->c_text(ctx, (" (" + d_rain + "% осадки)").c_str());
+                    api->c_text(ctx, (" (" + d_rain + (en ? "% precip)" : "% осадки)")).c_str());
                 }
                 api->c_text(ctx, "\n");
             }
@@ -827,7 +833,7 @@ static void cmd_weather(koto_ctx* ctx, const koto_api* api) {
         }
         api->c_reset(ctx);
         api->c_text(ctx, "❌ ");
-        api->c_fmt(ctx, "Ошибка получения данных о погоде: ", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "Failed to fetch weather data: " : "Ошибка получения данных о погоде: ", KOTO_ENT_BOLD);
         api->c_text(ctx, e.what());
         send_result(ctx, api);
     }
@@ -835,6 +841,7 @@ static void cmd_weather(koto_ctx* ctx, const koto_api* api) {
 
 static void cmd_forecast(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     const char* raw = api->cmd_args(ctx);
     std::string args = raw ? raw : "";
@@ -848,11 +855,11 @@ static void cmd_forecast(koto_ctx* ctx, const koto_api* api) {
 
         api->c_reset(ctx);
         api->c_text(ctx, "❌ ");
-        api->c_fmt(ctx, "Укажите город для прогноза.", KOTO_ENT_BOLD);
-        api->c_text(ctx, "\nПример: ");
-        api->c_fmt(ctx, (p + "forecast Москва").c_str(), KOTO_ENT_CODE);
-        api->c_text(ctx, " или ");
-        api->c_fmt(ctx, (p + "fc Москва 7").c_str(), KOTO_ENT_CODE);
+        api->c_fmt(ctx, en ? "Specify a city for the forecast." : "Укажите город для прогноза.", KOTO_ENT_BOLD);
+        api->c_text(ctx, en ? "\nExample: " : "\nПример: ");
+        api->c_fmt(ctx, (p + (en ? "forecast London" : "forecast Москва")).c_str(), KOTO_ENT_CODE);
+        api->c_text(ctx, en ? " or " : " или ");
+        api->c_fmt(ctx, (p + (en ? "fc London 7" : "fc Москва 7")).c_str(), KOTO_ENT_CODE);
         send_result(ctx, api);
         return;
     }
@@ -862,14 +869,14 @@ static void cmd_forecast(koto_ctx* ctx, const koto_api* api) {
     }
 
     std::string encoded_loc = koto_utils::url_encode(q.location);
-    std::string url = "https://wttr.in/" + encoded_loc + "?format=j1&lang=ru";
+    std::string url = "https://wttr.in/" + encoded_loc + (en ? "?format=j1" : "?format=j1&lang=ru");
     std::string json_str = koto_utils::http_get(api, ctx, url);
 
     if (json_str.empty()) {
         if (fetch_open_meteo_7days(ctx, api, q.location)) return;
         api->c_reset(ctx);
         api->c_text(ctx, "❌ ");
-        api->c_fmt(ctx, "Ошибка получения данных о прогнозе погоды. Проверьте город или сеть.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "Failed to fetch forecast data. Check the city or network." : "Ошибка получения данных о прогнозе погоды. Проверьте город или сеть.", KOTO_ENT_BOLD);
         send_result(ctx, api);
         return;
     }
@@ -881,7 +888,7 @@ static void cmd_forecast(koto_ctx* ctx, const koto_api* api) {
         if (fetch_open_meteo_7days(ctx, api, q.location)) return;
         api->c_reset(ctx);
         api->c_text(ctx, "❌ ");
-        api->c_fmt(ctx, "Ошибка получения прогноза: ", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "Failed to fetch forecast: " : "Ошибка получения прогноза: ", KOTO_ENT_BOLD);
         api->c_text(ctx, e.what());
         send_result(ctx, api);
     }
@@ -892,36 +899,36 @@ const koto_command COMMANDS[] = {
         "weather",
         &cmd_weather,
         KOTO_LEVEL_TRUSTED,
-        "Текущая погода и прогноз наперёд (поддерживает: <город>, <город> 7, <город> завтра, set <город>).",
-        "<город>"
+        "[ru] Текущая погода и прогноз наперёд (поддерживает: <город>, <город> 7, <город> завтра, set <город>). [en] Current weather and forecast (supports: <city>, <city> 7, <city> tomorrow, set <city>).",
+        "<city>"
     },
     {
         "w",
         &cmd_weather,
         KOTO_LEVEL_TRUSTED,
-        "Погода (псевдоним weather).",
-        "<город>"
+        "[ru] Погода (псевдоним weather). [en] Weather (alias for weather).",
+        "<city>"
     },
     {
         "forecast",
         &cmd_forecast,
         KOTO_LEVEL_TRUSTED,
-        "Подробный прогноз погоды на 3 или 7 дней наперёд.",
-        "<город> [7]"
+        "[ru] Подробный прогноз погоды на 3 или 7 дней наперёд. [en] Detailed 3-day or 7-day weather forecast.",
+        "<city> [7]"
     },
     {
         "fc",
         &cmd_forecast,
         KOTO_LEVEL_TRUSTED,
-        "Прогноз погоды (псевдоним forecast).",
-        "<город> [7]"
+        "[ru] Прогноз погоды (псевдоним forecast). [en] Weather forecast (alias for forecast).",
+        "<city> [7]"
     }
 };
 
 const koto_module MODULE = {
     KOTO_MODULE_ABI,
     "weather",
-    "Текущая погода и прогноз наперёд через wttr.in и Open-Meteo (C++ ABI 3).",
+    "[ru] Текущая погода и прогноз наперёд через wttr.in и Open-Meteo (C++ ABI 3). [en] Current weather and forecast via wttr.in and Open-Meteo (C++ ABI 3).",
     "1.2.0",
     26,
     0,

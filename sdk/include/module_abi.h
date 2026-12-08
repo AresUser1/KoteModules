@@ -110,7 +110,13 @@ enum {
     /* Host >=64: read-only watcher, runs before consuming watchers and on
        periodic unread dialog snapshots. Only read_history/read_mentions intents
        execute in this mode; no commands, replies or other side effects. */
-    KOTO_WATCH_UNREAD_SYNC = 1 << 2
+    KOTO_WATCH_UNREAD_SYNC = 1 << 2,
+    /* Host >=121: расширенные события Telegram (MessageEdited / Deleted / Reactions / Service / Raw) */
+    KOTO_WATCH_EDITED      = 1 << 3,
+    KOTO_WATCH_DELETED     = 1 << 4,
+    KOTO_WATCH_REACTIONS   = 1 << 5,
+    KOTO_WATCH_SERVICE     = 1 << 6,
+    KOTO_WATCH_RAW         = 1 << 7
 };
 
 /* Непрозрачный контекст одного вызова (сообщение + БД модуля + сервисы хоста). */

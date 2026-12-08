@@ -60,26 +60,29 @@ IrisState load_state(koto_ctx* ctx, const koto_api* api) {
 // ── Command: .iris / .irf ────────────────────────────────────────────────────
 void cmd_iris(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     IrisState st = load_state(ctx, api);
+    std::string disp_time = (en && st.last_farm_time == "Не запускалась") ? "Never run" : st.last_farm_time;
+    std::string disp_log = (en && st.last_log == "Нет записей") ? "No entries" : st.last_log;
 
     api->c_reset(ctx);
     api->c_fmt(ctx, "🌿 Iris Assistant (by kote)\n\n", KOTO_ENT_BOLD);
-    api->c_text(ctx, "💰 Нафармлено коинов: ");
+    api->c_text(ctx, en ? "💰 Coins farmed: " : "💰 Нафармлено коинов: ");
     api->c_fmt(ctx, std::to_string(st.coins).c_str(), KOTO_ENT_CODE);
-    api->c_text(ctx, "\n🌾 Всего сборов фермы: ");
+    api->c_text(ctx, en ? "\n🌾 Total farm harvests: " : "\n🌾 Всего сборов фермы: ");
     api->c_fmt(ctx, std::to_string(st.farm_count).c_str(), KOTO_ENT_CODE);
-    api->c_text(ctx, "\n⏰ Последний сбор: ");
-    api->c_fmt(ctx, st.last_farm_time.c_str(), KOTO_ENT_ITALIC);
-    api->c_text(ctx, "\n⚙️ Авто-ферма: ");
-    api->c_fmt(ctx, st.auto_farm ? "Включена ✅" : "Выключена ❌", KOTO_ENT_BOLD);
-    api->c_text(ctx, "\n\n📝 Последнее событие:\n");
-    api->c_fmt(ctx, st.last_log.c_str(), KOTO_ENT_BLOCKQUOTE);
+    api->c_text(ctx, en ? "\n⏰ Last harvest: " : "\n⏰ Последний сбор: ");
+    api->c_fmt(ctx, disp_time.c_str(), KOTO_ENT_ITALIC);
+    api->c_text(ctx, en ? "\n⚙️ Auto-farm: " : "\n⚙️ Авто-ферма: ");
+    api->c_fmt(ctx, st.auto_farm ? (en ? "Enabled ✅" : "Включена ✅") : (en ? "Disabled ❌" : "Выключена ❌"), KOTO_ENT_BOLD);
+    api->c_text(ctx, en ? "\n\n📝 Last event:\n" : "\n\n📝 Последнее событие:\n");
+    api->c_fmt(ctx, disp_log.c_str(), KOTO_ENT_BLOCKQUOTE);
 
     if (api->c_button) {
-        api->c_button(ctx, "🌾 Собрать ферму", "ir:farm", 1);
-        api->c_button(ctx, "🎒 Мешок", "ir:bag", 0);
-        api->c_button(ctx, st.auto_farm ? "⏹ Выключить авто" : "▶ Включить авто", "ir:toggle", 1);
+        api->c_button(ctx, en ? "🌾 Harvest farm" : "🌾 Собрать ферму", "ir:farm", 1);
+        api->c_button(ctx, en ? "🎒 Bag" : "🎒 Мешок", "ir:bag", 0);
+        api->c_button(ctx, st.auto_farm ? (en ? "⏹ Disable auto" : "⏹ Выключить авто") : (en ? "▶ Enable auto" : "▶ Включить авто"), "ir:toggle", 1);
     }
 
     if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
@@ -109,12 +112,14 @@ void cmd_irbag(koto_ctx* ctx, const koto_api* api) {
 // ── Command: .irlogs ─────────────────────────────────────────────────────────
 void cmd_irlogs(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     IrisState st = load_state(ctx, api);
+    std::string disp_log = (en && st.last_log == "Нет записей") ? "No entries" : st.last_log;
 
     api->c_reset(ctx);
-    api->c_fmt(ctx, "📋 Журнал Iris Helper (by kote)\n\n", KOTO_ENT_BOLD);
-    api->c_fmt(ctx, st.last_log.c_str(), KOTO_ENT_CODE);
+    api->c_fmt(ctx, en ? "📋 Iris Helper Logs (by kote)\n\n" : "📋 Журнал Iris Helper (by kote)\n\n", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, disp_log.c_str(), KOTO_ENT_CODE);
 
     if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
     else api->c_reply(ctx, 0);
@@ -123,10 +128,11 @@ void cmd_irlogs(koto_ctx* ctx, const koto_api* api) {
 // ── Command: .irreset ────────────────────────────────────────────────────────
 void cmd_irreset(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     api->db_del(ctx, "iris_state");
     api->c_reset(ctx);
-    api->c_fmt(ctx, "🔄 Состояние и статистика Iris сброшены. (by kote)", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? "🔄 Iris state and statistics reset. (by kote)" : "🔄 Состояние и статистика Iris сброшены. (by kote)", KOTO_ENT_BOLD);
 
     if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
     else api->c_reply(ctx, 0);
@@ -138,11 +144,12 @@ void on_callback(koto_ctx* ctx, const koto_api* api) {
     if (!data_raw) return;
     std::string data = data_raw;
     if (data.rfind("ir:", 0) != 0) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     IrisState st = load_state(ctx, api);
 
     if (data == "ir:farm") {
-        api->cb_answer(ctx, "Отправляю запрос фермы…", 0);
+        api->cb_answer(ctx, en ? "Sending farm request…" : "Отправляю запрос фермы…", 0);
         api->c_reset(ctx);
         api->c_text(ctx, "Фарма");
         api->c_send(ctx, api->chat_id(ctx), 0);
@@ -150,7 +157,7 @@ void on_callback(koto_ctx* ctx, const koto_api* api) {
     }
 
     if (data == "ir:bag") {
-        api->cb_answer(ctx, "Запрашиваю мешок…", 0);
+        api->cb_answer(ctx, en ? "Requesting bag…" : "Запрашиваю мешок…", 0);
         api->c_reset(ctx);
         api->c_text(ctx, "Мешок");
         api->c_send(ctx, api->chat_id(ctx), 0);
@@ -160,7 +167,7 @@ void on_callback(koto_ctx* ctx, const koto_api* api) {
     if (data == "ir:toggle") {
         st.auto_farm = !st.auto_farm;
         save_state(ctx, api, st);
-        api->cb_answer(ctx, st.auto_farm ? "Авто-ферма включена" : "Авто-ферма выключена", 0);
+        api->cb_answer(ctx, st.auto_farm ? (en ? "Auto-farm enabled" : "Авто-ферма включена") : (en ? "Auto-farm disabled" : "Авто-ферма выключена"), 0);
         cmd_iris(ctx, api);
         return;
     }

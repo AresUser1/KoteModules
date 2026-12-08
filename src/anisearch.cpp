@@ -54,6 +54,7 @@ static std::string extract_url(const std::string& s) {
 
 void cmd_anisearch(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     std::string img_url;
 
@@ -71,7 +72,7 @@ void cmd_anisearch(koto_ctx* ctx, const koto_api* api) {
 
     if (img_url.empty()) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "❌ Укажите ссылку на картинку или ответьте на сообщение со ссылкой:", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "❌ Provide an image URL or reply to a message with a link:" : "❌ Укажите ссылку на картинку или ответьте на сообщение со ссылкой:", KOTO_ENT_BOLD);
         api->c_text(ctx, "\n• .aser https://example.com/screenshot.jpg");
         if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
         else api->c_reply(ctx, 0);
@@ -80,7 +81,7 @@ void cmd_anisearch(koto_ctx* ctx, const koto_api* api) {
 
     // Сообщаем о поиске
     api->c_reset(ctx);
-    api->c_fmt(ctx, "🔍 Ищу аниме по скриншоту в Trace.moe...", KOTO_ENT_ITALIC);
+    api->c_fmt(ctx, en ? "🔍 Searching anime by screenshot on Trace.moe..." : "🔍 Ищу аниме по скриншоту в Trace.moe...", KOTO_ENT_ITALIC);
     if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
     else api->c_reply(ctx, 0);
 
@@ -90,7 +91,7 @@ void cmd_anisearch(koto_ctx* ctx, const koto_api* api) {
 
     if (resp.empty()) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "❌ Ошибка запроса к API Trace.moe. Проверьте ссылку на изображение.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "❌ Trace.moe API request failed. Check the image URL." : "❌ Ошибка запроса к API Trace.moe. Проверьте ссылку на изображение.", KOTO_ENT_BOLD);
         if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
         else api->c_reply(ctx, 0);
         return;
@@ -100,7 +101,7 @@ void cmd_anisearch(koto_ctx* ctx, const koto_api* api) {
         json j = json::parse(resp);
         if (!j.contains("result") || !j["result"].is_array() || j["result"].empty()) {
             api->c_reset(ctx);
-            api->c_fmt(ctx, "🗑 Не удалось определить аниме по данному скриншоту.", KOTO_ENT_BOLD);
+            api->c_fmt(ctx, en ? "🗑 Could not identify anime from this screenshot." : "🗑 Не удалось определить аниме по данному скриншоту.", KOTO_ENT_BOLD);
             if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
             else api->c_reply(ctx, 0);
             return;
@@ -114,7 +115,7 @@ void cmd_anisearch(koto_ctx* ctx, const koto_api* api) {
         std::string frame_img = best.value("image", "");
         std::string preview_video = best.value("video", "");
 
-        std::string title = "Неизвестное аниме";
+        std::string title = en ? "Unknown anime" : "Неизвестное аниме";
         std::string genres_str;
         std::string studio_str;
 
@@ -155,40 +156,40 @@ void cmd_anisearch(koto_ctx* ctx, const koto_api* api) {
         api->c_fmt(ctx, ("🎬 " + title).c_str(), KOTO_ENT_BOLD);
         api->c_text(ctx, "\n\n");
 
-        api->c_text(ctx, "• Серия: ");
+        api->c_text(ctx, en ? "• Episode: " : "• Серия: ");
         api->c_fmt(ctx, std::to_string(episode).c_str(), KOTO_ENT_BOLD);
-        api->c_text(ctx, "\n• Таймкод: ");
+        api->c_text(ctx, en ? "\n• Timecode: " : "\n• Таймкод: ");
         api->c_fmt(ctx, (format_time(time_from) + " — " + format_time(time_to)).c_str(), KOTO_ENT_BOLD);
-        api->c_text(ctx, "\n• Сходство: ");
+        api->c_text(ctx, en ? "\n• Similarity: " : "\n• Сходство: ");
         api->c_fmt(ctx, (sim_ss.str() + "%").c_str(), KOTO_ENT_BOLD);
 
         if (!genres_str.empty()) {
-            api->c_text(ctx, "\n• Жанры: ");
+            api->c_text(ctx, en ? "\n• Genres: " : "\n• Жанры: ");
             api->c_fmt(ctx, genres_str.c_str(), KOTO_ENT_ITALIC);
         }
         if (!studio_str.empty()) {
-            api->c_text(ctx, "\n• Студия: ");
+            api->c_text(ctx, en ? "\n• Studio: " : "\n• Студия: ");
             api->c_text(ctx, studio_str.c_str());
         }
 
         api->c_text(ctx, "\n\n");
         if (!frame_img.empty()) {
-            api->c_url(ctx, "🖼 Точный кадр", frame_img.c_str());
+            api->c_url(ctx, en ? "🖼 Exact frame" : "🖼 Точный кадр", frame_img.c_str());
             api->c_text(ctx, "  ");
         }
         if (!preview_video.empty()) {
-            api->c_url(ctx, "▶️ Видеофрагмент", preview_video.c_str());
+            api->c_url(ctx, en ? "▶️ Video preview" : "▶️ Видеофрагмент", preview_video.c_str());
         }
 
         api->c_text(ctx, "\n\n");
-        api->c_fmt(ctx, "ℹ️ Найдено через trace.moe (by kote)", KOTO_ENT_ITALIC);
+        api->c_fmt(ctx, en ? "ℹ️ Found via trace.moe (by kote)" : "ℹ️ Найдено через trace.moe (by kote)", KOTO_ENT_ITALIC);
 
         if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
         else api->c_reply(ctx, 0);
 
     } catch (const std::exception& e) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "❌ Ошибка обработки ответа: ", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "❌ Response parsing error: " : "❌ Ошибка обработки ответа: ", KOTO_ENT_BOLD);
         api->c_text(ctx, e.what());
         if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
         else api->c_reply(ctx, 0);

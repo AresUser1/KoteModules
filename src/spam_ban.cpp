@@ -35,8 +35,10 @@ static void cmd_spamtwins(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
     api->db_set(ctx, TWINS_MODE_KEY, "False");
     if (api->cfg_set) api->cfg_set(ctx, "spamtwins", "0");
+    bool en = koto_is_lang_en(ctx, api) != 0;
     api->c_reset(ctx);
-    api->c_text(ctx, "Репорт и блокировка выполняются текущим аккаунтом. Групповой репорт с твинков недоступен в API; сообщения пользователю не отправляются.");
+    api->c_text(ctx, en ? "Report and block are performed by the current account. Group reporting from alt accounts is not available in the API; no messages are sent to the user."
+                        : "Репорт и блокировка выполняются текущим аккаунтом. Групповой репорт с твинков недоступен в API; сообщения пользователю не отправляются.");
     send_result(ctx, api);
 }
 
@@ -71,19 +73,23 @@ static void cmd_spamban(koto_ctx* ctx, const koto_api* api) {
         }
     }
 
+    bool en = koto_is_lang_en(ctx, api) != 0;
     if (target_id <= 0) {
         api->c_reset(ctx);
-        api->c_text(ctx, "❌ Укажите @user, ответьте на сообщение или используйте в ЛС.");
+        api->c_text(ctx, en ? "❌ Specify @user, reply to a message, or use in a private chat."
+                            : "❌ Укажите @user, ответьте на сообщение или используйте в ЛС.");
         send_result(ctx, api);
         return;
     }
 
     api->c_reset(ctx);
-    api->c_text(ctx, "⏳ Отправляю запрос на репорт и блокировку...");
+    api->c_text(ctx, en ? "⏳ Sending report and block request..."
+                        : "⏳ Отправляю запрос на репорт и блокировку...");
     send_result(ctx, api);
     api->ban_user(ctx, api->chat_id(ctx), target_id, KOTO_BAN_REPORT_SPAM);
     api->c_reset(ctx);
-    api->c_text(ctx, "✅ Telegram подтвердил репорт и блокировку пользователя.");
+    api->c_text(ctx, en ? "✅ Telegram confirmed the user report and block."
+                        : "✅ Telegram подтвердил репорт и блокировку пользователя.");
     send_result(ctx, api);
 }
 
@@ -92,22 +98,22 @@ static const koto_command COMMANDS[] = {
         "spamtwins",
         &cmd_spamtwins,
         KOTO_LEVEL_TRUSTED,
-        "Включить/выключить атаку с твинков.",
+        "[ru] Включить/выключить атаку с твинков. [en] Enable/disable alt-account attack.",
         nullptr
     },
     {
         "spamban",
         &cmd_spamban,
         KOTO_LEVEL_TRUSTED,
-        "Мощная жалоба (Спам) + Блок.",
-        "<@user/ID/ответ>"
+        "[ru] Мощная жалоба (Спам) + Блок. [en] Powerful spam report + block.",
+        "<@user/ID/reply>"
     }
 };
 
 static const koto_module MODULE = {
     KOTO_MODULE_ABI,
     "spam_ban",
-    "Мощный Спам-Репорт + Блок. Поддержка аргументов (@user) (C++ ABI 3).",
+    "[ru] Мощный Спам-Репорт + Блок. Поддержка аргументов (@user) (C++ ABI 3). [en] Powerful Spam Report + Block. Supports arguments (@user) (C++ ABI 3).",
     "1.7.0", 60,
     0,
     COMMANDS,

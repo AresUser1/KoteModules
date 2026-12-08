@@ -286,15 +286,16 @@ static void save_twin_modes(koto_ctx* ctx, const koto_api* api, const std::map<s
     api->db_set(ctx, "twin_modes", s.c_str());
 }
 
-static std::string get_twin_mode_label(const std::string& mode) {
+static std::string get_twin_mode_label(const std::string& mode, bool en = false) {
     if (mode == "semi") return "🔁 Semi";
     if (mode == "all") return "🌐 All";
-    return "❌ Выкл";
+    return en ? "❌ Off" : "❌ Выкл";
 }
 
 // ── Получение имен пользователя и чата ────────────────────────────────────────
 static std::string get_user_name_str(koto_ctx* ctx, const koto_api* api, long long uid) {
-    if (!api) return "Пользователь " + std::to_string(uid);
+    bool en = koto_is_lang_en(ctx, api) != 0;
+    if (!api) return (en ? "User " : "Пользователь ") + std::to_string(uid);
     auto read_name=[&](auto get){return read_api_string([&](char* buf,int size){return get(ctx,uid,buf,size);});};
     if(api->user_first_name) {
         auto first=read_name(api->user_first_name);
@@ -305,11 +306,12 @@ static std::string get_user_name_str(koto_ctx* ctx, const koto_api* api, long lo
     }
     if(api->user_name) {auto name=read_name(api->user_name);if(!name.empty()) return name;}
     if(api->user_username) {auto name=read_name(api->user_username);if(!name.empty()) return "@"+name;}
-    return "Пользователь "+std::to_string(uid);
+    return (en ? "User " : "Пользователь ")+std::to_string(uid);
 }
 
 static std::string get_chat_title_str(koto_ctx* ctx, const koto_api* api, long long cid) {
-    if (!api || !api->chat_full_json || cid==std::numeric_limits<long long>::min()) return "Чат " + std::to_string(cid);
+    bool en = koto_is_lang_en(ctx, api) != 0;
+    if (!api || !api->chat_full_json || cid==std::numeric_limits<long long>::min()) return (en ? "Chat " : "Чат ") + std::to_string(cid);
 
     long long candidates[] = {
         cid,
@@ -327,7 +329,7 @@ static std::string get_chat_title_str(koto_ctx* ctx, const koto_api* api, long l
             if(title!=json.end() && title->is_string() && !title->get_ref<const std::string&>().empty()) return title->get<std::string>();
         }
     }
-    return "Чат " + std::to_string(cid);
+    return (en ? "Chat " : "Чат ") + std::to_string(cid);
 }
 
 // ── Построение ссылки на сообщение в чате ─────────────────────────────────────
@@ -339,22 +341,25 @@ static std::string build_chat_message_link(long long chat_id, long long msg_id) 
 
 // ── Построение панели твинков (.sttwins) ──────────────────────────────────────
 static void build_sttwins_panel(koto_ctx* ctx, const koto_api* api) {
+    bool en = koto_is_lang_en(ctx, api) != 0;
     auto modes = load_twin_modes(ctx, api);
 
     api->c_reset(ctx);
     api->c_emoji(ctx, "🤫", SILENT_EMOJI_ID);
-    api->c_fmt(ctx, " Silent Tags — Режимы твинков\n\n", KOTO_ENT_BOLD);
-    api->c_text(ctx, "Выберите режим для каждого твинка:\n• ❌ Выкл — не участвует\n• 🔁 Semi — копирует настройки основы\n• 🌐 All — читает теги во всех чатах\n\n");
+    api->c_fmt(ctx, en ? " Silent Tags — Twin Modes\n\n" : " Silent Tags — Режимы твинков\n\n", KOTO_ENT_BOLD);
+    api->c_text(ctx, en
+        ? "Select a mode for each twin:\n• ❌ Off — disabled\n• 🔁 Semi — copies main account settings\n• 🌐 All — reads tags in all chats\n\n"
+        : "Выберите режим для каждого твинка:\n• ❌ Выкл — не участвует\n• 🔁 Semi — копирует настройки основы\n• 🌐 All — читает теги во всех чатах\n\n");
 
     // Получаем список твинков из хоста
     auto twins=list_twins(ctx,api);
 
     if (twins.empty()) {
-        api->c_fmt(ctx, "Нет добавленных твинков.\n", KOTO_ENT_ITALIC);
+        api->c_fmt(ctx, en ? "No twins added.\n" : "Нет добавленных твинков.\n", KOTO_ENT_ITALIC);
         if (api->c_button_ex) {
-            api->c_button_ex(ctx, "❌ Закрыть", "close_panel", 1, KOTO_BTN_DANGER, 0);
+            api->c_button_ex(ctx, en ? "❌ Close" : "❌ Закрыть", "close_panel", 1, KOTO_BTN_DANGER, 0);
         } else {
-            api->c_button(ctx, "❌ Закрыть", "close_panel", 1);
+            api->c_button(ctx, en ? "❌ Close" : "❌ Закрыть", "close_panel", 1);
         }
         return;
     }
@@ -364,7 +369,7 @@ static void build_sttwins_panel(koto_ctx* ctx, const koto_api* api) {
         std::string cur_mode = "off";
         if (modes.find(tw_key) != modes.end()) cur_mode = modes[tw_key];
 
-        std::string header_btn = "👤 " + tw.name + " [" + get_twin_mode_label(cur_mode) + "]";
+        std::string header_btn = "👤 " + tw.name + " [" + get_twin_mode_label(cur_mode, en) + "]";
         if (api->c_button_ex) {
             api->c_button_ex(ctx, header_btn.c_str(), "sttwins_noop", 1, KOTO_BTN_DEFAULT, 0);
         } else {
@@ -375,7 +380,7 @@ static void build_sttwins_panel(koto_ctx* ctx, const koto_api* api) {
         std::vector<std::string> m_keys = {"off", "semi", "all"};
         for (size_t mi = 0; mi < m_keys.size(); ++mi) {
             std::string m = m_keys[mi];
-            std::string label = (m == cur_mode ? "▶️ " : "") + get_twin_mode_label(m);
+            std::string label = (m == cur_mode ? "▶️ " : "") + get_twin_mode_label(m, en);
             std::string cb = "sttwins_set:" + tw_key + ":" + m;
             int new_row = (mi == 0) ? 1 : 0;
             int color = (m == cur_mode) ? KOTO_BTN_SUCCESS : KOTO_BTN_DEFAULT;
@@ -389,9 +394,9 @@ static void build_sttwins_panel(koto_ctx* ctx, const koto_api* api) {
     }
 
     if (api->c_button_ex) {
-        api->c_button_ex(ctx, "❌ Закрыть", "close_panel", 1, KOTO_BTN_DANGER, 0);
+        api->c_button_ex(ctx, en ? "❌ Close" : "❌ Закрыть", "close_panel", 1, KOTO_BTN_DANGER, 0);
     } else {
-        api->c_button(ctx, "❌ Закрыть", "close_panel", 1);
+        api->c_button(ctx, en ? "❌ Close" : "❌ Закрыть", "close_panel", 1);
     }
 }
 
@@ -399,6 +404,7 @@ static void build_sttwins_panel(koto_ctx* ctx, const koto_api* api) {
 static void cmd_stags(koto_ctx* ctx, const koto_api* api) {
     if (is_twin_account(ctx, api)) return;
     if (!api->check_permission(ctx, KOTO_LEVEL_OWNER)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     const char* raw = api->cmd_args(ctx);
     std::string arg = raw ? trim(raw) : "";
@@ -409,7 +415,7 @@ static void cmd_stags(koto_ctx* ctx, const koto_api* api) {
     if (arg != "on" && arg != "off") {
         api->c_reset(ctx);
         api->c_emoji(ctx, "❌", ERROR_EMOJI_ID);
-        api->c_fmt(ctx, " Использование: .stags <on/off>", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " Usage: .stags <on/off>" : " Использование: .stags <on/off>", KOTO_ENT_BOLD);
         send_result(ctx, api);
         return;
     }
@@ -418,7 +424,9 @@ static void cmd_stags(koto_ctx* ctx, const koto_api* api) {
     if (cfg.enabled == new_state) {
         api->c_reset(ctx);
         api->c_emoji(ctx, "📋", INFO_EMOJI_ID);
-        api->c_fmt(ctx, new_state ? " Silent Tags уже ВКЛЮЧЕНЫ." : " Silent Tags уже ВЫКЛЮЧЕНЫ.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, new_state
+            ? (en ? " Silent Tags are already ENABLED." : " Silent Tags уже ВКЛЮЧЕНЫ.")
+            : (en ? " Silent Tags are already DISABLED." : " Silent Tags уже ВЫКЛЮЧЕНЫ."), KOTO_ENT_BOLD);
         send_result(ctx, api);
         return;
     }
@@ -428,12 +436,14 @@ static void cmd_stags(koto_ctx* ctx, const koto_api* api) {
 
     api->c_reset(ctx);
     api->c_emoji(ctx, "✅", SUCCESS_EMOJI_ID);
-    api->c_fmt(ctx, new_state ? " Silent Tags были ВКЛЮЧЕНЫ." : " Silent Tags были ВЫКЛЮЧЕНЫ.", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, new_state
+        ? (en ? " Silent Tags have been ENABLED." : " Silent Tags были ВКЛЮЧЕНЫ.")
+        : (en ? " Silent Tags have been DISABLED." : " Silent Tags были ВЫКЛЮЧЕНЫ."), KOTO_ENT_BOLD);
 
     if (new_state && !cfg.silent) {
         api->c_text(ctx, "\n");
         api->c_emoji(ctx, "📋", INFO_EMOJI_ID);
-        api->c_text(ctx, " Установлен режим временного уведомления в чате (не silent).");
+        api->c_text(ctx, en ? " Temporary chat notification mode is set (not silent)." : " Установлен режим временного уведомления в чате (не silent).");
     }
     send_result(ctx, api);
 }
@@ -442,6 +452,7 @@ static void cmd_stags(koto_ctx* ctx, const koto_api* api) {
 static void cmd_stconfig(koto_ctx* ctx, const koto_api* api) {
     if (is_twin_account(ctx, api)) return;
     if (!api->check_permission(ctx, KOTO_LEVEL_OWNER)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     const char* raw = api->cmd_args(ctx);
     std::string args_str = raw ? trim(raw) : "";
@@ -452,27 +463,27 @@ static void cmd_stconfig(koto_ctx* ctx, const koto_api* api) {
     if (args_str == "help") {
         api->c_reset(ctx);
         api->c_emoji(ctx, "📋", INFO_EMOJI_ID);
-        api->c_fmt(ctx, " Silent Tags — Доступные команды:\n\n", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " Silent Tags — Available Commands:\n\n" : " Silent Tags — Доступные команды:\n\n", KOTO_ENT_BOLD);
 
-        api->c_fmt(ctx, "Управление модулем:\n", KOTO_ENT_BOLD);
-        api->c_text(ctx, "• .stags <on/off> — Включить/выключить Silent Tags\n");
-        api->c_text(ctx, "• .stconfig — Показать текущую конфигурацию\n");
-        api->c_text(ctx, "• .stconfig help — Показать эту справку\n\n");
+        api->c_fmt(ctx, en ? "Module Control:\n" : "Управление модулем:\n", KOTO_ENT_BOLD);
+        api->c_text(ctx, en ? "• .stags <on/off> — Enable/disable Silent Tags\n" : "• .stags <on/off> — Включить/выключить Silent Tags\n");
+        api->c_text(ctx, en ? "• .stconfig — Show current configuration\n" : "• .stconfig — Показать текущую конфигурацию\n");
+        api->c_text(ctx, en ? "• .stconfig help — Show this help\n\n" : "• .stconfig help — Показать эту справку\n\n");
 
-        api->c_fmt(ctx, "Основные настройки (on/off):\n", KOTO_ENT_BOLD);
-        api->c_text(ctx, "• .stconfig silent <on/off> — Тихий режим (без временных сообщений)\n");
-        api->c_text(ctx, "• .stconfig process_bots <on/off> — Читать теги ботов\n");
-        api->c_text(ctx, "• .stconfig process_pm <on/off> — Читать теги в ЛС (по умолчанию: выкл)\n");
-        api->c_text(ctx, "• .stconfig ignore_blocked <on/off> — Игнор заблокированных\n\n");
+        api->c_fmt(ctx, en ? "General Settings (on/off):\n" : "Основные настройки (on/off):\n", KOTO_ENT_BOLD);
+        api->c_text(ctx, en ? "• .stconfig silent <on/off> — Silent mode (no temporary chat messages)\n" : "• .stconfig silent <on/off> — Тихий режим (без временных сообщений)\n");
+        api->c_text(ctx, en ? "• .stconfig process_bots <on/off> — Read tags from bots\n" : "• .stconfig process_bots <on/off> — Читать теги ботов\n");
+        api->c_text(ctx, en ? "• .stconfig process_pm <on/off> — Read tags in PMs (default: off)\n" : "• .stconfig process_pm <on/off> — Читать теги в ЛС (по умолчанию: выкл)\n");
+        api->c_text(ctx, en ? "• .stconfig ignore_blocked <on/off> — Ignore blocked users\n\n" : "• .stconfig ignore_blocked <on/off> — Игнор заблокированных\n\n");
 
-        api->c_fmt(ctx, "Списки игнорирования:\n", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "Ignore Lists:\n" : "Списки игнорирования:\n", KOTO_ENT_BOLD);
         api->c_text(ctx, "• .stconfig ignore_users <add/del/clear> [ID | reply]\n");
         api->c_text(ctx, "• .stconfig ignore_chats <add/del/clear> [ID | this]\n\n");
 
-        api->c_fmt(ctx, "Дополнительно:\n", KOTO_ENT_BOLD);
-        api->c_text(ctx, "• .stconfig set_log_group [ID] — Установить группу логов\n");
-        api->c_text(ctx, "• .stconfig set_emoji <ID> | <FALLBACK> — Сменить эмодзи\n");
-        api->c_text(ctx, "• .sttwins — Панель управления твинками\n");
+        api->c_fmt(ctx, en ? "Additional:\n" : "Дополнительно:\n", KOTO_ENT_BOLD);
+        api->c_text(ctx, en ? "• .stconfig set_log_group [ID] — Set log group\n" : "• .stconfig set_log_group [ID] — Установить группу логов\n");
+        api->c_text(ctx, en ? "• .stconfig set_emoji <ID> | <FALLBACK> — Change emoji\n" : "• .stconfig set_emoji <ID> | <FALLBACK> — Сменить эмодзи\n");
+        api->c_text(ctx, en ? "• .sttwins — Twin management panel\n" : "• .sttwins — Панель управления твинками\n");
 
         send_result(ctx, api);
         return;
@@ -485,35 +496,38 @@ static void cmd_stconfig(koto_ctx* ctx, const koto_api* api) {
 
         api->c_reset(ctx);
         api->c_emoji(ctx, cfg.silent_emoji_fallback.c_str(), cfg.silent_emoji_id);
-        api->c_fmt(ctx, " Silent Tags Конфигурация\n\n", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " Silent Tags Configuration\n\n" : " Silent Tags Конфигурация\n\n", KOTO_ENT_BOLD);
+
+        const char* on_lbl = en ? "✅ Enabled" : "✅ Включено";
+        const char* off_lbl = en ? "❌ Disabled" : "❌ Выключено";
 
         int mark1 = api->c_mark(ctx);
-        api->c_fmt(ctx, "Основные настройки:\n", KOTO_ENT_BOLD);
-        api->c_text(ctx, ("• Режим Silent: " + std::string(cfg.silent ? "✅ Включено" : "❌ Выключено") + "\n").c_str());
-        api->c_text(ctx, ("• Читать Теги Ботов: " + std::string(cfg.process_bots ? "✅ Включено" : "❌ Выключено") + "\n").c_str());
-        api->c_text(ctx, ("• Читать Теги в ЛС: " + std::string(cfg.process_pm ? "✅ Включено" : "❌ Выключено") + "\n").c_str());
-        api->c_text(ctx, ("• Игнор Заблокированных: " + std::string(cfg.ignore_blocked ? "✅ Включено" : "❌ Выключено") + "\n").c_str());
+        api->c_fmt(ctx, en ? "General Settings:\n" : "Основные настройки:\n", KOTO_ENT_BOLD);
+        api->c_text(ctx, (std::string(en ? "• Silent Mode: " : "• Режим Silent: ") + (cfg.silent ? on_lbl : off_lbl) + "\n").c_str());
+        api->c_text(ctx, (std::string(en ? "• Read Bot Tags: " : "• Читать Теги Ботов: ") + (cfg.process_bots ? on_lbl : off_lbl) + "\n").c_str());
+        api->c_text(ctx, (std::string(en ? "• Read PM Tags: " : "• Читать Теги в ЛС: ") + (cfg.process_pm ? on_lbl : off_lbl) + "\n").c_str());
+        api->c_text(ctx, (std::string(en ? "• Ignore Blocked: " : "• Игнор Заблокированных: ") + (cfg.ignore_blocked ? on_lbl : off_lbl) + "\n").c_str());
         api->c_wrap(ctx, mark1, KOTO_ENT_BLOCKQUOTE, 1);
 
         api->c_text(ctx, "\n\n");
 
         int mark2 = api->c_mark(ctx);
-        api->c_fmt(ctx, "Списки игнорирования (Black Lists):\n", KOTO_ENT_BOLD);
-        api->c_text(ctx, ("• Игнор Пользователи: " + std::to_string(ignore_users.size()) + " чел.\n").c_str());
-        api->c_text(ctx, ("• Игнор Чаты: " + std::to_string(ignore_chats.size()) + " чатов\n").c_str());
+        api->c_fmt(ctx, en ? "Ignore Lists (Black Lists):\n" : "Списки игнорирования (Black Lists):\n", KOTO_ENT_BOLD);
+        api->c_text(ctx, (std::string(en ? "• Ignored Users: " : "• Игнор Пользователи: ") + std::to_string(ignore_users.size()) + (en ? " users\n" : " чел.\n")).c_str());
+        api->c_text(ctx, (std::string(en ? "• Ignored Chats: " : "• Игнор Чаты: ") + std::to_string(ignore_chats.size()) + (en ? " chats\n" : " чатов\n")).c_str());
         api->c_wrap(ctx, mark2, KOTO_ENT_BLOCKQUOTE, 1);
 
         api->c_text(ctx, "\n\n");
 
         int mark3 = api->c_mark(ctx);
-        api->c_fmt(ctx, "Дополнительно:\n", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "Additional:\n" : "Дополнительно:\n", KOTO_ENT_BOLD);
         if (cfg.log_group_id != 0) {
             std::string log_name = get_chat_title_str(ctx, api, cfg.log_group_id);
-            api->c_text(ctx, ("• Группа Лога: " + log_name + " (" + std::to_string(cfg.log_group_id) + ")\n").c_str());
+            api->c_text(ctx, (std::string(en ? "• Log Group: " : "• Группа Лога: ") + log_name + " (" + std::to_string(cfg.log_group_id) + ")\n").c_str());
         } else {
-            api->c_text(ctx, "• Группа Лога: Не установлена\n");
+            api->c_text(ctx, en ? "• Log Group: Not set\n" : "• Группа Лога: Не установлена\n");
         }
-        api->c_text(ctx, ("• Silent Эмодзи ID: " + std::to_string(cfg.silent_emoji_id) + "\n").c_str());
+        api->c_text(ctx, (std::string(en ? "• Silent Emoji ID: " : "• Silent Эмодзи ID: ") + std::to_string(cfg.silent_emoji_id) + "\n").c_str());
         api->c_text(ctx, ("• Fallback: " + cfg.silent_emoji_fallback + "\n").c_str());
         api->c_wrap(ctx, mark3, KOTO_ENT_BLOCKQUOTE, 1);
 
@@ -538,13 +552,13 @@ static void cmd_stconfig(koto_ctx* ctx, const koto_api* api) {
         if (val.empty()) {
             api->c_reset(ctx);
             api->c_emoji(ctx, "❌", ERROR_EMOJI_ID);
-            api->c_fmt(ctx, (" Укажите значение (on/off) для " + key).c_str(), KOTO_ENT_BOLD);
+            api->c_fmt(ctx, (std::string(en ? " Specify a value (on/off) for " : " Укажите значение (on/off) для ") + key).c_str(), KOTO_ENT_BOLD);
             send_result(ctx, api);
             return;
         }
         auto boolean=ascii_lower(val);
         if(boolean!="on" && boolean!="off" && boolean!="true" && boolean!="false" && boolean!="1" && boolean!="0") {
-            api->c_reset(ctx);api->c_text(ctx,"❌ Укажите on или off.");send_result(ctx,api);return;
+            api->c_reset(ctx);api->c_text(ctx, en ? "❌ Specify on or off." : "❌ Укажите on или off.");send_result(ctx,api);return;
         }
         bool b_val = (boolean == "on" || boolean == "true" || boolean == "1");
         if (key == "silent") cfg.silent = b_val;
@@ -555,7 +569,7 @@ static void cmd_stconfig(koto_ctx* ctx, const koto_api* api) {
 
         api->c_reset(ctx);
         api->c_emoji(ctx, "✅", SUCCESS_EMOJI_ID);
-        api->c_fmt(ctx, (" Параметр " + key + " установлен: " + (b_val ? "ВКЛ" : "ВЫКЛ")).c_str(), KOTO_ENT_BOLD);
+        api->c_fmt(ctx, (std::string(en ? " Setting " : " Параметр ") + key + (en ? " set to: " : " установлен: ") + (b_val ? (en ? "ON" : "ВКЛ") : (en ? "OFF" : "ВЫКЛ"))).c_str(), KOTO_ENT_BOLD);
         send_result(ctx, api);
         return;
     }
@@ -573,9 +587,9 @@ static void cmd_stconfig(koto_ctx* ctx, const koto_api* api) {
             api->c_reset(ctx);
             api->c_emoji(ctx, "📋", INFO_EMOJI_ID);
             if (key == "ignore_chats") {
-                api->c_fmt(ctx, " Список игнорируемых чатов (ignore_chats):\n\n", KOTO_ENT_BOLD);
+                api->c_fmt(ctx, en ? " Ignored chats list (ignore_chats):\n\n" : " Список игнорируемых чатов (ignore_chats):\n\n", KOTO_ENT_BOLD);
                 if (current_set.empty()) {
-                    api->c_text(ctx, "Список пуст.\n\n");
+                    api->c_text(ctx, en ? "List is empty.\n\n" : "Список пуст.\n\n");
                 } else {
                     int mark = api->c_mark(ctx);
                     int idx = 1;
@@ -588,12 +602,12 @@ static void cmd_stconfig(koto_ctx* ctx, const koto_api* api) {
                     api->c_wrap(ctx, mark, KOTO_ENT_BLOCKQUOTE, 1);
                     api->c_text(ctx, "\n\n");
                 }
-                api->c_fmt(ctx, "Команды управления:\n", KOTO_ENT_BOLD);
+                api->c_fmt(ctx, en ? "Management commands:\n" : "Команды управления:\n", KOTO_ENT_BOLD);
                 api->c_text(ctx, "• .stconfig ignore_chats add [ID | this]\n• .stconfig ignore_chats del [ID | this]\n• .stconfig ignore_chats clear");
             } else {
-                api->c_fmt(ctx, " Список игнорируемых пользователей (ignore_users):\n\n", KOTO_ENT_BOLD);
+                api->c_fmt(ctx, en ? " Ignored users list (ignore_users):\n\n" : " Список игнорируемых пользователей (ignore_users):\n\n", KOTO_ENT_BOLD);
                 if (current_set.empty()) {
-                    api->c_text(ctx, "Список пуст.\n\n");
+                    api->c_text(ctx, en ? "List is empty.\n\n" : "Список пуст.\n\n");
                 } else {
                     int mark = api->c_mark(ctx);
                     int idx = 1;
@@ -606,7 +620,7 @@ static void cmd_stconfig(koto_ctx* ctx, const koto_api* api) {
                     api->c_wrap(ctx, mark, KOTO_ENT_BLOCKQUOTE, 1);
                     api->c_text(ctx, "\n\n");
                 }
-                api->c_fmt(ctx, "Команды управления:\n", KOTO_ENT_BOLD);
+                api->c_fmt(ctx, en ? "Management commands:\n" : "Команды управления:\n", KOTO_ENT_BOLD);
                 api->c_text(ctx, "• .stconfig ignore_users add [ID | reply]\n• .stconfig ignore_users del [ID | reply]\n• .stconfig ignore_users clear");
             }
             send_result(ctx, api);
@@ -617,7 +631,7 @@ static void cmd_stconfig(koto_ctx* ctx, const koto_api* api) {
             save_id_set(ctx, api, key.c_str(), {});
             api->c_reset(ctx);
             api->c_emoji(ctx, "✅", SUCCESS_EMOJI_ID);
-            api->c_fmt(ctx, (" Список " + key + " успешно очищен.").c_str(), KOTO_ENT_BOLD);
+            api->c_fmt(ctx, (std::string(en ? " List " : " Список ") + key + (en ? " cleared successfully." : " успешно очищен.")).c_str(), KOTO_ENT_BOLD);
             send_result(ctx, api);
             return;
         }
@@ -625,7 +639,7 @@ static void cmd_stconfig(koto_ctx* ctx, const koto_api* api) {
         if (action != "add" && action != "del") {
             api->c_reset(ctx);
             api->c_emoji(ctx, "❌", ERROR_EMOJI_ID);
-            api->c_fmt(ctx, (" Неизвестное действие: \"" + action + "\". Используйте: add, del, clear или list.").c_str(), KOTO_ENT_BOLD);
+            api->c_fmt(ctx, (std::string(en ? " Unknown action: \"" : " Неизвестное действие: \"") + action + (en ? "\". Use: add, del, clear, or list." : "\". Используйте: add, del, clear или list.")).c_str(), KOTO_ENT_BOLD);
             send_result(ctx, api);
             return;
         }
@@ -649,9 +663,9 @@ static void cmd_stconfig(koto_ctx* ctx, const koto_api* api) {
             api->c_reset(ctx);
             api->c_emoji(ctx, "❌", ERROR_EMOJI_ID);
             if (key == "ignore_chats") {
-                api->c_fmt(ctx, " Укажите ID чата или используйте 'this': .stconfig ignore_chats <add/del> [ID | this]", KOTO_ENT_BOLD);
+                api->c_fmt(ctx, en ? " Specify a chat ID or use 'this': .stconfig ignore_chats <add/del> [ID | this]" : " Укажите ID чата или используйте 'this': .stconfig ignore_chats <add/del> [ID | this]", KOTO_ENT_BOLD);
             } else {
-                api->c_fmt(ctx, " Укажите ID пользователя или ответьте на его сообщение: .stconfig ignore_users <add/del> [ID | reply]", KOTO_ENT_BOLD);
+                api->c_fmt(ctx, en ? " Specify a user ID or reply to their message: .stconfig ignore_users <add/del> [ID | reply]" : " Укажите ID пользователя или ответьте на его сообщение: .stconfig ignore_users <add/del> [ID | reply]", KOTO_ENT_BOLD);
             }
             send_result(ctx, api);
             return;
@@ -661,7 +675,7 @@ static void cmd_stconfig(koto_ctx* ctx, const koto_api* api) {
         if (key == "ignore_users" && action == "add" && me != 0 && (target_id == me || std::abs(target_id) == std::abs(me))) {
             api->c_reset(ctx);
             api->c_emoji(ctx, "❌", ERROR_EMOJI_ID);
-            api->c_fmt(ctx, " Нельзя добавить самого себя в список игнорирования.", KOTO_ENT_BOLD);
+            api->c_fmt(ctx, en ? " You cannot add yourself to the ignore list." : " Нельзя добавить самого себя в список игнорирования.", KOTO_ENT_BOLD);
             send_result(ctx, api);
             return;
         }
@@ -674,21 +688,21 @@ static void cmd_stconfig(koto_ctx* ctx, const koto_api* api) {
             api->c_emoji(ctx, "✅", SUCCESS_EMOJI_ID);
             if (key == "ignore_chats") {
                 std::string chat_name = get_chat_title_str(ctx, api, target_id);
-                api->c_text(ctx, " Чат ");
+                api->c_text(ctx, en ? " Chat " : " Чат ");
                 api->c_fmt(ctx, chat_name.c_str(), KOTO_ENT_BOLD);
                 api->c_text(ctx, " (");
                 api->c_fmt(ctx, std::to_string(target_id).c_str(), KOTO_ENT_CODE);
-                api->c_text(ctx, ") добавлен в ");
+                api->c_text(ctx, en ? ") added to " : ") добавлен в ");
                 api->c_fmt(ctx, "ignore_chats", KOTO_ENT_CODE);
                 api->c_text(ctx, ".");
             } else {
                 std::string user_name = get_user_name_str(ctx, api, target_id);
-                api->c_text(ctx, " Пользователь ");
+                api->c_text(ctx, en ? " User " : " Пользователь ");
                 std::string ulink = "tg://user?id=" + std::to_string(target_id);
                 api->c_url(ctx, user_name.c_str(), ulink.c_str());
                 api->c_text(ctx, " (");
                 api->c_fmt(ctx, std::to_string(target_id).c_str(), KOTO_ENT_CODE);
-                api->c_text(ctx, ") добавлен в ");
+                api->c_text(ctx, en ? ") added to " : ") добавлен в ");
                 api->c_fmt(ctx, "ignore_users", KOTO_ENT_CODE);
                 api->c_text(ctx, ".");
             }
@@ -707,21 +721,21 @@ static void cmd_stconfig(koto_ctx* ctx, const koto_api* api) {
             api->c_emoji(ctx, "✅", SUCCESS_EMOJI_ID);
             if (key == "ignore_chats") {
                 std::string chat_name = get_chat_title_str(ctx, api, target_id);
-                api->c_text(ctx, " Чат ");
+                api->c_text(ctx, en ? " Chat " : " Чат ");
                 api->c_fmt(ctx, chat_name.c_str(), KOTO_ENT_BOLD);
                 api->c_text(ctx, " (");
                 api->c_fmt(ctx, std::to_string(target_id).c_str(), KOTO_ENT_CODE);
-                api->c_text(ctx, ") удален из ");
+                api->c_text(ctx, en ? ") removed from " : ") удален из ");
                 api->c_fmt(ctx, "ignore_chats", KOTO_ENT_CODE);
                 api->c_text(ctx, ".");
             } else {
                 std::string user_name = get_user_name_str(ctx, api, target_id);
-                api->c_text(ctx, " Пользователь ");
+                api->c_text(ctx, en ? " User " : " Пользователь ");
                 std::string ulink = "tg://user?id=" + std::to_string(target_id);
                 api->c_url(ctx, user_name.c_str(), ulink.c_str());
                 api->c_text(ctx, " (");
                 api->c_fmt(ctx, std::to_string(target_id).c_str(), KOTO_ENT_CODE);
-                api->c_text(ctx, ") удален из ");
+                api->c_text(ctx, en ? ") removed from " : ") удален из ");
                 api->c_fmt(ctx, "ignore_users", KOTO_ENT_CODE);
                 api->c_text(ctx, ".");
             }
@@ -736,7 +750,7 @@ static void cmd_stconfig(koto_ctx* ctx, const koto_api* api) {
         if (!val.empty()) {
             long long maybe_id=0;
             if(!parse_id(val,maybe_id)) {
-                api->c_reset(ctx);api->c_text(ctx,"❌ Укажите корректный ID группы логов.");send_result(ctx,api);return;
+                api->c_reset(ctx);api->c_text(ctx, en ? "❌ Specify a valid log group ID." : "❌ Укажите корректный ID группы логов.");send_result(ctx,api);return;
             }
             gid=maybe_id;
         }
@@ -746,7 +760,7 @@ static void cmd_stconfig(koto_ctx* ctx, const koto_api* api) {
         std::string gtitle = get_chat_title_str(ctx, api, gid);
         api->c_reset(ctx);
         api->c_emoji(ctx, "✅", SUCCESS_EMOJI_ID);
-        api->c_fmt(ctx, (" Группа логов установлена: " + gtitle + " (" + std::to_string(gid) + ")").c_str(), KOTO_ENT_BOLD);
+        api->c_fmt(ctx, (std::string(en ? " Log group set: " : " Группа логов установлена: ") + gtitle + " (" + std::to_string(gid) + ")").c_str(), KOTO_ENT_BOLD);
         send_result(ctx, api);
         return;
     }
@@ -757,7 +771,7 @@ static void cmd_stconfig(koto_ctx* ctx, const koto_api* api) {
         if (pipe == std::string::npos) {
             api->c_reset(ctx);
             api->c_emoji(ctx, "❌", ERROR_EMOJI_ID);
-            api->c_fmt(ctx, " Формат: .stconfig set_emoji <ID> | <FALLBACK>", KOTO_ENT_BOLD);
+            api->c_fmt(ctx, en ? " Format: .stconfig set_emoji <ID> | <FALLBACK>" : " Формат: .stconfig set_emoji <ID> | <FALLBACK>", KOTO_ENT_BOLD);
             send_result(ctx, api);
             return;
         }
@@ -772,7 +786,7 @@ static void cmd_stconfig(koto_ctx* ctx, const koto_api* api) {
 
             api->c_reset(ctx);
             api->c_emoji(ctx, "✅", SUCCESS_EMOJI_ID);
-            api->c_fmt(ctx, " Silent Эмодзи успешно обновлен.", KOTO_ENT_BOLD);
+            api->c_fmt(ctx, en ? " Silent Emoji updated successfully." : " Silent Эмодзи успешно обновлен.", KOTO_ENT_BOLD);
             send_result(ctx, api);
             return;
         }
@@ -780,7 +794,7 @@ static void cmd_stconfig(koto_ctx* ctx, const koto_api* api) {
 
     api->c_reset(ctx);
     api->c_emoji(ctx, "❌", ERROR_EMOJI_ID);
-    api->c_fmt(ctx, (" Неизвестный ключ или команда: " + key).c_str(), KOTO_ENT_BOLD);
+    api->c_fmt(ctx, (std::string(en ? " Unknown key or command: " : " Неизвестный ключ или команда: ") + key).c_str(), KOTO_ENT_BOLD);
     send_result(ctx, api);
 }
 
@@ -932,17 +946,18 @@ static int on_watch(koto_ctx* ctx, const koto_api* api) {
         if(api->read_mentions) api->read_mentions(ctx,cid);
         if(api->read_history) api->read_history(ctx,cid,mid);
     };
-    // 4. Обработка уведомления (если не silent)
-    if (!cfg.silent) {
+    bool en = koto_is_lang_en(ctx, api) != 0;
+    // 4. Обработка уведомления (если не silent; только для основы)
+    if (!cfg.silent && !is_twin) {
         api->c_reset(ctx);
         api->c_emoji(ctx, cfg.silent_emoji_fallback.c_str(), cfg.silent_emoji_id);
-        std::string action_str = is_pin_action ? "Закрепление получено." : "Тег получен.";
-        api->c_text(ctx, (" " + action_str + " Silent Tags активен...").c_str());
+        std::string action_str = is_pin_action ? (en ? "Pin received." : "Закрепление получено.") : (en ? "Tag received." : "Тег получен.");
+        api->c_text(ctx, (" " + action_str + (en ? " Silent Tags active..." : " Silent Tags активен...")).c_str());
         api->c_send(ctx, cid, 0);
     }
 
-    // 5. Отправка подробного лога в группу логов
-    if (cfg.log_group_id != 0) {
+    // 5. Отправка подробного лога в группу логов (только для основы; твинки лишь тихо читают)
+    if (!is_twin && cfg.log_group_id != 0) {
         long long mid = api->msg_id ? api->msg_id(ctx) : 0;
         std::string chat_link = build_chat_message_link(cid, mid);
         std::string sender_name = get_user_name_str(ctx, api, sid);
@@ -951,23 +966,23 @@ static int on_watch(koto_ctx* ctx, const koto_api* api) {
         api->c_reset(ctx);
         api->c_emoji(ctx, cfg.silent_emoji_fallback.c_str(), cfg.silent_emoji_id);
         if (is_pin_action) {
-            api->c_text(ctx, " Silent Tags: Закрепление в чате ");
+            api->c_text(ctx, en ? " Silent Tags: Pin in chat " : " Silent Tags: Закрепление в чате ");
             api->c_fmt(ctx, chat_name.c_str(), KOTO_ENT_BOLD);
             api->c_fmt(ctx, (" (" + std::to_string(cid) + ")").c_str(), KOTO_ENT_CODE);
             if (is_twin) {
                 api->c_text(ctx, " [");
-                api->c_text(ctx, ("👤 Твинк: " + (twin_name.empty() ? std::to_string(me) : twin_name)).c_str());
+                api->c_text(ctx, (std::string(en ? "👤 Twin: " : "👤 Твинк: ") + (twin_name.empty() ? std::to_string(me) : twin_name)).c_str());
                 api->c_text(ctx, "]");
             }
         } else {
-            api->c_text(ctx, " Вас упомянули в ");
+            api->c_text(ctx, en ? " You were mentioned in " : " Вас упомянули в ");
             api->c_fmt(ctx, chat_name.c_str(), KOTO_ENT_BOLD);
-            api->c_text(ctx, " пользователем ");
+            api->c_text(ctx, en ? " by " : " пользователем ");
             std::string user_link = "tg://user?id=" + std::to_string(sid);
             api->c_url(ctx, sender_name.c_str(), user_link.c_str());
             if (is_twin) {
                 api->c_text(ctx, " [");
-                api->c_text(ctx, ("👤 Твинк: " + (twin_name.empty() ? std::to_string(me) : twin_name)).c_str());
+                api->c_text(ctx, (std::string(en ? "👤 Twin: " : "👤 Твинк: ") + (twin_name.empty() ? std::to_string(me) : twin_name)).c_str());
                 api->c_text(ctx, "]");
             }
         }
@@ -977,12 +992,12 @@ static int on_watch(koto_ctx* ctx, const koto_api* api) {
         std::string preview_text = preview(raw_txt ? raw_txt : "");
 
         int qmark = api->c_mark(ctx);
-        api->c_fmt(ctx, "Сообщение:", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "Message:" : "Сообщение:", KOTO_ENT_BOLD);
         api->c_fmt(ctx, ("\n" + preview_text).c_str(), KOTO_ENT_CODE);
         api->c_wrap(ctx, qmark, KOTO_ENT_BLOCKQUOTE, 1);
 
         api->c_text(ctx, "\n\n");
-        api->c_url(ctx, "➡️ Перейти к сообщению", chat_link.c_str());
+        api->c_url(ctx, en ? "➡️ Go to message" : "➡️ Перейти к сообщению", chat_link.c_str());
 
         api->c_send(ctx, cfg.log_group_id, 0);
     }
@@ -999,6 +1014,7 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
     const char* raw_data = api->cb_data ? api->cb_data(ctx) : nullptr;
     if (!raw_data || (strncmp(raw_data, "sttwins_", 8) != 0 && strncmp(raw_data, "stag_", 5) != 0 && strcmp(raw_data, "close_panel") != 0)) return;
 
+    bool en = koto_is_lang_en(ctx, api) != 0;
     long long sender = api->sender_id ? api->sender_id(ctx) : 0;
     long long me = api->get_me ? api->get_me(ctx) : 0;
 
@@ -1008,7 +1024,7 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
     }
 
     if (!allowed) {
-        if (api->cb_answer) api->cb_answer(ctx, "⛔ Эта панель только для владельца!", 1);
+        if (api->cb_answer) api->cb_answer(ctx, en ? "⛔ This panel is for the owner only!" : "⛔ Эта панель только для владельца!", 1);
         return;
     }
 
@@ -1016,9 +1032,9 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
 
     if (data == "close_panel") {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "Панель закрыта.", KOTO_ENT_ITALIC);
+        api->c_fmt(ctx, en ? "Panel closed." : "Панель закрыта.", KOTO_ENT_ITALIC);
         api->c_edit_message(ctx, api->chat_id(ctx), api->cb_message_id(ctx), 0);
-        if (api->cb_answer) api->cb_answer(ctx, "Панель закрыта.", 0);
+        if (api->cb_answer) api->cb_answer(ctx, en ? "Panel closed." : "Панель закрыта.", 0);
         return;
     }
 
@@ -1038,7 +1054,7 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
             long long uid=0;auto twins=list_twins(ctx,api);
             bool known=parse_id(tw_key,uid) && std::any_of(twins.begin(),twins.end(),[&](const Twin& item){return item.uid==uid;});
             if(!known || (new_mode!="off" && new_mode!="semi" && new_mode!="all")) {
-                if(api->cb_answer) api->cb_answer(ctx,"❌ Твин или режим не найден.",1);
+                if(api->cb_answer) api->cb_answer(ctx, en ? "❌ Twin or mode not found." : "❌ Твин или режим не найден.",1);
                 return;
             }
             auto modes = load_twin_modes(ctx, api);
@@ -1047,7 +1063,7 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
 
             build_sttwins_panel(ctx, api);
             api->c_edit_message(ctx, api->chat_id(ctx), api->cb_message_id(ctx), 0);
-            if (api->cb_answer) api->cb_answer(ctx, ("Режим обновлен: " + get_twin_mode_label(new_mode)).c_str(), 0);
+            if (api->cb_answer) api->cb_answer(ctx, (std::string(en ? "Mode updated: " : "Режим обновлен: ") + get_twin_mode_label(new_mode, en)).c_str(), 0);
         }
         return;
     }
@@ -1059,21 +1075,21 @@ static const koto_command COMMANDS[] = {
         "stags",
         &cmd_stags,
         KOTO_LEVEL_OWNER,
-        "Включить или выключить модуль Silent Tags.",
+        "[ru] Включить или выключить модуль Silent Tags. [en] Enable or disable Silent Tags.",
         "<on/off>"
     },
     {
         "stconfig",
         &cmd_stconfig,
         KOTO_LEVEL_OWNER,
-        "Просмотр и детальная настройка модуля Silent Tags.",
+        "[ru] Просмотр и детальная настройка модуля Silent Tags. [en] View and configure Silent Tags settings.",
         "[help/key] [value]"
     },
     {
         "sttwins",
         &cmd_sttwins,
         KOTO_LEVEL_OWNER,
-        "Инлайн-панель управления режимами твинков для Silent Tags.",
+        "[ru] Инлайн-панель управления режимами твинков для Silent Tags. [en] Inline panel to manage twin modes for Silent Tags.",
         nullptr
     }
 };
@@ -1081,42 +1097,42 @@ static const koto_command COMMANDS[] = {
 static const koto_setting_field SETTINGS[] = {
     {
         "enabled",
-        "Включить Silent Tags",
+        "[ru] Включить Silent Tags [en] Enable Silent Tags",
         KOTO_FIELD_BOOL,
         "0",
         nullptr
     },
     {
         "silent",
-        "Тихий режим (без временного сообщения в чате)",
+        "[ru] Тихий режим (без временного сообщения в чате) [en] Silent mode (no temporary message in chat)",
         KOTO_FIELD_BOOL,
         "0",
         nullptr
     },
     {
         "process_bots",
-        "Обрабатывать упоминания от ботов",
+        "[ru] Обрабатывать упоминания от ботов [en] Process mentions from bots",
         KOTO_FIELD_BOOL,
         "1",
         nullptr
     },
     {
         "process_pm",
-        "Обрабатывать теги в личных сообщениях (ЛС)",
+        "[ru] Обрабатывать теги в личных сообщениях (ЛС) [en] Process tags in private messages (PM)",
         KOTO_FIELD_BOOL,
         "0",
         nullptr
     },
     {
         "ignore_blocked",
-        "Игнорировать заблокированных пользователей",
+        "[ru] Игнорировать заблокированных пользователей [en] Ignore blocked users",
         KOTO_FIELD_BOOL,
         "0",
         nullptr
     },
     {
         "log_group_id",
-        "ID группы для логов упоминаний",
+        "[ru] ID группы для логов упоминаний [en] Log group ID for mentions",
         KOTO_FIELD_STR,
         "0",
         nullptr
@@ -1130,8 +1146,8 @@ static const koto_setting_field SETTINGS[] = {
 static const koto_module MODULE = {
     KOTO_MODULE_ABI,
     "stags",
-    "Модуль Silent Tags (Тихие теги): перехват упоминаний и закреплений с отправкой логов и поддержкой твинков (C++ ABI 3).",
-    "2.10.0", 60,
+    "[ru] Модуль Silent Tags (Тихие теги): перехват упоминаний и закреплений с отправкой логов и поддержкой твинков (C++ ABI 3). [en] Silent Tags: intercept mentions and pins with log forwarding and twin support (C++ ABI 3).",
+    "2.10.1", 60,
     KOTO_MOD_TWINS,
     COMMANDS,
     sizeof(COMMANDS) / sizeof(COMMANDS[0]),

@@ -108,6 +108,7 @@ static void collect_users_from_history_json(const std::string& json, long long m
 // ── .lsall ──────────────────────────────────────────────────────────────────
 static void cmd_lsall(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    const bool en = koto_is_lang_en(ctx, api) != 0;
 
     long long cid = api->chat_id(ctx);
     long long me_id = api->get_me ? api->get_me(ctx) : 0;
@@ -116,14 +117,14 @@ static void cmd_lsall(koto_ctx* ctx, const koto_api* api) {
     if (chat_type != KOTO_CHAT_GROUP && chat_type != KOTO_CHAT_CHANNEL) {
         api->c_reset(ctx);
         api->c_emoji(ctx, "❌", ERROR_EMOJI_ID);
-        api->c_fmt(ctx, " Эта команда работает только в группах и супергруппах.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " This command works only in groups and supergroups." : " Эта команда работает только в группах и супергруппах.", KOTO_ENT_BOLD);
         send_result(ctx, api);
         return;
     }
 
     // Сообщение о сборе аудитории
     api->c_reset(ctx);
-    api->c_text(ctx, "⏳ Собираю аудиторию для рассылки...");
+    api->c_text(ctx, en ? "⏳ Collecting recipients for broadcast..." : "⏳ Собираю аудиторию для рассылки...");
     send_result(ctx, api);
 
     // Извлекаем аргументы
@@ -155,7 +156,9 @@ static void cmd_lsall(koto_ctx* ctx, const koto_api* api) {
 
     if (target_users.empty()) {
         api->c_reset(ctx);
-        api->c_text(ctx, "🤷‍♂️ Некому отправлять сообщение (участники не найдены в недавней истории чата).");
+        api->c_text(ctx, en
+            ? "🤷‍♂️ Nobody to message (no members found in recent chat history)."
+            : "🤷‍♂️ Некому отправлять сообщение (участники не найдены в недавней истории чата).");
         send_result(ctx, api);
         return;
     }
@@ -164,7 +167,9 @@ static void cmd_lsall(koto_ctx* ctx, const koto_api* api) {
     if (custom_text.empty() && reply_id == 0 && rep_text_str.empty()) {
         api->c_reset(ctx);
         api->c_emoji(ctx, "❌", ERROR_EMOJI_ID);
-        api->c_fmt(ctx, " Ошибка: Укажи текст команды или сделай реплай на готовое сообщение.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en
+            ? " Error: Specify message text or reply to a message."
+            : " Ошибка: Укажи текст команды или сделай реплай на готовое сообщение.", KOTO_ENT_BOLD);
         send_result(ctx, api);
         return;
     }
@@ -276,9 +281,9 @@ static void cmd_lsall(koto_ctx* ctx, const koto_api* api) {
     // Отчет о завершении рассылки
     api->c_reset(ctx);
     api->c_emoji(ctx, "✅", SUCCESS_EMOJI_ID);
-    api->c_fmt(ctx, " Рассылка завершена!\n", KOTO_ENT_BOLD);
-    api->c_fmt(ctx, ("Отправлено: " + std::to_string(sent_count) + "\n").c_str(), KOTO_ENT_BOLD);
-    api->c_fmt(ctx, ("Ошибок (ЛС закрыта/блок): " + std::to_string(error_count)).c_str(), KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? " Broadcast completed!\n" : " Рассылка завершена!\n", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, ((en ? "Sent: " : "Отправлено: ") + std::to_string(sent_count) + "\n").c_str(), KOTO_ENT_BOLD);
+    api->c_fmt(ctx, ((en ? "Errors (PM closed/blocked): " : "Ошибок (ЛС закрыта/блок): ") + std::to_string(error_count)).c_str(), KOTO_ENT_BOLD);
     send_result(ctx, api);
 }
 
@@ -292,15 +297,15 @@ static const koto_command COMMANDS[] = {
         "lsall",
         &cmd_lsall,
         KOTO_LEVEL_TRUSTED,
-        "Рассылка сообщений участникам чата в ЛС.",
-        "<текст / реплай на сообщение>"
+        "[ru] Рассылка сообщений участникам чата в ЛС. [en] Broadcast a message to chat members via PM.",
+        "<text / reply>"
     }
 };
 
 static const koto_setting_field SETTINGS[] = {
     {
         "delay_sec",
-        "Задержка между отправками в ЛС (сек)",
+        "[ru] Задержка между отправками в ЛС (сек) [en] Delay between PM sends (sec)",
         KOTO_FIELD_INT,
         "1",
         nullptr
@@ -310,7 +315,7 @@ static const koto_setting_field SETTINGS[] = {
 static const koto_module MODULE = {
     KOTO_MODULE_ABI,
     "mass_notifier",
-    "Модуль для рассылки сообщений участникам чата в ЛС (C++ ABI 3).",
+    "[ru] Модуль для рассылки сообщений участникам чата в ЛС (C++ ABI 3). [en] Broadcast messages to chat members via PM (C++ ABI 3).",
     "1.1.0", 60,
     0,
     COMMANDS,

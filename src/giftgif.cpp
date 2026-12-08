@@ -266,12 +266,12 @@ static void respond(koto_ctx* ctx, const koto_api* api) {
     else api->c_edit(ctx, 0);
 }
 
-static std::string human_size(uint64_t bytes) {
+static std::string human_size(uint64_t bytes, bool en = false) {
     char buf[64];
     if (bytes >= 950ULL * 1024ULL) {
-        std::snprintf(buf, sizeof(buf), "%.1f МБ", static_cast<double>(bytes) / (1024.0 * 1024.0));
+        std::snprintf(buf, sizeof(buf), en ? "%.1f MB" : "%.1f МБ", static_cast<double>(bytes) / (1024.0 * 1024.0));
     } else {
-        std::snprintf(buf, sizeof(buf), "%.0f КБ", static_cast<double>(bytes) / 1024.0);
+        std::snprintf(buf, sizeof(buf), en ? "%.0f KB" : "%.0f КБ", static_cast<double>(bytes) / 1024.0);
     }
     return buf;
 }
@@ -425,7 +425,7 @@ static std::string resolve_slug(const std::string& raw) {
     return s;
 }
 
-static bool parse_card_html(const std::string& html, const std::string& slug, Card& out, std::string& err) {
+static bool parse_card_html(const std::string& html, const std::string& slug, Card& out, std::string& err, bool en = false) {
     out = Card{};
     out.slug = slug;
 
@@ -437,7 +437,7 @@ static bool parse_card_html(const std::string& html, const std::string& slug, Ca
     } else if (std::regex_search(html, m, re_tgs2)) {
         out.tgs_url = html_unescape(m[1].str());
     } else {
-        err = "на странице нет анимации подарка (.tgs)";
+        err = en ? "no gift animation (.tgs) on page" : "на странице нет анимации подарка (.tgs)";
         return false;
     }
 
@@ -482,16 +482,17 @@ static bool parse_card_html(const std::string& html, const std::string& slug, Ca
 
 static bool load_card_assets(koto_ctx* ctx, const koto_api* api, const std::string& raw,
                              Card& card, std::string& lottie_json, GrayImage& pattern_alpha, std::string& err) {
+    bool en = koto_is_lang_en(ctx, api) != 0;
     std::string slug = resolve_slug(raw);
-    if (slug.empty()) { err = "пустой слаг подарка"; return false; }
+    if (slug.empty()) { err = en ? "empty gift slug" : "пустой слаг подарка"; return false; }
 
     bool parsed = false;
-    std::string last_err = "не удалось загрузить страницу подарка";
+    std::string last_err = en ? "failed to load gift page" : "не удалось загрузить страницу подарка";
     for (int attempt = 0; attempt < 4; ++attempt) {
         std::vector<uint8_t> html_bytes;
         if (fetch_bytes(ctx, api, "https://t.me/nft/" + slug, UA_POOL[attempt % 3], html_bytes, 1024 * 1024)) {
             std::string html(reinterpret_cast<const char*>(html_bytes.data()), html_bytes.size());
-            if (parse_card_html(html, slug, card, last_err)) {
+            if (parse_card_html(html, slug, card, last_err, en)) {
                 parsed = true;
                 break;
             }
@@ -503,13 +504,13 @@ static bool load_card_assets(koto_ctx* ctx, const koto_api* api, const std::stri
     // Скачиваем и распаковываем .tgs (gzip)
     std::vector<uint8_t> tgs;
     if (!fetch_bytes(ctx, api, card.tgs_url, UA_POOL[0], tgs, 4 * 1024 * 1024)) {
-        err = "не удалось скачать .tgs анимацию";
+        err = en ? "failed to download .tgs animation" : "не удалось скачать .tgs анимацию";
         return false;
     }
     if (tgs.size() >= 2 && tgs[0] == 0x1f && tgs[1] == 0x8b) {
         std::vector<uint8_t> raw_json;
         if (!zlib_decompress_buf(tgs.data(), tgs.size(), raw_json, 16 + MAX_WBITS)) {
-            err = "ошибка распаковки .tgs (gzip)";
+            err = en ? "failed to decompress .tgs (gzip)" : "ошибка распаковки .tgs (gzip)";
             return false;
         }
         lottie_json.assign(reinterpret_cast<const char*>(raw_json.data()), raw_json.size());
@@ -977,7 +978,7 @@ static int choose_frame_step(int source_fps, int req_fps) {
     return source_fps / best;
 }
 
-static bool prepare_lottie(const std::string& lottie_raw, int req_fps, PreparedLottie& out, std::string& err) {
+static bool prepare_lottie(const std::string& lottie_raw, int req_fps, PreparedLottie& out, std::string& err, bool en = false) {
     try {
         json data = json::parse(lottie_raw);
         int orig_w = data.value("w", 512);
@@ -1018,7 +1019,7 @@ static bool prepare_lottie(const std::string& lottie_raw, int req_fps, PreparedL
         std::string key = "gg_" + std::to_string(++s_anim_seq);
         out.anim = lottie_animation_from_data(dumped.c_str(), key.c_str(), "");
         if (!out.anim) {
-            err = "rlottie не смог загрузить анимацию";
+            err = en ? "rlottie failed to load animation" : "rlottie не смог загрузить анимацию";
             return false;
         }
         out.ip = static_cast<int>(data.value("ip", 0.0));
@@ -1029,7 +1030,7 @@ static bool prepare_lottie(const std::string& lottie_raw, int req_fps, PreparedL
         out.ratio = static_cast<float>(new_w) / static_cast<float>(std::max(1, orig_w));
         return true;
     } catch (const std::exception& e) {
-        err = std::string("ошибка JSON анимации: ") + e.what();
+        err = std::string(en ? "animation JSON error: " : "ошибка JSON анимации: ") + e.what();
         return false;
     }
 }
@@ -1551,6 +1552,7 @@ static bool render_single_card(koto_ctx* ctx, const koto_api* api,
                                bool show_footer, const std::string& card_caption,
                                const std::string& out_path, std::string& actual_path,
                                std::string& err) {
+    bool en = koto_is_lang_en(ctx, api) != 0;
     Card card;
     std::string lottie_json;
     GrayImage pat;
@@ -1559,7 +1561,7 @@ static bool render_single_card(koto_ctx* ctx, const koto_api* api,
     card.caption = card_caption;
 
     PreparedLottie pl;
-    if (!prepare_lottie(lottie_json, req_fps, pl, err)) return false;
+    if (!prepare_lottie(lottie_json, req_fps, pl, err, en)) return false;
     int eff_fps = std::max(1, pl.source_fps / pl.step);
 
     int tile_side = show_footer ? static_cast<int>(size * TILE_WIDTH) : size;
@@ -1589,7 +1591,7 @@ static bool render_single_card(koto_ctx* ctx, const koto_api* api,
     bool want_mp4 = true;
     FrameSink sink;
     if (!sink.open(actual_path, want_mp4, out_w, out_h, eff_fps)) {
-        err = "не удалось инициализировать кодировщик видео/GIF";
+        err = en ? "failed to initialize video/GIF encoder" : "не удалось инициализировать кодировщик видео/GIF";
         return false;
     }
 
@@ -1603,12 +1605,12 @@ static bool render_single_card(koto_ctx* ctx, const koto_api* api,
         frame_img.px = base.px;
         composite_premul_bgra(frame_img, lottie_buf.data(), frame_side, frame_side, mx, my);
         if (!sink.write(frame_img)) {
-            err = "сбой кодирования кадра";
+            err = en ? "frame encoding failed" : "сбой кодирования кадра";
             return false;
         }
     }
     if (!sink.finish()) {
-        err = "сбой финализации файла";
+        err = en ? "file finalization failed" : "сбой финализации файла";
         return false;
     }
     return true;
@@ -1620,6 +1622,7 @@ static bool render_grid_card(koto_ctx* ctx, const koto_api* api,
                              bool show_footer, const std::string& card_caption,
                              std::string& out_path, std::vector<std::string>& skipped,
                              std::string& err) {
+    bool en = koto_is_lang_en(ctx, api) != 0;
     struct GridItem {
         Card card;
         GrayImage pat;
@@ -1632,7 +1635,7 @@ static bool render_grid_card(koto_ctx* ctx, const koto_api* api,
         GridItem gi;
         std::string ljson, lerr;
         if (!load_card_assets(ctx, api, refs[i], gi.card, ljson, gi.pat, lerr) ||
-            !prepare_lottie(ljson, req_fps, gi.pl, lerr)) {
+            !prepare_lottie(ljson, req_fps, gi.pl, lerr, en)) {
             skipped.push_back(refs[i] + " (" + lerr + ")");
             continue;
         }
@@ -1640,7 +1643,7 @@ static bool render_grid_card(koto_ctx* ctx, const koto_api* api,
         gi.card.caption = card_caption;
         items.push_back(std::move(gi));
     }
-    if (items.empty()) { err = "ни один подарок не удалось загрузить"; return false; }
+    if (items.empty()) { err = en ? "failed to load any gift" : "ни один подарок не удалось загрузить"; return false; }
 
     int count = static_cast<int>(items.size());
     int cols = (count == 1) ? 1 : static_cast<int>(std::ceil(std::sqrt(static_cast<double>(count))));
@@ -1678,7 +1681,7 @@ static bool render_grid_card(koto_ctx* ctx, const koto_api* api,
 
     FrameSink sink;
     if (!sink.open(out_path, true, out_w, out_h, eff_fps)) {
-        err = "не удалось инициализировать кодировщик сетки";
+        err = en ? "failed to initialize grid encoder" : "не удалось инициализировать кодировщик сетки";
         return false;
     }
 
@@ -1700,12 +1703,12 @@ static bool render_grid_card(koto_ctx* ctx, const koto_api* api,
             composite_premul_bgra(frame_img, lbuf.data(), fside, fside, mx, my);
         }
         if (!sink.write(frame_img)) {
-            err = "сбой кодирования кадра сетки";
+            err = en ? "grid frame encoding failed" : "сбой кодирования кадра сетки";
             return false;
         }
     }
     if (!sink.finish()) {
-        err = "сбой финализации файла сетки";
+        err = en ? "grid file finalization failed" : "сбой финализации файла сетки";
         return false;
     }
     return true;
@@ -1862,6 +1865,7 @@ static void prune_cache_dir(const std::string& dir, int cache_minutes) {
 // ── Команды модуля ───────────────────────────────────────────────────────────
 
 static void send_status(koto_ctx* ctx, const koto_api* api) {
+    bool en = koto_is_lang_en(ctx, api) != 0;
     std::string pfx = get_prefix(ctx, api);
     std::string fmt = normalize_fmt(get_cfg_str(ctx, api, "format", "gif"));
     int sz = get_cfg_int(ctx, api, "size", 512, CARD_SIZE_MIN, CARD_SIZE_MAX);
@@ -1883,101 +1887,103 @@ static void send_status(koto_ctx* ctx, const koto_api* api) {
 #else
     api->c_text(ctx, "rlottie: ✅ · GIF89a: ✅ · libwebp: ✅\n\n");
 #endif
-    api->c_fmt(ctx, "Команды:\n", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? "Commands:\n" : "Команды:\n", KOTO_ENT_BOLD);
     api->c_text(ctx, "• ");
     api->c_fmt(ctx, (pfx + "gif t.me/nft/gingercookie-89402").c_str(), KOTO_ENT_CODE);
-    api->c_text(ctx, " — карточка по ссылке или слагам\n• ");
-    api->c_fmt(ctx, (pfx + "gif 512 видео").c_str(), KOTO_ENT_CODE);
+    api->c_text(ctx, en ? " — card by link or slug\n• " : " — карточка по ссылке или слагам\n• ");
+    api->c_fmt(ctx, (pfx + (en ? "gif 512 video" : "gif 512 видео")).c_str(), KOTO_ENT_CODE);
     api->c_text(ctx, " / ");
     api->c_fmt(ctx, (pfx + "gif gif").c_str(), KOTO_ENT_CODE);
-    api->c_text(ctx, " — размер и формат\n• ");
-    api->c_fmt(ctx, (pfx + "gif сетка <ссылки>").c_str(), KOTO_ENT_CODE);
-    api->c_text(ctx, " — сетка до 9 подарков\n• ");
-    api->c_fmt(ctx, (pfx + "gifttext С Новым годом! 🎄").c_str(), KOTO_ENT_CODE);
-    api->c_text(ctx, " — своя подпись\n• ");
+    api->c_text(ctx, en ? " — size and format\n• " : " — размер и формат\n• ");
+    api->c_fmt(ctx, (pfx + (en ? "gif grid <links>" : "gif сетка <ссылки>")).c_str(), KOTO_ENT_CODE);
+    api->c_text(ctx, en ? " — grid up to 9 gifts\n• " : " — сетка до 9 подарков\n• ");
+    api->c_fmt(ctx, (pfx + (en ? "gifttext Happy New Year! 🎄" : "gifttext С Новым годом! 🎄")).c_str(), KOTO_ENT_CODE);
+    api->c_text(ctx, en ? " — custom caption\n• " : " — своя подпись\n• ");
     api->c_fmt(ctx, (pfx + "gifhelp").c_str(), KOTO_ENT_CODE);
-    api->c_text(ctx, " — полная справка\n\n");
-    api->c_fmt(ctx, "Подпись: ", KOTO_ENT_BOLD);
+    api->c_text(ctx, en ? " — full help\n\n" : " — полная справка\n\n");
+    api->c_fmt(ctx, en ? "Caption: " : "Подпись: ", KOTO_ENT_BOLD);
     api->c_text(ctx, (cap.empty() ? "—" : cap).c_str());
-    api->c_text(ctx, (std::string(" · на карточке: ") + (card_cap ? "да" : "нет")
-                      + " · под файлом: " + (file_cap ? "да" : "нет") + "\n").c_str());
-    api->c_fmt(ctx, "Узор: ", KOTO_ENT_BOLD);
+    api->c_text(ctx, (std::string(en ? " · on card: " : " · на карточке: ") + (card_cap ? (en ? "yes" : "да") : (en ? "no" : "нет"))
+                      + (en ? " · under file: " : " · под файлом: ") + (file_cap ? (en ? "yes" : "да") : (en ? "no" : "нет")) + "\n").c_str());
+    api->c_fmt(ctx, en ? "Pattern: " : "Узор: ", KOTO_ENT_BOLD);
     api->c_text(ctx, (std::to_string(pat) + "% · ").c_str());
-    api->c_fmt(ctx, "Версия: ", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? "Version: " : "Версия: ", KOTO_ENT_BOLD);
     api->c_fmt(ctx, MOD_VERSION, KOTO_ENT_CODE);
     respond(ctx, api);
 }
 
 static void cmd_gifhelp(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
     std::string pfx = get_prefix(ctx, api);
     api->c_reset(ctx);
     api->c_emoji(ctx, "💎", EMO_DIAMOND);
     api->c_text(ctx, " ");
     api->c_fmt(ctx, "GiftGif", KOTO_ENT_BOLD);
-    api->c_text(ctx, " — подарок Telegram в анимированную карточку MP4 / GIF\n\n");
+    api->c_text(ctx, en ? " — turn a Telegram gift into an animated MP4 / GIF card\n\n" : " — подарок Telegram в анимированную карточку MP4 / GIF\n\n");
 
     api->c_emoji(ctx, "✨", EMO_SPARKLES);
     api->c_text(ctx, " ");
-    api->c_fmt(ctx, "Одна карточка\n", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? "Single card\n" : "Одна карточка\n", KOTO_ENT_BOLD);
     api->c_fmt(ctx, (pfx + "gif").c_str(), KOTO_ENT_CODE);
-    api->c_text(ctx, " — реплаем на сообщение со ссылкой на подарок\n");
+    api->c_text(ctx, en ? " — reply to a message with a gift link\n" : " — реплаем на сообщение со ссылкой на подарок\n");
     api->c_fmt(ctx, (pfx + "gif t.me/nft/gingercookie-89402").c_str(), KOTO_ENT_CODE);
-    api->c_text(ctx, " — по ссылке\n");
+    api->c_text(ctx, en ? " — by link\n" : " — по ссылке\n");
     api->c_fmt(ctx, (pfx + "gif gingercookie-89402").c_str(), KOTO_ENT_CODE);
-    api->c_text(ctx, " — по слагу\n\n");
+    api->c_text(ctx, en ? " — by slug\n\n" : " — по слагу\n\n");
 
     api->c_emoji(ctx, "⚡", EMO_BOLT);
     api->c_text(ctx, " ");
-    api->c_fmt(ctx, "Размер и формат в команде\n", KOTO_ENT_BOLD);
-    api->c_fmt(ctx, (pfx + "gif видео").c_str(), KOTO_ENT_CODE);
+    api->c_fmt(ctx, en ? "Size and format in command\n" : "Размер и формат в команде\n", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, (pfx + (en ? "gif video" : "gif видео")).c_str(), KOTO_ENT_CODE);
     api->c_text(ctx, " / ");
     api->c_fmt(ctx, (pfx + "gif mp4").c_str(), KOTO_ENT_CODE);
-    api->c_text(ctx, " — видео MP4\n");
+    api->c_text(ctx, en ? " — MP4 video\n" : " — видео MP4\n");
     api->c_fmt(ctx, (pfx + "gif gif").c_str(), KOTO_ENT_CODE);
-    api->c_text(ctx, " — анимация (GIF с автоплеем)\n");
+    api->c_text(ctx, en ? " — animation (auto-playing GIF)\n" : " — анимация (GIF с автоплеем)\n");
     api->c_fmt(ctx, (pfx + "gif 512").c_str(), KOTO_ENT_CODE);
-    api->c_text(ctx, " — сторона: 256 / 512 / 768 / 1024 (до 1536)\n\n");
+    api->c_text(ctx, en ? " — side length: 256 / 512 / 768 / 1024 (up to 1536)\n\n" : " — сторона: 256 / 512 / 768 / 1024 (до 1536)\n\n");
 
     api->c_emoji(ctx, "📚", EMO_BOOK);
     api->c_text(ctx, " ");
-    api->c_fmt(ctx, "Своя подпись под карточкой\n", KOTO_ENT_BOLD);
-    api->c_fmt(ctx, (pfx + "gifttext С Новым годом! 🎄").c_str(), KOTO_ENT_CODE);
-    api->c_text(ctx, " — задать текст\n");
-    api->c_fmt(ctx, (pfx + "gifttext убрать").c_str(), KOTO_ENT_CODE);
-    api->c_text(ctx, " — очистить\n\n");
+    api->c_fmt(ctx, en ? "Custom caption under card\n" : "Своя подпись под карточкой\n", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, (pfx + (en ? "gifttext Happy New Year! 🎄" : "gifttext С Новым годом! 🎄")).c_str(), KOTO_ENT_CODE);
+    api->c_text(ctx, en ? " — set text\n" : " — задать текст\n");
+    api->c_fmt(ctx, (pfx + (en ? "gifttext clear" : "gifttext убрать")).c_str(), KOTO_ENT_CODE);
+    api->c_text(ctx, en ? " — clear\n\n" : " — очистить\n\n");
 
     api->c_emoji(ctx, "📊", EMO_CHART);
     api->c_text(ctx, " ");
-    api->c_fmt(ctx, "Пачка и сетка\n", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? "Batch and grid\n" : "Пачка и сетка\n", KOTO_ENT_BOLD);
     api->c_fmt(ctx, (pfx + "gif t.me/nft/x-1 t.me/nft/y-2").c_str(), KOTO_ENT_CODE);
-    api->c_text(ctx, " — до 10 карточек подряд\n");
-    api->c_fmt(ctx, (pfx + "gif сетка t.me/nft/x-1 t.me/nft/y-2").c_str(), KOTO_ENT_CODE);
-    api->c_text(ctx, " — до 9 плиток в одном видео\n\n");
+    api->c_text(ctx, en ? " — up to 10 cards in a row\n" : " — до 10 карточек подряд\n");
+    api->c_fmt(ctx, (pfx + (en ? "gif grid t.me/nft/x-1 t.me/nft/y-2" : "gif сетка t.me/nft/x-1 t.me/nft/y-2")).c_str(), KOTO_ENT_CODE);
+    api->c_text(ctx, en ? " — up to 9 tiles in one video\n\n" : " — до 9 плиток в одном видео\n\n");
 
     api->c_emoji(ctx, "⚙️", EMO_GEAR);
     api->c_text(ctx, " ");
-    api->c_fmt(ctx, "Настройки в .cfg giftgif:\n", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? "Settings in .cfg giftgif:\n" : "Настройки в .cfg giftgif:\n", KOTO_ENT_BOLD);
     api->c_text(ctx, "format, size, fps, pattern, footer, card_caption, file_caption, cache_minutes");
     respond(ctx, api);
 }
 
 static void cmd_gifttext(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
     std::string raw = koto_utils::trim(api->cmd_args ? (api->cmd_args(ctx) ? api->cmd_args(ctx) : "") : "");
     std::string low = to_lower_utf8_ru(raw);
 
     if (raw.empty() || low == "сброс" || low == "убрать" || low == "clear" || low == "-") {
         api->db_set(ctx, "caption", "");
         api->c_reset(ctx);
-        api->c_text(ctx, "🧹 Свой текст убран — будет только название и номер.");
+        api->c_text(ctx, en ? "🧹 Custom caption cleared — only name and number will be shown." : "🧹 Свой текст убран — будет только название и номер.");
         respond(ctx, api);
         return;
     }
     if (raw.size() > 400) {
         api->c_reset(ctx);
         api->c_emoji(ctx, "❌", EMO_CROSS);
-        api->c_text(ctx, " Слишком длинный текст (максимум 200 символов).");
+        api->c_text(ctx, en ? " Text is too long (maximum 200 characters)." : " Слишком длинный текст (максимум 200 символов).");
         respond(ctx, api);
         return;
     }
@@ -1986,23 +1992,24 @@ static void cmd_gifttext(koto_ctx* ctx, const koto_api* api) {
 
     bool on_card = get_cfg_bool(ctx, api, "card_caption", true);
     bool in_file = get_cfg_bool(ctx, api, "file_caption", false);
-    const char* where = (on_card && in_file) ? "на карточке и под файлом"
-                        : on_card ? "на карточке"
-                        : in_file ? "под файлом"
-                        : "нигде (card_caption и file_caption выключены)";
+    const char* where = (on_card && in_file) ? (en ? "on the card and under the file" : "на карточке и под файлом")
+                        : on_card ? (en ? "on the card" : "на карточке")
+                        : in_file ? (en ? "under the file" : "под файлом")
+                        : (en ? "nowhere (card_caption and file_caption are disabled)" : "нигде (card_caption и file_caption выключены)");
 
     api->c_reset(ctx);
     api->c_emoji(ctx, "✅", EMO_CHECK);
-    api->c_text(ctx, " Текст сохранён:\n");
+    api->c_text(ctx, en ? " Caption saved:\n" : " Текст сохранён:\n");
     api->c_fmt(ctx, expanded.c_str(), KOTO_ENT_BOLD);
-    api->c_text(ctx, (std::string("\n\nКуда попадёт: ") + where
-                      + "\nМеняется в ").c_str());
+    api->c_text(ctx, (std::string(en ? "\n\nWhere it appears: " : "\n\nКуда попадёт: ") + where
+                      + (en ? "\nChange in " : "\nМеняется в ")).c_str());
     api->c_fmt(ctx, ".cfg giftgif", KOTO_ENT_CODE);
     respond(ctx, api);
 }
 
 static void cmd_gif(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
     std::string args = koto_utils::trim(api->cmd_args ? (api->cmd_args(ctx) ? api->cmd_args(ctx) : "") : "");
     std::string lower = to_lower_utf8_ru(args);
 
@@ -2068,7 +2075,7 @@ static void cmd_gif(koto_ctx* ctx, const koto_api* api) {
             uint64_t fsz = fs::file_size(path, ec);
             api->c_text(ctx, "🎁 ");
             api->c_fmt(ctx, label.c_str(), KOTO_ENT_BOLD);
-            api->c_text(ctx, (" · " + std::to_string(size) + " px · " + human_size(fsz)).c_str());
+            api->c_text(ctx, (" · " + std::to_string(size) + " px · " + human_size(fsz, en)).c_str());
         }
         if (api->c_send_file) {
             api->c_send_file(ctx, cid, path.c_str(), send_flags);
@@ -2080,7 +2087,8 @@ static void cmd_gif(koto_ctx* ctx, const koto_api* api) {
         if (is_out) {
             api->c_reset(ctx);
             api->c_emoji(ctx, "⌛", EMO_HOURGLASS);
-            api->c_text(ctx, (" Собираю сетку из " + std::to_string(std::min<size_t>(refs.size(), MAX_TILES)) + " подарков…").c_str());
+            api->c_text(ctx, (en ? (" Building grid of " + std::to_string(std::min<size_t>(refs.size(), MAX_TILES)) + " gifts…")
+                                 : (" Собираю сетку из " + std::to_string(std::min<size_t>(refs.size(), MAX_TILES)) + " подарков…")).c_str());
             api->c_edit(ctx, 0);
         }
         std::string ext = (fmt == "gif") ? "gif" : "mp4";
@@ -2096,7 +2104,7 @@ static void cmd_gif(koto_ctx* ctx, const koto_api* api) {
             fs::remove(out_path, ec);
             api->c_reset(ctx);
             api->c_emoji(ctx, "❌", EMO_CROSS);
-            api->c_text(ctx, (" Сетка не собралась: " + err).c_str());
+            api->c_text(ctx, ((en ? " Failed to build grid: " : " Сетка не собралась: ") + err).c_str());
             respond(ctx, api);
             return;
         }
@@ -2111,8 +2119,9 @@ static void cmd_gif(koto_ctx* ctx, const koto_api* api) {
     if (is_out) {
         api->c_reset(ctx);
         api->c_emoji(ctx, "⌛", EMO_HOURGLASS);
-        if (total == 1) api->c_text(ctx, " Собираю карточку подарка…");
-        else api->c_text(ctx, (" Собираю " + std::to_string(total) + " карточек подарков…").c_str());
+        if (total == 1) api->c_text(ctx, en ? " Building gift card…" : " Собираю карточку подарка…");
+        else api->c_text(ctx, (en ? (" Building " + std::to_string(total) + " gift cards…")
+                                  : (" Собираю " + std::to_string(total) + " карточек подарков…")).c_str());
         api->c_edit(ctx, 0);
     }
 
@@ -2152,7 +2161,7 @@ static void cmd_gif(koto_ctx* ctx, const koto_api* api) {
     } else {
         api->c_reset(ctx);
         api->c_emoji(ctx, "❌", EMO_CROSS);
-        api->c_text(ctx, (" Не получилось (" + std::to_string(sent_ok) + "/" + std::to_string(total) + "):\n").c_str());
+        api->c_text(ctx, ((en ? " Failed (" : " Не получилось (") + std::to_string(sent_ok) + "/" + std::to_string(total) + "):\n").c_str());
         for (const auto& f : fails) api->c_text(ctx, ("• " + f + "\n").c_str());
         respond(ctx, api);
     }
@@ -2163,40 +2172,40 @@ static const koto_command COMMANDS[] = {
         "gif",
         &cmd_gif,
         KOTO_LEVEL_TRUSTED,
-        "Подарок Telegram в карточку MP4/GIF (ссылка, слаг, реплай, размер, сетка).",
-        "[t.me/nft/...|слаг] [256..1536] [видео|gif] [сетка|статус]"
+        "[ru] Подарок Telegram в карточку MP4/GIF (ссылка, слаг, реплай, размер, сетка). [en] Render Telegram gift as MP4/GIF card (link, slug, reply, size, grid).",
+        "[t.me/nft/...|slug] [256..1536] [video|gif] [grid|status]"
     },
     {
         "gifttext",
         &cmd_gifttext,
         KOTO_LEVEL_TRUSTED,
-        "Задать или убрать свою подпись под карточкой подарка.",
-        "[текст|убрать]"
+        "[ru] Задать или убрать свою подпись под карточкой подарка. [en] Set or clear custom caption under the gift card.",
+        "[text|clear]"
     },
     {
         "gifhelp",
         &cmd_gifhelp,
         KOTO_LEVEL_TRUSTED,
-        "Подробная справка по командам и настройкам GiftGif.",
+        "[ru] Подробная справка по командам и настройкам GiftGif. [en] Detailed help for GiftGif commands and settings.",
         ""
     }
 };
 
 static const koto_setting_field SETTINGS[] = {
-    {"format",        "Формат (gif / mp4)",                KOTO_FIELD_CHOICE, "gif", "gif,mp4"},
-    {"size",          "Размер карточки (64..1536 px)",     KOTO_FIELD_INT,    "512", nullptr},
-    {"fps",           "Кадров в секунду (5..60)",          KOTO_FIELD_INT,    "30",  nullptr},
-    {"pattern",       "Яркость узора (40..250 %)",         KOTO_FIELD_INT,    "100", nullptr},
-    {"footer",        "Название и номер под плиткой",      KOTO_FIELD_BOOL,   "1",   nullptr},
-    {"card_caption",  "Подпись .gifttext на карточке",     KOTO_FIELD_BOOL,   "1",   nullptr},
-    {"file_caption",  "Подпись к файлу в чате",            KOTO_FIELD_BOOL,   "0",   nullptr},
-    {"cache_minutes", "Кэш карточек в минутах (0 — выкл)", KOTO_FIELD_INT,    "30",  nullptr},
+    {"format",        "[ru] Формат (gif / mp4) [en] Format (gif / mp4)",                                KOTO_FIELD_CHOICE, "gif", "gif,mp4"},
+    {"size",          "[ru] Размер карточки (64..1536 px) [en] Card size (64..1536 px)",                KOTO_FIELD_INT,    "512", nullptr},
+    {"fps",           "[ru] Кадров в секунду (5..60) [en] Frames per second (5..60)",                   KOTO_FIELD_INT,    "30",  nullptr},
+    {"pattern",       "[ru] Яркость узора (40..250 %) [en] Pattern brightness (40..250 %)",             KOTO_FIELD_INT,    "100", nullptr},
+    {"footer",        "[ru] Название и номер под плиткой [en] Name and number under tile",              KOTO_FIELD_BOOL,   "1",   nullptr},
+    {"card_caption",  "[ru] Подпись .gifttext на карточке [en] .gifttext caption on card",              KOTO_FIELD_BOOL,   "1",   nullptr},
+    {"file_caption",  "[ru] Подпись к файлу в чате [en] File caption in chat",                          KOTO_FIELD_BOOL,   "0",   nullptr},
+    {"cache_minutes", "[ru] Кэш карточек в минутах (0 — выкл) [en] Card cache in minutes (0 — off)",    KOTO_FIELD_INT,    "30",  nullptr},
 };
 
 static const koto_module MODULE = {
     KOTO_MODULE_ABI,
     "giftgif",
-    "Подарок Telegram в анимированную карточку MP4/GIF с фоном, узором и текстом (rlottie + NDK H.264, by Kote).",
+    "[ru] Подарок Telegram в анимированную карточку MP4/GIF с фоном, узором и текстом (rlottie + NDK H.264, by Kote). [en] Render Telegram gifts as animated MP4/GIF cards with background, pattern, and text (rlottie + NDK H.264, by Kote).",
     MOD_VERSION,
     26,
     0,

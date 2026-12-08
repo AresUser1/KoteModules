@@ -363,19 +363,20 @@ std::string render_maze_display(const Game& g) {
 }
 
 void render_game_message(koto_ctx* ctx, const koto_api* api, const Game& g) {
+    bool en = koto_is_lang_en(ctx, api) != 0;
     api->c_reset(ctx);
 
-    api->c_fmt(ctx, "🌀 ЛАБИРИНТ (Maze Game)\n\n", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? "🌀 MAZE GAME\n\n" : "🌀 ЛАБИРИНТ (Maze Game)\n\n", KOTO_ENT_BOLD);
 
     if (g.is_finished) {
         if (g.winner == 1) {
-            std::string w = "🏆 ПОБЕДА ИГРОКА 1: " + g.p1_name + "!\n";
+            std::string w = (en ? "🏆 PLAYER 1 WINS: " : "🏆 ПОБЕДА ИГРОКА 1: ") + g.p1_name + "!\n";
             api->c_fmt(ctx, w.c_str(), KOTO_ENT_BOLD);
         } else if (g.winner == 2) {
-            std::string w = "🏆 ПОБЕДА ИГРОКА 2: " + g.p2_name + "!\n";
+            std::string w = (en ? "🏆 PLAYER 2 WINS: " : "🏆 ПОБЕДА ИГРОКА 2: ") + g.p2_name + "!\n";
             api->c_fmt(ctx, w.c_str(), KOTO_ENT_BOLD);
         } else {
-            api->c_fmt(ctx, "💀 ИГРА ОКОНЧЕНА!\n", KOTO_ENT_BOLD);
+            api->c_fmt(ctx, en ? "💀 GAME OVER!\n" : "💀 ИГРА ОКОНЧЕНА!\n", KOTO_ENT_BOLD);
         }
 
         if (!g.end_reason.empty()) {
@@ -384,13 +385,13 @@ void render_game_message(koto_ctx* ctx, const koto_api* api, const Game& g) {
         }
     } else {
         if (g.is_multiplayer) {
-            std::string info = "👥 Игроки: " + g.p1_name + " (👾) VS " + g.p2_name + " (🫥)\n";
-            info += "👉 Сейчас ходит: " + (g.turn == 1 ? (g.p1_name + " (👾)") : (g.p2_name + " (🫥)")) + "\n";
-            info += "🎯 Шаги: " + std::to_string(g.p1_steps) + " | " + std::to_string(g.p2_steps) + "\n\n";
+            std::string info = (en ? "👥 Players: " : "👥 Игроки: ") + g.p1_name + " (👾) VS " + g.p2_name + " (🫥)\n";
+            info += (en ? "👉 Current turn: " : "👉 Сейчас ходит: ") + (g.turn == 1 ? (g.p1_name + " (👾)") : (g.p2_name + " (🫥)")) + "\n";
+            info += (en ? "🎯 Steps: " : "🎯 Шаги: ") + std::to_string(g.p1_steps) + " | " + std::to_string(g.p2_steps) + "\n\n";
             api->c_text(ctx, info.c_str());
         } else {
-            std::string info = "👤 Игрок: " + g.p1_name + " (👾)\n";
-            info += "🎯 Сделано шагов: " + std::to_string(g.p1_steps) + "\n\n";
+            std::string info = (en ? "👤 Player: " : "👤 Игрок: ") + g.p1_name + " (👾)\n";
+            info += (en ? "🎯 Steps taken: " : "🎯 Сделано шагов: ") + std::to_string(g.p1_steps) + "\n\n";
             api->c_text(ctx, info.c_str());
         }
     }
@@ -398,7 +399,7 @@ void render_game_message(koto_ctx* ctx, const koto_api* api, const Game& g) {
     std::string maze_display = render_maze_display(g);
     api->c_text(ctx, maze_display.c_str());
 
-    api->c_fmt(ctx, "\n🏁 Выход | 🔥 Огонь | ⬛️ Стена\nby kote", KOTO_ENT_ITALIC);
+    api->c_fmt(ctx, en ? "\n🏁 Exit | 🔥 Fire | ⬛️ Wall\nby kote" : "\n🏁 Выход | 🔥 Огонь | ⬛️ Стена\nby kote", KOTO_ENT_ITALIC);
 
     // Добавляем инлайн-кнопки
     std::string gid = g.id.empty() ? std::to_string(g.chat_id) : g.id;
@@ -411,15 +412,15 @@ void render_game_message(koto_ctx* ctx, const koto_api* api, const Game& g) {
         api->c_button(ctx, "➡️", ("mzg:m:0:1:" + gid).c_str(), 0);
 
         if (api->c_button_ex) {
-            api->c_button_ex(ctx, "🏳️ Сдаться", ("mzg:s:" + gid).c_str(), 1, KOTO_BTN_DANGER, 0);
+            api->c_button_ex(ctx, en ? "🏳️ Surrender" : "🏳️ Сдаться", ("mzg:s:" + gid).c_str(), 1, KOTO_BTN_DANGER, 0);
         } else {
-            api->c_button(ctx, "🏳️ Сдаться", ("mzg:s:" + gid).c_str(), 1);
+            api->c_button(ctx, en ? "🏳️ Surrender" : "🏳️ Сдаться", ("mzg:s:" + gid).c_str(), 1);
         }
     } else {
         if (api->c_button_ex) {
-            api->c_button_ex(ctx, "🔄 Новая игра", ("mzg:n:" + gid).c_str(), 1, KOTO_BTN_SUCCESS, 0);
+            api->c_button_ex(ctx, en ? "🔄 New game" : "🔄 Новая игра", ("mzg:n:" + gid).c_str(), 1, KOTO_BTN_SUCCESS, 0);
         } else {
-            api->c_button(ctx, "🔄 Новая игра", ("mzg:n:" + gid).c_str(), 1);
+            api->c_button(ctx, en ? "🔄 New game" : "🔄 Новая игра", ("mzg:n:" + gid).c_str(), 1);
         }
     }
 }
@@ -427,6 +428,7 @@ void render_game_message(koto_ctx* ctx, const koto_api* api, const Game& g) {
 // ── Логика движения ────────────────────────────────────────────────────────
 
 void apply_move(koto_ctx* ctx, const koto_api* api, Game& g, int player_num, int dr, int dc, long long mid) {
+    bool en = koto_is_lang_en(ctx, api) != 0;
     Pos& pos = (player_num == 1) ? g.p1_pos : g.p2_pos;
     int& steps = (player_num == 1) ? g.p1_steps : g.p2_steps;
 
@@ -434,7 +436,7 @@ void apply_move(koto_ctx* ctx, const koto_api* api, Game& g, int player_num, int
     int nc = pos.c + dc;
 
     if (nr < 0 || nr >= g.rows || nc < 0 || nc >= g.cols || g.grid[nr][nc] == CELL_WALL) {
-        api->cb_answer(ctx, "🧱 Там стена! Выберите другое направление.", 0);
+        api->cb_answer(ctx, en ? "🧱 There's a wall! Choose another direction." : "🧱 Там стена! Выберите другое направление.", 0);
         return;
     }
 
@@ -447,12 +449,12 @@ void apply_move(koto_ctx* ctx, const koto_api* api, Game& g, int player_num, int
         if (g.is_multiplayer) {
             g.winner = (player_num == 1) ? 2 : 1;
             std::string p_name = (player_num == 1) ? g.p1_name : g.p2_name;
-            g.end_reason = "🔥 " + p_name + " сгорел(а) в огне ловушки!";
-            api->cb_answer(ctx, "🔥 Вы сгорели в ловушке!", 1);
+            g.end_reason = en ? ("🔥 " + p_name + " burned in a fire trap!") : ("🔥 " + p_name + " сгорел(а) в огне ловушки!");
+            api->cb_answer(ctx, en ? "🔥 You burned in a trap!" : "🔥 Вы сгорели в ловушке!", 1);
         } else {
             g.winner = 0;
-            g.end_reason = "🔥 Вы угодили в огненную ловушку и сгорели!";
-            api->cb_answer(ctx, "🔥 Вы сгорели в ловушке! Игра окончена.", 1);
+            g.end_reason = en ? "🔥 You stepped into a fire trap and burned!" : "🔥 Вы угодили в огненную ловушку и сгорели!";
+            api->cb_answer(ctx, en ? "🔥 You burned in a trap! Game over." : "🔥 Вы сгорели в ловушке! Игра окончена.", 1);
         }
         save_maze_game_db(ctx, api, g);
     render_game_message(ctx, api, g);
@@ -472,14 +474,15 @@ void apply_move(koto_ctx* ctx, const koto_api* api, Game& g, int player_num, int
         g.is_finished = true;
         g.winner = player_num;
         std::string p_name = (player_num == 1) ? g.p1_name : g.p2_name;
-        g.end_reason = "🎉 " + p_name + " первым выбрался из лабиринта за " + std::to_string(steps) + " шагов!";
-        api->cb_answer(ctx, "🏁 УРА! Вы выбрались из лабиринта!", 1);
+        g.end_reason = en ? ("🎉 " + p_name + " escaped the maze first in " + std::to_string(steps) + " steps!")
+                          : ("🎉 " + p_name + " первым выбрался из лабиринта за " + std::to_string(steps) + " шагов!");
+        api->cb_answer(ctx, en ? "🏁 HOORAY! You escaped the maze!" : "🏁 УРА! Вы выбрались из лабиринта!", 1);
     } else {
         // Передача хода в PvP
         if (g.is_multiplayer) {
             g.turn = (g.turn == 1) ? 2 : 1;
         }
-        api->cb_answer(ctx, "👣 Шаг сделан", 0);
+        api->cb_answer(ctx, en ? "👣 Step made" : "👣 Шаг сделан", 0);
     }
 
     save_maze_game_db(ctx, api, g);
@@ -492,13 +495,14 @@ void apply_move(koto_ctx* ctx, const koto_api* api, Game& g, int player_num, int
 // ── Команда старта: .maze / .mg / .лабиринт ────────────────────────────────
 
 void cmd_maze(koto_ctx* ctx, const koto_api* api) {
+    bool en = koto_is_lang_en(ctx, api) != 0;
     long long cid = api->chat_id(ctx);
     long long sender = api->sender_id(ctx);
     if (cid == 0) cid = sender;
 
     char p1_buf[64] = {0};
     if (api->user_name(ctx, sender, p1_buf, sizeof(p1_buf)) <= 0 || !p1_buf[0]) {
-        snprintf(p1_buf, sizeof(p1_buf), "Игрок_%lld", (sender > 0 ? sender : -sender) % 10000);
+        snprintf(p1_buf, sizeof(p1_buf), en ? "Player_%lld" : "Игрок_%lld", (sender > 0 ? sender : -sender) % 10000);
     }
 
     // Проверяем, есть ли второй игрок (реплай)
@@ -509,7 +513,7 @@ void cmd_maze(koto_ctx* ctx, const koto_api* api) {
     }
     if (p2_id != 0 && p2_id != sender) {
         if (api->user_name(ctx, p2_id, p2_buf, sizeof(p2_buf)) <= 0 || !p2_buf[0]) {
-            snprintf(p2_buf, sizeof(p2_buf), "Соперник_%lld", (p2_id > 0 ? p2_id : -p2_id) % 10000);
+            snprintf(p2_buf, sizeof(p2_buf), en ? "Opponent_%lld" : "Соперник_%lld", (p2_id > 0 ? p2_id : -p2_id) % 10000);
         }
     } else {
         p2_id = 0;
@@ -539,6 +543,7 @@ void cmd_maze(koto_ctx* ctx, const koto_api* api) {
 }
 
 void cmd_mazestop(koto_ctx* ctx, const koto_api* api) {
+    bool en = koto_is_lang_en(ctx, api) != 0;
     long long cid = api->chat_id(ctx);
     long long sender = api->sender_id(ctx);
     if (cid == 0) cid = sender;
@@ -547,7 +552,7 @@ void cmd_mazestop(koto_ctx* ctx, const koto_api* api) {
     Game* gp = find_maze_game("", cid, sender);
     if (!gp || gp->is_finished) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "⚠️ Нет активной игры в Лабиринт.", KOTO_ENT_ITALIC);
+        api->c_fmt(ctx, en ? "⚠️ No active Maze game." : "⚠️ Нет активной игры в Лабиринт.", KOTO_ENT_ITALIC);
         if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
         else api->c_reply(ctx, 0);
         return;
@@ -555,7 +560,7 @@ void cmd_mazestop(koto_ctx* ctx, const koto_api* api) {
 
     Game& g = *gp;
     g.is_finished = true;
-    g.end_reason = "🏳️ Игра была остановлена.";
+    g.end_reason = en ? "🏳️ The game was stopped." : "🏳️ Игра была остановлена.";
 
     save_maze_game_db(ctx, api, g);
     render_game_message(ctx, api, g);
@@ -574,6 +579,7 @@ void cmd_mazestop(koto_ctx* ctx, const koto_api* api) {
 void on_callback(koto_ctx* ctx, const koto_api* api) {
     const char* raw_data = api->cb_data(ctx);
     if (!raw_data || std::strncmp(raw_data, "mzg:", 4) != 0) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     std::string data = raw_data;
     long long cid = api->chat_id(ctx);
@@ -607,7 +613,7 @@ void on_callback(koto_ctx* ctx, const koto_api* api) {
     std::unique_lock<std::mutex> lock(g_mutex);
     Game* gp = find_maze_game(target_id, cid, sender, ctx, api);
     if (!gp) {
-        api->cb_answer(ctx, "Игра не найдена", 0);
+        api->cb_answer(ctx, en ? "Game not found" : "Игра не найдена", 0);
         return;
     }
 
@@ -617,7 +623,7 @@ void on_callback(koto_ctx* ctx, const koto_api* api) {
     // Сдаться: mzg:s:<cid>
     if (data.rfind("mzg:s:", 0) == 0) {
         if (g.is_finished) {
-            api->cb_answer(ctx, "Игра уже завершена", 0);
+            api->cb_answer(ctx, en ? "Game already finished" : "Игра уже завершена", 0);
             return;
         }
 
@@ -625,26 +631,26 @@ void on_callback(koto_ctx* ctx, const koto_api* api) {
             if (sender == g.p1_id) {
                 g.is_finished = true;
                 g.winner = 2;
-                g.end_reason = "🏳️ " + g.p1_name + " сдался(ась)!";
+                g.end_reason = en ? ("🏳️ " + g.p1_name + " surrendered!") : ("🏳️ " + g.p1_name + " сдался(ась)!");
             } else if (sender == g.p2_id) {
                 g.is_finished = true;
                 g.winner = 1;
-                g.end_reason = "🏳️ " + g.p2_name + " сдался(ась)!";
+                g.end_reason = en ? ("🏳️ " + g.p2_name + " surrendered!") : ("🏳️ " + g.p2_name + " сдался(ась)!");
             } else {
-                api->cb_answer(ctx, "Вы не участвуете в этой игре!", 1);
+                api->cb_answer(ctx, en ? "You are not in this game!" : "Вы не участвуете в этой игре!", 1);
                 return;
             }
         } else {
             if (sender != g.p1_id && sender != 0) {
-                api->cb_answer(ctx, "Вы не участвуете в этой игре!", 1);
+                api->cb_answer(ctx, en ? "You are not in this game!" : "Вы не участвуете в этой игре!", 1);
                 return;
             }
             g.is_finished = true;
             g.winner = 0;
-            g.end_reason = "🏳️ Вы сдались и покинули лабиринт.";
+            g.end_reason = en ? "🏳️ You surrendered and left the maze." : "🏳️ Вы сдались и покинули лабиринт.";
         }
 
-        api->cb_answer(ctx, "🏳️ Сдались!", 0);
+        api->cb_answer(ctx, en ? "🏳️ Surrendered!" : "🏳️ Сдались!", 0);
         save_maze_game_db(ctx, api, g);
     render_game_message(ctx, api, g);
         long long target_chat = (g.chat_id != 0) ? g.chat_id : api->chat_id(ctx);
@@ -665,7 +671,7 @@ void on_callback(koto_ctx* ctx, const koto_api* api) {
         g_chat_to_game[bare_cid(g.chat_id)] = g.id;
         if (g.p1_id != 0) g_chat_to_game[g.p1_id] = g.id;
 
-        api->cb_answer(ctx, "🔄 Лабиринт перестроен!", 0);
+        api->cb_answer(ctx, en ? "🔄 Maze rebuilt!" : "🔄 Лабиринт перестроен!", 0);
         save_maze_game_db(ctx, api, g);
     render_game_message(ctx, api, g);
         long long target_chat = (g.chat_id != 0) ? g.chat_id : api->chat_id(ctx);
@@ -677,7 +683,7 @@ void on_callback(koto_ctx* ctx, const koto_api* api) {
     // Ход: mzg:m:<dr>:<dc>:<cid>
     if (data.rfind("mzg:m:", 0) == 0) {
         if (g.is_finished) {
-            api->cb_answer(ctx, "Игра уже окончена", 0);
+            api->cb_answer(ctx, en ? "Game already over" : "Игра уже окончена", 0);
             return;
         }
 
@@ -688,18 +694,18 @@ void on_callback(koto_ctx* ctx, const koto_api* api) {
             if (sender == g.p1_id) player_num = 1;
             else if (sender == g.p2_id) player_num = 2;
             else {
-                api->cb_answer(ctx, "Вы не участвуете в этой игре!", 1);
+                api->cb_answer(ctx, en ? "You are not in this game!" : "Вы не участвуете в этой игре!", 1);
                 return;
             }
 
             if (player_num != g.turn) {
-                api->cb_answer(ctx, "⏳ Сейчас не ваш ход!", 1);
+                api->cb_answer(ctx, en ? "⏳ Not your turn!" : "⏳ Сейчас не ваш ход!", 1);
                 return;
             }
         } else {
             if (sender != g.p1_id && sender != 0) {
                 // Если кто-то другой жмет кнопки в одиночной игре
-                api->cb_answer(ctx, "Это одиночная игра другого игрока!", 1);
+                api->cb_answer(ctx, en ? "This is another player's solo game!" : "Это одиночная игра другого игрока!", 1);
                 return;
             }
         }

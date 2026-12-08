@@ -1085,14 +1085,17 @@ void cmd_akinator(koto_ctx* ctx, const koto_api* api) {
     std::string args = raw_args ? trim(raw_args) : "";
 
     if (args.rfind("proxy", 0) == 0) {
+        bool en = koto_is_lang_en(ctx, api) != 0;
         std::string p_arg = trim(args.substr(5));
         api->c_reset(ctx);
         if (p_arg.empty() || p_arg == "off" || p_arg == "none" || p_arg == "0") {
             if (api->db_del) api->db_del(ctx, "aki_proxy");
-            api->c_fmt(ctx, "🛑 Прокси/Cloudflare Worker для Акинатора отключён (используется встроенный движок).", KOTO_ENT_BOLD);
+            api->c_fmt(ctx, en ? "🛑 Akinator proxy/Cloudflare Worker disabled (using built-in engine)."
+                               : "🛑 Прокси/Cloudflare Worker для Акинатора отключён (используется встроенный движок).", KOTO_ENT_BOLD);
         } else {
             if (api->db_set) api->db_set(ctx, "aki_proxy", p_arg.c_str());
-            api->c_fmt(ctx, "✅ Прокси/Cloudflare Worker успешно установлен:\n", KOTO_ENT_BOLD);
+            api->c_fmt(ctx, en ? "✅ Proxy/Cloudflare Worker successfully set:\n"
+                               : "✅ Прокси/Cloudflare Worker успешно установлен:\n", KOTO_ENT_BOLD);
             api->c_fmt(ctx, p_arg.c_str(), KOTO_ENT_CODE);
         }
         if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
@@ -1100,10 +1103,12 @@ void cmd_akinator(koto_ctx* ctx, const koto_api* api) {
         return;
     }
 
-    char lang_buf[32] = {0};
-    std::string lang = "ru";
-    if (api->setting_get && api->setting_get(ctx, "lang", lang_buf, sizeof(lang_buf)) > 0 && lang_buf[0]) {
-        lang = lang_buf;
+    std::string lang = koto_is_lang_en(ctx, api) ? "en" : "ru";
+    if (!koto_is_lang_en(ctx, api)) {
+        char lang_buf[32] = {0};
+        if (api->setting_get && api->setting_get(ctx, "lang", lang_buf, sizeof(lang_buf)) > 0 && lang_buf[0]) {
+            lang = lang_buf;
+        }
     }
     if (args.find("en") != std::string::npos) lang = "en";
     else if (args.find("ru") != std::string::npos) lang = "ru";
@@ -1172,16 +1177,19 @@ void cmd_akinator(koto_ctx* ctx, const koto_api* api) {
 // ── Command: .akiproxy / .akistop ────────────────────────────────────────────
 void cmd_akiproxy(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
     const char* raw_args = api->cmd_args(ctx);
     std::string p_arg = raw_args ? trim(raw_args) : "";
     api->c_reset(ctx);
     if (p_arg.empty() || p_arg == "off" || p_arg == "none" || p_arg == "0") {
         if (api->db_del) api->db_del(ctx, "aki_proxy");
-        api->c_fmt(ctx, "🛑 Прокси/Cloudflare Worker для Акинатора отключён (работает встроенный движок).", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "🛑 Akinator proxy/Cloudflare Worker disabled (using built-in engine)."
+                           : "🛑 Прокси/Cloudflare Worker для Акинатора отключён (работает встроенный движок).", KOTO_ENT_BOLD);
     } else {
         if (api->db_set) api->db_set(ctx, "aki_proxy", p_arg.c_str());
-        std::string msg = "✅ Прокси/Cloudflare Worker успешно установлен:\n<code>" + p_arg + "</code>";
-        api->c_text(ctx, msg.c_str());
+        api->c_fmt(ctx, en ? "✅ Proxy/Cloudflare Worker successfully set:\n"
+                           : "✅ Прокси/Cloudflare Worker успешно установлен:\n", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, p_arg.c_str(), KOTO_ENT_CODE);
     }
     if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
     else api->c_reply(ctx, 0);
@@ -1189,12 +1197,13 @@ void cmd_akiproxy(koto_ctx* ctx, const koto_api* api) {
 
 void cmd_akistop(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
     long long cid = api->chat_id(ctx);
     long long sender = api->sender_id ? api->sender_id(ctx) : 0;
     AkiState st = load_state(ctx, api, cid, sender);
     clear_state(ctx, api, cid, sender, st);
     api->c_reset(ctx);
-    api->c_fmt(ctx, "🛑 Игра в Акинатора завершена.", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? "🛑 Akinator game ended." : "🛑 Игра в Акинатора завершена.", KOTO_ENT_BOLD);
     if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
     else api->c_reply(ctx, 0);
 }
@@ -1266,12 +1275,18 @@ void handle_hybrid_step(koto_ctx* ctx, const koto_api* api, AkiState& st, long l
 void cmd_aiaki(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
 
+    const char* raw_args = api->cmd_args(ctx);
+    std::string args = raw_args ? trim(raw_args) : "";
+    std::string lang = koto_is_lang_en(ctx, api) ? "en" : "ru";
+    if (args.find("en") != std::string::npos) lang = "en";
+    else if (args.find("ru") != std::string::npos) lang = "ru";
+
     long long cid = api->chat_id(ctx);
     long long sender = api->sender_id ? api->sender_id(ctx) : 0;
     long long cmd_mid = api->msg_id ? api->msg_id(ctx) : 0;
 
     AkiState st;
-    st.lang = "ru";
+    st.lang = lang;
     st.session = "ai";
     st.chat_id = cid;
     st.owner_id = sender;
@@ -1279,7 +1294,7 @@ void cmd_aiaki(koto_ctx* ctx, const koto_api* api) {
     st.num = 1;
     st.prog = "0";
     st.cur_q_idx = 0;
-    st.last_q = QUESTIONS[0].ru;
+    st.last_q = (lang == "ru") ? QUESTIONS[0].ru : QUESTIONS[0].en;
 
     save_state(ctx, api, cid, st);
     render_question(ctx, api, st);
@@ -1298,7 +1313,9 @@ void on_callback(koto_ctx* ctx, const koto_api* api) {
 
     AkiState st = load_state(ctx, api, cid, sender);
     if (st.session.empty()) {
-        api->cb_answer(ctx, "⚠️ Игра не найдена. Запустите новую командой .aki", 1);
+        bool en = koto_is_lang_en(ctx, api) != 0;
+        api->cb_answer(ctx, en ? "⚠️ Game not found. Start a new one with .aki"
+                               : "⚠️ Игра не найдена. Запустите новую командой .aki", 1);
         return;
     }
 
@@ -1524,8 +1541,8 @@ void on_callback(koto_ctx* ctx, const koto_api* api) {
 
 // ── Settings & Commands ──────────────────────────────────────────────────────
 const koto_setting_field SETTINGS[] = {
-    {"lang", "Язык игры (ru / en)", KOTO_FIELD_CHOICE, "ru", "ru,en"},
-    {"proxy", "Опциональный Cloudflare Worker URL (необязательно)", KOTO_FIELD_STR, "", nullptr}
+    {"lang", "[ru] Язык игры (ru / en) [en] Game language (ru / en)", KOTO_FIELD_CHOICE, "ru", "ru,en"},
+    {"proxy", "[ru] Опциональный Cloudflare Worker URL (необязательно) [en] Optional Cloudflare Worker URL", KOTO_FIELD_STR, "", nullptr}
 };
 
 const koto_command COMMANDS[] = {

@@ -1195,7 +1195,7 @@ static int64_t get_known_ts(int64_t uid) {
     return 0;
 }
 
-static std::string format_date(int64_t ts) {
+static std::string format_date(int64_t ts, bool en) {
     time_t t = (time_t)ts;
     struct tm tm_buf;
 #if defined(_WIN32)
@@ -1203,12 +1203,17 @@ static std::string format_date(int64_t ts) {
 #else
     gmtime_r(&t, &tm_buf);
 #endif
-    static const char* MONTHS[] = {
+    static const char* MONTHS_RU[] = {
         "Янв", "Фев", "Мар", "Апр", "Май", "Июн",
         "Июл", "Авг", "Сен", "Окт", "Ноя", "Дек"
     };
+    static const char* MONTHS_EN[] = {
+        "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+        "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
+    };
+    const char* const* months = en ? MONTHS_EN : MONTHS_RU;
     char buf[64];
-    snprintf(buf, sizeof(buf), "%02d %s %04d", tm_buf.tm_mday, MONTHS[tm_buf.tm_mon % 12], tm_buf.tm_year + 1900);
+    snprintf(buf, sizeof(buf), "%02d %s %04d", tm_buf.tm_mday, months[tm_buf.tm_mon % 12], tm_buf.tm_year + 1900);
     return std::string(buf);
 }
 
@@ -1219,7 +1224,7 @@ static std::string get_ending(int number, const char* one, const char* two, cons
     return five;
 }
 
-static std::string format_age(int64_t reg_ts) {
+static std::string format_age(int64_t reg_ts, bool en) {
     time_t now = time(nullptr);
     time_t reg = (time_t)reg_ts;
     struct tm now_tm, reg_tm;
@@ -1246,21 +1251,22 @@ static std::string format_age(int64_t reg_ts) {
 
     std::string out;
     if (years > 0) {
-        out += std::to_string(years) + " " + get_ending(years, "год", "года", "лет");
+        out += std::to_string(years) + " " + (en ? (years == 1 ? "year" : "years") : get_ending(years, "год", "года", "лет"));
     }
     if (months > 0) {
         if (!out.empty()) out += ", ";
-        out += std::to_string(months) + " " + get_ending(months, "месяц", "месяца", "месяцев");
+        out += std::to_string(months) + " " + (en ? (months == 1 ? "month" : "months") : get_ending(months, "месяц", "месяца", "месяцев"));
     }
     if (days > 0 || out.empty()) {
         if (!out.empty()) out += ", ";
-        out += std::to_string(days) + " " + get_ending(days, "день", "дня", "дней");
+        out += std::to_string(days) + " " + (en ? (days == 1 ? "day" : "days") : get_ending(days, "день", "дня", "дней"));
     }
     return out;
 }
 
 void cmd_datereg(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     int64_t target_id = 0;
     std::string user_name_str;
@@ -1307,7 +1313,7 @@ void cmd_datereg(koto_ctx* ctx, const koto_api* api) {
 
     if (target_id <= 0) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "❌ Ответьте на сообщение пользователя или укажите ID / @username!", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "❌ Reply to a user's message or specify an ID / @username!" : "❌ Ответьте на сообщение пользователя или укажите ID / @username!", KOTO_ENT_BOLD);
         if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
         else api->c_reply(ctx, 0);
         return;
@@ -1327,14 +1333,14 @@ void cmd_datereg(koto_ctx* ctx, const koto_api* api) {
     if (min_ts < MINIMUM_TS) min_ts = MINIMUM_TS;
     int64_t max_ts = (int64_t)raw_ts + (int64_t)days * 86400LL;
 
-    std::string date_str = format_date((int64_t)raw_ts);
-    std::string min_date_str = format_date(min_ts);
-    std::string max_date_str = format_date(max_ts);
-    std::string age_str = format_age((int64_t)raw_ts);
-    std::string days_unit = get_ending(days, "день", "дня", "дней");
+    std::string date_str = format_date((int64_t)raw_ts, en);
+    std::string min_date_str = format_date(min_ts, en);
+    std::string max_date_str = format_date(max_ts, en);
+    std::string age_str = format_age((int64_t)raw_ts, en);
+    std::string days_unit = en ? (days == 1 ? "day" : "days") : get_ending(days, "день", "дня", "дней");
 
     api->c_reset(ctx);
-    api->c_fmt(ctx, "📅 Возраст Telegram-аккаунта (by kote)", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? "📅 Telegram Account Age (by kote)" : "📅 Возраст Telegram-аккаунта (by kote)", KOTO_ENT_BOLD);
     api->c_text(ctx, "\n\n");
 
     if (!user_name_str.empty()) {
@@ -1344,13 +1350,13 @@ void cmd_datereg(koto_ctx* ctx, const koto_api* api) {
 
     api->c_text(ctx, "🔢 ID: ");
     api->c_fmt(ctx, std::to_string(target_id).c_str(), KOTO_ENT_CODE);
-    api->c_text(ctx, "\n🗓 Примерная регистрация: ");
+    api->c_text(ctx, en ? "\n🗓 Estimated registration: " : "\n🗓 Примерная регистрация: ");
     api->c_fmt(ctx, date_str.c_str(), KOTO_ENT_BOLD);
-    api->c_text(ctx, "\n🕔 Примерный возраст: ");
+    api->c_text(ctx, en ? "\n🕔 Estimated age: " : "\n🕔 Примерный возраст: ");
     api->c_fmt(ctx, age_str.c_str(), KOTO_ENT_BOLD);
-    api->c_text(ctx, "\n\nℹ️ Диапазон: ");
+    api->c_text(ctx, en ? "\n\nℹ️ Range: " : "\n\nℹ️ Диапазон: ");
     api->c_text(ctx, (min_date_str + " — " + max_date_str).c_str());
-    api->c_text(ctx, ("\nПогрешность: ±" + std::to_string(days) + " " + days_unit + ".").c_str());
+    api->c_text(ctx, ((en ? "\nMargin of error: ±" : "\nПогрешность: ±") + std::to_string(days) + " " + days_unit + ".").c_str());
 
     if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
     else api->c_reply(ctx, 0);

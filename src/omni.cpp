@@ -36,10 +36,11 @@ std::string url_encode(const std::string& value) {
 // ── Command: .omni / .dl ─────────────────────────────────────────────────────
 void cmd_omni(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     if (api->is_outgoing(ctx)) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "⏳ Анализирую медиа-ссылку…", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "⏳ Analyzing media link…" : "⏳ Анализирую медиа-ссылку…", KOTO_ENT_BOLD);
         api->c_edit(ctx, 0);
     }
 
@@ -53,7 +54,7 @@ void cmd_omni(koto_ctx* ctx, const koto_api* api) {
 
     if (target_url.empty() || (target_url.rfind("http://", 0) != 0 && target_url.rfind("https://", 0) != 0)) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "❌ Укажите ссылку на видео/аудио: .omni <ссылка> (by kote)", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "❌ Provide a video/audio link: .omni <url> (by kote)" : "❌ Укажите ссылку на видео/аудио: .omni <ссылка> (by kote)", KOTO_ENT_BOLD);
         if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
         else api->c_reply(ctx, 0);
         return;
@@ -106,20 +107,20 @@ void cmd_omni(koto_ctx* ctx, const koto_api* api) {
 
     api->c_reset(ctx);
     if (!download_url.empty()) {
-        api->c_fmt(ctx, "📥 OmniLoad — Медиа готово к скачиванию! (by kote)\n\n", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "📥 OmniLoad — Media ready to download! (by kote)\n\n" : "📥 OmniLoad — Медиа готово к скачиванию! (by kote)\n\n", KOTO_ENT_BOLD);
         if (!filename.empty()) {
-            api->c_text(ctx, "🎬 Название: ");
+            api->c_text(ctx, en ? "🎬 Title: " : "🎬 Название: ");
             api->c_fmt(ctx, filename.c_str(), KOTO_ENT_CODE);
             api->c_text(ctx, "\n\n");
         }
-        api->c_text(ctx, "⚡ Прямая ссылка: ");
-        api->c_url(ctx, "Скачать файл", download_url.c_str());
+        api->c_text(ctx, en ? "⚡ Direct link: " : "⚡ Прямая ссылка: ");
+        api->c_url(ctx, en ? "Download file" : "Скачать файл", download_url.c_str());
 
         if (api->c_button) {
-            api->c_button(ctx, "⬇️ Скачать видео", ("omni:dl:" + download_url).c_str(), 1);
+            api->c_button(ctx, en ? "⬇️ Download video" : "⬇️ Скачать видео", ("omni:dl:" + download_url).c_str(), 1);
         }
     } else {
-        api->c_fmt(ctx, "❌ Не удалось извлечь прямое видео по этой ссылке.\nПроверьте доступность видео или попробуйте другой сервис. (by kote)", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "❌ Failed to extract direct video from this link.\nCheck if the video is available or try another service. (by kote)" : "❌ Не удалось извлечь прямое видео по этой ссылке.\nПроверьте доступность видео или попробуйте другой сервис. (by kote)", KOTO_ENT_BOLD);
     }
 
     if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);

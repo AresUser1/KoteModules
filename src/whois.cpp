@@ -48,6 +48,7 @@ static void cmd_chat_analysis(koto_ctx* ctx, const koto_api* api);
 
 static void cmd_whois(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    const bool en = koto_is_lang_en(ctx, api) != 0;
 
     const char* raw = api->cmd_args(ctx);
     std::string args = raw ? koto_utils::trim(raw) : "";
@@ -115,13 +116,13 @@ static void cmd_whois(koto_ctx* ctx, const koto_api* api) {
     if (target_uid == 0) {
         api->c_reset(ctx);
         api->c_text(ctx, "❌ ");
-        api->c_fmt(ctx, "Пользователь не найден.\n\n", KOTO_ENT_BOLD);
-        api->c_fmt(ctx, "📌 Подсказка:\n", KOTO_ENT_BOLD);
-        api->c_text(ctx, "• Укажите @username или ID: ");
+        api->c_fmt(ctx, en ? "User not found.\n\n" : "Пользователь не найден.\n\n", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "📌 Hint:\n" : "📌 Подсказка:\n", KOTO_ENT_BOLD);
+        api->c_text(ctx, en ? "• Specify @username or ID: " : "• Укажите @username или ID: ");
         api->c_fmt(ctx, ".whois @durov", KOTO_ENT_CODE);
-        api->c_text(ctx, "\n• Либо ответьте командой ");
+        api->c_text(ctx, en ? "\n• Or reply with " : "\n• Либо ответьте командой ");
         api->c_fmt(ctx, ".whois", KOTO_ENT_CODE);
-        api->c_text(ctx, " на сообщение пользователя.");
+        api->c_text(ctx, en ? " to a user's message." : " на сообщение пользователя.");
         send_result(ctx, api);
         return;
     }
@@ -181,7 +182,7 @@ static void cmd_whois(koto_ctx* ctx, const koto_api* api) {
     // Формируем красивую карточку
     api->c_reset(ctx);
     api->c_emoji(ctx, "👤", EMO_USER);
-    api->c_fmt(ctx, " Информация о пользователе:\n\n", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? " User information:\n\n" : " Информация о пользователе:\n\n", KOTO_ENT_BOLD);
 
     api->c_text(ctx, "🆔 ");
     api->c_fmt(ctx, "ID: ", KOTO_ENT_BOLD);
@@ -189,13 +190,13 @@ static void cmd_whois(koto_ctx* ctx, const koto_api* api) {
     api->c_text(ctx, "\n");
 
     api->c_text(ctx, "👤 ");
-    api->c_fmt(ctx, "Имя: ", KOTO_ENT_BOLD);
-    api->c_text(ctx, (!first_name.empty() ? first_name : "Не указано").c_str());
+    api->c_fmt(ctx, en ? "First name: " : "Имя: ", KOTO_ENT_BOLD);
+    api->c_text(ctx, (!first_name.empty() ? first_name : (en ? "Not set" : "Не указано")).c_str());
     api->c_text(ctx, "\n");
 
     if (!last_name.empty()) {
         api->c_text(ctx, "👤 ");
-        api->c_fmt(ctx, "Фамилия: ", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "Last name: " : "Фамилия: ", KOTO_ENT_BOLD);
         api->c_text(ctx, last_name.c_str());
         api->c_text(ctx, "\n");
     }
@@ -205,18 +206,18 @@ static void cmd_whois(koto_ctx* ctx, const koto_api* api) {
     if (!username.empty()) {
         api->c_fmt(ctx, ("@" + username).c_str(), KOTO_ENT_CODE);
     } else {
-        api->c_text(ctx, "Не указан");
+        api->c_text(ctx, en ? "Not set" : "Не указан");
     }
     api->c_text(ctx, "\n");
 
     // Флаги и статусы
     std::vector<std::string> flags;
-    if (is_bot) flags.push_back("🤖 Бот");
+    if (is_bot) flags.push_back(en ? "🤖 Bot" : "🤖 Бот");
     if (is_premium) flags.push_back("🌟 Premium");
     if (target_uid == 777000 || target_uid == 42777) flags.push_back("⚡ Telegram");
 
     api->c_text(ctx, "🏳️ ");
-    api->c_fmt(ctx, "Статус: ", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? "Status: " : "Статус: ", KOTO_ENT_BOLD);
     if (!flags.empty()) {
         std::string flg_str;
         for (size_t i = 0; i < flags.size(); ++i) {
@@ -225,27 +226,27 @@ static void cmd_whois(koto_ctx* ctx, const koto_api* api) {
         }
         api->c_fmt(ctx, flg_str.c_str(), KOTO_ENT_ITALIC);
     } else {
-        api->c_text(ctx, "Обычный пользователь");
+        api->c_text(ctx, en ? "Regular user" : "Обычный пользователь");
     }
     api->c_text(ctx, "\n");
 
     if (common_chats_count > 0) {
         api->c_text(ctx, "👥 ");
-        api->c_fmt(ctx, "Общих чатов: ", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "Common chats: " : "Общих чатов: ", KOTO_ENT_BOLD);
         api->c_fmt(ctx, std::to_string(common_chats_count).c_str(), KOTO_ENT_CODE);
         api->c_text(ctx, "\n");
     }
 
     if (stargifts_count > 0) {
         api->c_text(ctx, "⭐ ");
-        api->c_fmt(ctx, "Подарков (звёзды): ", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "Gifts (stars): " : "Подарков (звёзды): ", KOTO_ENT_BOLD);
         api->c_fmt(ctx, std::to_string(stargifts_count).c_str(), KOTO_ENT_CODE);
         api->c_text(ctx, "\n");
     }
 
     if (!about.empty()) {
         api->c_text(ctx, "\n📝 ");
-        api->c_fmt(ctx, "О себе:\n", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "Bio:\n" : "О себе:\n", KOTO_ENT_BOLD);
         api->c_fmt(ctx, about.c_str(), KOTO_ENT_CODE);
         api->c_text(ctx, "\n");
     }
@@ -257,7 +258,7 @@ static void cmd_whois(koto_ctx* ctx, const koto_api* api) {
     } else {
         profile_link = "tg://user?id=" + std::to_string(target_uid);
     }
-    api->c_url(ctx, "Открыть профиль", profile_link.c_str());
+    api->c_url(ctx, en ? "Open profile" : "Открыть профиль", profile_link.c_str());
 
     send_result(ctx, api);
 }
@@ -266,6 +267,7 @@ static void cmd_whois(koto_ctx* ctx, const koto_api* api) {
 
 static void cmd_chat_analysis(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    const bool en = koto_is_lang_en(ctx, api) != 0;
 
     const char* raw = api->cmd_args(ctx);
     std::string args = raw ? koto_utils::trim(raw) : "";
@@ -301,8 +303,8 @@ static void cmd_chat_analysis(koto_ctx* ctx, const koto_api* api) {
     if (target_cid == 0) {
         api->c_reset(ctx);
         api->c_text(ctx, "❌ ");
-        api->c_fmt(ctx, "Чат не найден.\n", KOTO_ENT_BOLD);
-        api->c_text(ctx, "Используйте команду в чате или укажите ID / @username: ");
+        api->c_fmt(ctx, en ? "Chat not found.\n" : "Чат не найден.\n", KOTO_ENT_BOLD);
+        api->c_text(ctx, en ? "Use this command in a chat or specify ID / @username: " : "Используйте команду в чате или укажите ID / @username: ");
         api->c_fmt(ctx, ".whoischat -100123456789", KOTO_ENT_CODE);
         send_result(ctx, api);
         return;
@@ -350,18 +352,18 @@ static void cmd_chat_analysis(koto_ctx* ctx, const koto_api* api) {
         ctype = api->chat_type(ctx);
     }
 
-    std::string type_name = "Чат";
-    if (is_channel || ctype == KOTO_CHAT_CHANNEL) type_name = "📢 Канал";
-    else if (is_group || ctype == KOTO_CHAT_GROUP) type_name = "👥 Супергруппа / Группа";
-    else if (ctype == KOTO_CHAT_PRIVATE) type_name = "👤 Личный диалог";
+    std::string type_name = en ? "Chat" : "Чат";
+    if (is_channel || ctype == KOTO_CHAT_CHANNEL) type_name = en ? "📢 Channel" : "📢 Канал";
+    else if (is_group || ctype == KOTO_CHAT_GROUP) type_name = en ? "👥 Supergroup / Group" : "👥 Супергруппа / Группа";
+    else if (ctype == KOTO_CHAT_PRIVATE) type_name = en ? "👤 Private chat" : "👤 Личный диалог";
 
     if (title.empty()) {
-        title = "Чат " + std::to_string(target_cid);
+        title = (en ? "Chat " : "Чат ") + std::to_string(target_cid);
     }
 
     api->c_reset(ctx);
     api->c_emoji(ctx, "📊", EMO_CHAT);
-    api->c_fmt(ctx, " Анализ чата: ", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? " Chat analysis: " : " Анализ чата: ", KOTO_ENT_BOLD);
     api->c_fmt(ctx, title.c_str(), KOTO_ENT_CODE);
     api->c_text(ctx, "\n\n");
 
@@ -371,7 +373,7 @@ static void cmd_chat_analysis(koto_ctx* ctx, const koto_api* api) {
     api->c_text(ctx, "\n");
 
     api->c_text(ctx, "🏷 ");
-    api->c_fmt(ctx, "Тип: ", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? "Type: " : "Тип: ", KOTO_ENT_BOLD);
     api->c_text(ctx, type_name.c_str());
     api->c_text(ctx, "\n");
 
@@ -384,7 +386,7 @@ static void cmd_chat_analysis(koto_ctx* ctx, const koto_api* api) {
 
     if (participants_count > 0) {
         api->c_text(ctx, "👥 ");
-        api->c_fmt(ctx, "Всего участников: ", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "Total members: " : "Всего участников: ", KOTO_ENT_BOLD);
         api->c_fmt(ctx, std::to_string(participants_count).c_str(), KOTO_ENT_CODE);
         api->c_text(ctx, "\n");
     }
@@ -392,53 +394,53 @@ static void cmd_chat_analysis(koto_ctx* ctx, const koto_api* api) {
     if (admins_count > 0 || !admin_ids.empty()) {
         int cnt = admins_count > 0 ? admins_count : static_cast<int>(admin_ids.size());
         api->c_text(ctx, "👮‍♂️ ");
-        api->c_fmt(ctx, "Администраторов: ", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "Administrators: " : "Администраторов: ", KOTO_ENT_BOLD);
         api->c_fmt(ctx, std::to_string(cnt).c_str(), KOTO_ENT_CODE);
         api->c_text(ctx, "\n");
     }
 
     if (!bot_ids.empty()) {
         api->c_text(ctx, "🤖 ");
-        api->c_fmt(ctx, "Ботов обнаружено: ", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "Bots detected: " : "Ботов обнаружено: ", KOTO_ENT_BOLD);
         api->c_fmt(ctx, std::to_string(bot_ids.size()).c_str(), KOTO_ENT_CODE);
         api->c_text(ctx, "\n");
     }
 
     if (pinned_msg_id > 0) {
         api->c_text(ctx, "📌 ");
-        api->c_fmt(ctx, "Закреплённое сообщение: ", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "Pinned message: " : "Закреплённое сообщение: ", KOTO_ENT_BOLD);
         api->c_fmt(ctx, ("#" + std::to_string(pinned_msg_id)).c_str(), KOTO_ENT_CODE);
         api->c_text(ctx, "\n");
     }
 
     // Метрики и безопасность
     api->c_text(ctx, "\n🛡️ ");
-    api->c_fmt(ctx, "Безопасность и настройки:\n", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? "Security & settings:\n" : "Безопасность и настройки:\n", KOTO_ENT_BOLD);
 
-    api->c_text(ctx, "• Список участников: ");
+    api->c_text(ctx, en ? "• Member list: " : "• Список участников: ");
     if (participants_hidden) {
-        api->c_fmt(ctx, "🔒 Скрыт", KOTO_ENT_ITALIC);
+        api->c_fmt(ctx, en ? "🔒 Hidden" : "🔒 Скрыт", KOTO_ENT_ITALIC);
     } else {
-        api->c_fmt(ctx, "👁 Открыт", KOTO_ENT_ITALIC);
+        api->c_fmt(ctx, en ? "👁 Open" : "👁 Открыт", KOTO_ENT_ITALIC);
     }
     api->c_text(ctx, "\n");
 
-    api->c_text(ctx, "• Доступ к участникам: ");
-    api->c_text(ctx, can_view_participants ? "✅ Есть" : "❌ Ограничен");
+    api->c_text(ctx, en ? "• Member list access: " : "• Доступ к участникам: ");
+    api->c_text(ctx, can_view_participants ? (en ? "✅ Allowed" : "✅ Есть") : (en ? "❌ Restricted" : "❌ Ограничен"));
     api->c_text(ctx, "\n");
 
     if (participants_count > 0 && admins_count > 0) {
         double admin_ratio = (static_cast<double>(admins_count) / participants_count) * 100.0;
         char r_buf[32];
         snprintf(r_buf, sizeof(r_buf), "%.1f%%", admin_ratio);
-        api->c_text(ctx, "• Доля администрации: ");
+        api->c_text(ctx, en ? "• Admin ratio: " : "• Доля администрации: ");
         api->c_fmt(ctx, r_buf, KOTO_ENT_CODE);
         api->c_text(ctx, "\n");
     }
 
     if (!about.empty()) {
         api->c_text(ctx, "\n📝 ");
-        api->c_fmt(ctx, "Описание:\n", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "Description:\n" : "Описание:\n", KOTO_ENT_BOLD);
         api->c_fmt(ctx, about.c_str(), KOTO_ENT_CODE);
         api->c_text(ctx, "\n");
     }
@@ -451,28 +453,28 @@ const koto_command COMMANDS[] = {
         "whois",
         &cmd_whois,
         KOTO_LEVEL_TRUSTED,
-        "Подробная информация о пользователе или чате (по reply, ID, @username или о себе).",
+        "[ru] Подробная информация о пользователе или чате (по reply, ID, @username или о себе). [en] Detailed user or chat information (by reply, ID, @username, or self).",
         "[id|@username]"
     },
     {
         "whoischat",
         &cmd_chat_analysis,
         KOTO_LEVEL_TRUSTED,
-        "Анализ чата или канала (участники, админы, боты, тип, права).",
+        "[ru] Анализ чата или канала (участники, админы, боты, тип, права). [en] Chat or channel analysis (members, admins, bots, type, permissions).",
         "[chat_id|@username]"
     },
     {
         "chatanalysis",
         &cmd_chat_analysis,
         KOTO_LEVEL_TRUSTED,
-        "Анализ текущего или указанного чата (псевдоним whoischat).",
+        "[ru] Анализ текущего или указанного чата (псевдоним whoischat). [en] Analyze the current or specified chat (alias for whoischat).",
         "[chat_id|@username]"
     },
     {
         "chatinfo",
         &cmd_chat_analysis,
         KOTO_LEVEL_TRUSTED,
-        "Информация и статистика чата (псевдоним whoischat).",
+        "[ru] Информация и статистика чата (псевдоним whoischat). [en] Chat information and statistics (alias for whoischat).",
         "[chat_id|@username]"
     }
 };
@@ -480,7 +482,7 @@ const koto_command COMMANDS[] = {
 const koto_module MODULE = {
     KOTO_MODULE_ABI,
     "whois",
-    "Подробная информация о пользователях и глубокий анализ чатов (C++ ABI 3).",
+    "[ru] Подробная информация о пользователях и глубокий анализ чатов (C++ ABI 3). [en] Detailed user info and deep chat analysis (C++ ABI 3).",
     "1.2.1",
     26,
     0,

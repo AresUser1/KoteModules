@@ -126,15 +126,16 @@ ServerStats load_stats(const koto_api* api, koto_ctx* ctx) {
 }
 
 void render_stats(koto_ctx* ctx, const koto_api* api, const ServerStats& st) {
+    bool en = koto_is_lang_en(ctx, api) != 0;
     api->c_reset(ctx);
 
     api->c_emoji(ctx, "💻", ICON_LAPTOP);
-    api->c_fmt(ctx, " Информация о сервере:\n\n", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? " Server Information:\n\n" : " Информация о сервере:\n\n", KOTO_ENT_BOLD);
 
     // CPU
     api->c_emoji(ctx, "💻", ICON_LAPTOP);
     std::ostringstream cpu_oss;
-    cpu_oss << " CPU: " << st.cpu_cores << " ядер(-ро) " << std::fixed << std::setprecision(1) << st.cpu_load << "%\n";
+    cpu_oss << " CPU: " << st.cpu_cores << (en ? " core(s) " : " ядер(-ро) ") << std::fixed << std::setprecision(1) << st.cpu_load << "%\n";
     api->c_fmt(ctx, cpu_oss.str().c_str(), KOTO_ENT_BOLD);
 
     // RAM
@@ -162,8 +163,8 @@ void render_stats(koto_ctx* ctx, const koto_api* api, const ServerStats& st) {
     api->c_fmt(ctx, (koto_utils::format_duration(st.uptime_sec) + "\n").c_str(), KOTO_ENT_CODE);
 
     // Инлайн кнопки
-    api->c_button(ctx, "🔄 Обновить", "ks_refresh", 0);
-    api->c_button(ctx, "🚫 Закрыть", "ks_close", 0);
+    api->c_button(ctx, en ? "🔄 Refresh" : "🔄 Обновить", "ks_refresh", 0);
+    api->c_button(ctx, en ? "🚫 Close" : "🚫 Закрыть", "ks_close", 0);
 }
 
 void cmd_serv(koto_ctx* ctx, const koto_api* api) {
@@ -181,6 +182,7 @@ void cmd_serv(koto_ctx* ctx, const koto_api* api) {
 
 void cmd_kscfg(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_OWNER)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     const char* raw = api->cmd_args(ctx);
     std::string args_str = raw ? koto_utils::trim(raw) : "";
@@ -193,11 +195,11 @@ void cmd_kscfg(koto_ctx* ctx, const koto_api* api) {
         api->c_reset(ctx);
         api->c_fmt(ctx, "⚙️ KOTserv Config\n\n", KOTO_ENT_BOLD);
         api->c_fmt(ctx, (p + "kscfg set use_fake <on|off>\n").c_str(), KOTO_ENT_CODE);
-        api->c_fmt(ctx, (p + "kscfg set fake_cpu <ядра>\n").c_str(), KOTO_ENT_CODE);
+        api->c_fmt(ctx, (p + (en ? "kscfg set fake_cpu <cores>\n" : "kscfg set fake_cpu <ядра>\n")).c_str(), KOTO_ENT_CODE);
         api->c_fmt(ctx, (p + "kscfg set fake_ram_total <MB>\n\n").c_str(), KOTO_ENT_CODE);
-        api->c_fmt(ctx, "Текущий режим: ", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "Current mode: " : "Текущий режим: ", KOTO_ENT_BOLD);
         long long fake = koto_utils::db_get_int64(api, ctx, "use_fake", 0);
-        api->c_fmt(ctx, fake ? "Фейковые данные 🎭" : "Реальные данные ⚙️", KOTO_ENT_CODE);
+        api->c_fmt(ctx, fake ? (en ? "Fake data 🎭" : "Фейковые данные 🎭") : (en ? "Real data ⚙️" : "Реальные данные ⚙️"), KOTO_ENT_CODE);
 
         if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
         else api->c_reply(ctx, 0);
@@ -213,7 +215,8 @@ void cmd_kscfg(koto_ctx* ctx, const koto_api* api) {
             bool on = (val == "on" || val == "true" || val == "1");
             koto_utils::db_set_int64(api, ctx, "use_fake", on ? 1 : 0);
             api->c_reset(ctx);
-            api->c_fmt(ctx, on ? "✅ Фейковый режим включен" : "✅ Реальный режим включен", KOTO_ENT_BOLD);
+            api->c_fmt(ctx, on ? (en ? "✅ Fake mode enabled" : "✅ Фейковый режим включен")
+                               : (en ? "✅ Real mode enabled" : "✅ Реальный режим включен"), KOTO_ENT_BOLD);
         } else if (key == "fake_cpu" || key == "fake_ram_total" || key == "fake_cpu_min" || key == "fake_cpu_max") {
             long long num = std::stoll(val);
             koto_utils::db_set_int64(api, ctx, key, num);
@@ -231,7 +234,7 @@ void cmd_kscfg(koto_ctx* ctx, const koto_api* api) {
     }
 
     api->c_reset(ctx);
-    api->c_text(ctx, "❌ Неверные параметры команды.");
+    api->c_text(ctx, en ? "❌ Invalid command parameters." : "❌ Неверные параметры команды.");
     if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
     else api->c_reply(ctx, 0);
 }
@@ -239,21 +242,22 @@ void cmd_kscfg(koto_ctx* ctx, const koto_api* api) {
 void on_callback(koto_ctx* ctx, const koto_api* api) {
     const char* data = api->cb_data ? api->cb_data(ctx) : nullptr;
     if (!data || strncmp(data, "ks_", 3) != 0) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     if (!api->check_permission(ctx, KOTO_LEVEL_OWNER)) {
-        if (api->cb_answer) api->cb_answer(ctx, "❌ Доступ запрещен! Только для владельца.", 1);
+        if (api->cb_answer) api->cb_answer(ctx, en ? "❌ Access denied! Owner only." : "❌ Доступ запрещен! Только для владельца.", 1);
         return;
     }
     std::string d = data;
 
     if (d == "ks_close") {
-        if (api->cb_answer) api->cb_answer(ctx, "Закрыто", 0);
+        if (api->cb_answer) api->cb_answer(ctx, en ? "Closed" : "Закрыто", 0);
         api->delete_msg(ctx);
         return;
     }
 
     if (d == "ks_refresh") {
-        if (api->cb_answer) api->cb_answer(ctx, "Обновлено", 0);
+        if (api->cb_answer) api->cb_answer(ctx, en ? "Refreshed" : "Обновлено", 0);
         ServerStats st = load_stats(api, ctx);
         render_stats(ctx, api, st);
         api->c_edit(ctx, 0);
@@ -266,14 +270,14 @@ const koto_command COMMANDS[] = {
         "serv",
         &cmd_serv,
         KOTO_LEVEL_OWNER,
-        "Показывает нагрузку CPU, RAM и системную информацию (Инлайн).",
+        "[ru] Показывает нагрузку CPU, RAM и системную информацию (Инлайн). [en] Shows CPU, RAM load and system info (Inline).",
         nullptr
     },
     {
         "kscfg",
         &cmd_kscfg,
         KOTO_LEVEL_OWNER,
-        "Настройка параметров отображения модуля kotserv.",
+        "[ru] Настройка параметров отображения модуля kotserv. [en] Configure kotserv display settings.",
         "[set <key> <val>]"
     }
 };
@@ -281,7 +285,7 @@ const koto_command COMMANDS[] = {
 const koto_module MODULE = {
     KOTO_MODULE_ABI,
     "kotserv",
-    "Информация о сервере, нагрузке CPU/RAM и ОС с инлайн кнопками (C++ ABI 3).",
+    "[ru] Информация о сервере, нагрузке CPU/RAM и ОС с инлайн кнопками (C++ ABI 3). [en] Server info, CPU/RAM load and OS with inline buttons (C++ ABI 3).",
     "2.1.0",
     26,
     0,

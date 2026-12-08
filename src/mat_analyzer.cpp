@@ -161,9 +161,10 @@ static void reply_or_edit(koto_ctx* ctx, const koto_api* api) {
 }
 
 static void cmd_mats(koto_ctx* ctx, const koto_api* api) {
+    bool en = koto_is_lang_en(ctx, api) != 0;
     if (!api->get_history_json) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "\xE2\x9D\x8C Требуется Kotogram Host >= 27 (get_history_json).", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "\xE2\x9D\x8C Requires Kotogram Host >= 27 (get_history_json)." : "\xE2\x9D\x8C Требуется Kotogram Host >= 27 (get_history_json).", KOTO_ENT_BOLD);
         reply_or_edit(ctx, api);
         return;
     }
@@ -181,7 +182,7 @@ static void cmd_mats(koto_ctx* ctx, const koto_api* api) {
     // Моментальный статус
     api->c_reset(ctx);
     api->c_emoji(ctx, "\xF0\x9F\x94\x8D", 5258274739041883702LL);
-    api->c_text(ctx, " Анализирую маты...");
+    api->c_text(ctx, en ? " Analyzing profanity..." : " Анализирую маты...");
     reply_or_edit(ctx, api);
 
     long long cid = api->chat_id(ctx);
@@ -260,7 +261,7 @@ static void cmd_mats(koto_ctx* ctx, const koto_api* api) {
             next_progress += 1000;
             api->c_reset(ctx);
             api->c_emoji(ctx, "\xF0\x9F\x94\x8D", 5258274739041883702LL);
-            api->c_text(ctx, (" Анализирую маты... (" + std::to_string(fetched_total) + "/" + std::to_string(limit_total) + ")").c_str());
+            api->c_text(ctx, ((en ? " Analyzing profanity... (" : " Анализирую маты... (") + std::to_string(fetched_total) + "/" + std::to_string(limit_total) + ")").c_str());
             reply_or_edit(ctx, api);
         }
     }
@@ -268,7 +269,8 @@ static void cmd_mats(koto_ctx* ctx, const koto_api* api) {
     if (total_mats == 0) {
         api->c_reset(ctx);
         api->c_emoji(ctx, "\xF0\x9F\x98\x8E", 5348437144945856263LL);
-        api->c_text(ctx, (" В этом чате чисто! За последние " + std::to_string(fetched_total) + " сообщений матов не найдено.").c_str());
+        api->c_text(ctx, (en ? (" This chat is clean! No profanity found in the last " + std::to_string(fetched_total) + " messages.")
+                             : (" В этом чате чисто! За последние " + std::to_string(fetched_total) + " сообщений матов не найдено.")).c_str());
         reply_or_edit(ctx, api);
         return;
     }
@@ -293,22 +295,23 @@ static void cmd_mats(koto_ctx* ctx, const koto_api* api) {
     api->c_reset(ctx);
     api->c_emoji(ctx, "\xF0\x9F\xA4\xAC", 5373123633415723713LL);
     api->c_text(ctx, " ");
-    api->c_fmt(ctx, ("Статистика матов в чате (проверено " + std::to_string(fetched_total) + " сообщ.):").c_str(), KOTO_ENT_BOLD);
+    api->c_fmt(ctx, (en ? ("Chat profanity statistics (checked " + std::to_string(fetched_total) + " msgs):")
+                        : ("Статистика матов в чате (проверено " + std::to_string(fetched_total) + " сообщ.):")).c_str(), KOTO_ENT_BOLD);
     api->c_text(ctx, "\n\n");
 
-    api->c_fmt(ctx, "Всего матов: ", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? "Total profanity: " : "Всего матов: ", KOTO_ENT_BOLD);
     api->c_fmt(ctx, std::to_string(total_mats).c_str(), KOTO_ENT_CODE);
     api->c_text(ctx, "\n");
 
-    api->c_fmt(ctx, "Ваши маты: ", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? "Your profanity: " : "Ваши маты: ", KOTO_ENT_BOLD);
     api->c_fmt(ctx, std::to_string(my_mats).c_str(), KOTO_ENT_CODE);
     api->c_text(ctx, (" (" + pct_str + "%)\n").c_str());
 
-    api->c_fmt(ctx, "Уникальных матов: ", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? "Unique swear words: " : "Уникальных матов: ", KOTO_ENT_BOLD);
     api->c_fmt(ctx, std::to_string(word_counts.size()).c_str(), KOTO_ENT_CODE);
     api->c_text(ctx, "\n\n");
 
-    api->c_fmt(ctx, "Топ-10 матов:\n", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? "Top 10 swear words:\n" : "Топ-10 матов:\n", KOTO_ENT_BOLD);
     size_t wlim = std::min<size_t>(10, top_words.size());
     for (size_t i = 0; i < wlim; ++i) {
         api->c_text(ctx, (std::to_string(i + 1) + ". " + top_words[i].first + ": ").c_str());
@@ -317,7 +320,7 @@ static void cmd_mats(koto_ctx* ctx, const koto_api* api) {
     }
 
     api->c_text(ctx, "\n");
-    api->c_fmt(ctx, "Топ-матюкальщики:\n", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? "Top swearers:\n" : "Топ-матюкальщики:\n", KOTO_ENT_BOLD);
     size_t ulim = std::min<size_t>(10, top_users.size());
     for (size_t i = 0; i < ulim; ++i) {
         std::string uname = resolve_user_display(ctx, api, top_users[i].first);

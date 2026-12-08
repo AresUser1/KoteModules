@@ -287,46 +287,49 @@ std::string render_progress_bar(int cur, int total) {
 }
 
 void render_game(koto_ctx* ctx, const koto_api* api, const GameState& g) {
+    bool en = koto_is_lang_en(ctx, api) != 0;
     api->c_reset(ctx);
 
     if (g.is_finished) {
-        api->c_fmt(ctx, "💥 ИГРА ОКОНЧЕНА!\n\n", KOTO_ENT_BOLD);
-        std::string res = "👤 Игрок: " + (g.owner_name.empty() ? "Игрок" : g.owner_name) + "\n";
-        res += "🏆 Итоговый счёт: " + std::to_string(g.score) + " XP\n";
-        res += "⭐ Достигнутый уровень: " + std::to_string(g.level) + "\n";
+        api->c_fmt(ctx, en ? "💥 GAME OVER!\n\n" : "💥 ИГРА ОКОНЧЕНА!\n\n", KOTO_ENT_BOLD);
+        std::string res = (en ? "👤 Player: " : "👤 Игрок: ") + (g.owner_name.empty() ? (en ? "Player" : "Игрок") : g.owner_name) + "\n";
+        res += (en ? "🏆 Final score: " : "🏆 Итоговый счёт: ") + std::to_string(g.score) + " XP\n";
+        res += (en ? "⭐ Level reached: " : "⭐ Достигнутый уровень: ") + std::to_string(g.level) + "\n";
         if (g.score >= g.high_score && g.score > 0) {
-            res += "🎉 Новый личный рекорд!\n";
+            res += en ? "🎉 New personal best!\n" : "🎉 Новый личный рекорд!\n";
         }
-        res += "\nНажмите кнопку ниже, чтобы начать новую партию!\nby kote";
+        res += en ? "\nTap the button below to start a new game!\nby kote"
+                  : "\nНажмите кнопку ниже, чтобы начать новую партию!\nby kote";
         api->c_text(ctx, res.c_str());
 
         if (api->c_button_ex) {
-            api->c_button_ex(ctx, "🔄 Играть снова", "m3:new", 1, KOTO_BTN_SUCCESS, 0);
+            api->c_button_ex(ctx, en ? "🔄 Play again" : "🔄 Играть снова", "m3:new", 1, KOTO_BTN_SUCCESS, 0);
         } else {
-            api->c_button(ctx, "🔄 Играть снова", "m3:new", 1);
+            api->c_button(ctx, en ? "🔄 Play again" : "🔄 Играть снова", "m3:new", 1);
         }
         return;
     }
 
-    std::string title = "💎 ТРИ В РЯД (Match-3) · Уровень " + std::to_string(g.level) + "\n\n";
+    std::string title = (en ? "💎 MATCH-3 · Level " : "💎 ТРИ В РЯД (Match-3) · Уровень ") + std::to_string(g.level) + "\n\n";
     api->c_fmt(ctx, title.c_str(), KOTO_ENT_BOLD);
 
     std::string info;
-    info += "⭐ Опыт: " + std::to_string(g.xp) + " / " + std::to_string(g.needed_xp) + " XP  " + render_progress_bar(g.xp, g.needed_xp) + "\n";
-    info += "🎯 Ходов осталось: " + std::to_string(g.moves_left) + " | 🏆 Рекорд: " + std::to_string(g.high_score) + "\n";
+    info += (en ? "⭐ XP: " : "⭐ Опыт: ") + std::to_string(g.xp) + " / " + std::to_string(g.needed_xp) + " XP  " + render_progress_bar(g.xp, g.needed_xp) + "\n";
+    info += (en ? "🎯 Moves left: " : "🎯 Ходов осталось: ") + std::to_string(g.moves_left) + (en ? " | 🏆 Best: " : " | 🏆 Рекорд: ") + std::to_string(g.high_score) + "\n";
 
     if (g.last_points > 0) {
-        info += "⚡ Последний ход: +" + std::to_string(g.last_points) + " XP";
+        info += (en ? "⚡ Last move: +" : "⚡ Последний ход: +") + std::to_string(g.last_points) + " XP";
         if (g.last_combo > 1) {
-            info += " (Комбо x" + std::to_string(g.last_combo) + "! 💥)";
+            info += (en ? " (Combo x" : " (Комбо x") + std::to_string(g.last_combo) + "! 💥)";
         }
         info += "\n";
     }
 
     if (g.selected_r >= 0 && g.selected_c >= 0) {
-        info += "👉 Выбрана фишка [" + std::to_string(g.selected_r + 1) + "," + std::to_string(g.selected_c + 1) + "]. Нажмите соседнюю!\n";
+        info += (en ? "👉 Selected tile [" : "👉 Выбрана фишка [") + std::to_string(g.selected_r + 1) + "," + std::to_string(g.selected_c + 1) + (en ? "]. Tap an adjacent one!\n" : "]. Нажмите соседнюю!\n");
     } else {
-        info += "💡 Выберите фишку, затем соседнюю для обмена 3 в ряд\n";
+        info += en ? "💡 Select a tile, then an adjacent one to swap 3-in-a-row\n"
+                   : "💡 Выберите фишку, затем соседнюю для обмена 3 в ряд\n";
     }
     api->c_text(ctx, info.c_str());
 
@@ -373,13 +376,13 @@ void render_game(koto_ctx* ctx, const koto_api* api, const GameState& g) {
 
     // Нижняя панель управления
     if (api->c_button_ex) {
-        api->c_button_ex(ctx, "🔄 Заново", "m3:restart", 1, KOTO_BTN_DEFAULT, 0);
-        api->c_button_ex(ctx, "💡 Подсказка", "m3:hint", 0, KOTO_BTN_DEFAULT, 0);
-        api->c_button_ex(ctx, "🛑 Завершить", "m3:stop", 0, KOTO_BTN_DANGER, 0);
+        api->c_button_ex(ctx, en ? "🔄 Restart" : "🔄 Заново", "m3:restart", 1, KOTO_BTN_DEFAULT, 0);
+        api->c_button_ex(ctx, en ? "💡 Hint" : "💡 Подсказка", "m3:hint", 0, KOTO_BTN_DEFAULT, 0);
+        api->c_button_ex(ctx, en ? "🛑 Stop" : "🛑 Завершить", "m3:stop", 0, KOTO_BTN_DANGER, 0);
     } else {
-        api->c_button(ctx, "🔄 Заново", "m3:restart", 1);
-        api->c_button(ctx, "💡 Подсказка", "m3:hint", 0);
-        api->c_button(ctx, "🛑 Завершить", "m3:stop", 0);
+        api->c_button(ctx, en ? "🔄 Restart" : "🔄 Заново", "m3:restart", 1);
+        api->c_button(ctx, en ? "💡 Hint" : "💡 Подсказка", "m3:hint", 0);
+        api->c_button(ctx, en ? "🛑 Stop" : "🛑 Завершить", "m3:stop", 0);
     }
 }
 
@@ -438,6 +441,7 @@ bool find_possible_move(const GameState& g, Point& p1, Point& p2) {
 
 // ── Обработка хода игрока ───────────────────────────────────────────────────
 void process_swap(koto_ctx* ctx, const koto_api* api, GameState& g, int r1, int c1, int r2, int c2) {
+    bool en = koto_is_lang_en(ctx, api) != 0;
     // 1. Пробный обмен
     std::swap(g.grid[r1][c1], g.grid[r2][c2]);
     auto initial_matches = find_matches(g.grid);
@@ -447,7 +451,7 @@ void process_swap(koto_ctx* ctx, const koto_api* api, GameState& g, int r1, int 
         std::swap(g.grid[r1][c1], g.grid[r2][c2]);
         g.selected_r = -1;
         g.selected_c = -1;
-        api->cb_answer(ctx, "❌ Нет 3 в ряд! Обмен отменён.", 0);
+        api->cb_answer(ctx, en ? "❌ No 3-in-a-row! Swap cancelled." : "❌ Нет 3 в ряд! Обмен отменён.", 0);
         return;
     }
 
@@ -517,20 +521,21 @@ void process_swap(koto_ctx* ctx, const koto_api* api, GameState& g, int r1, int 
 
     // Уведомление игрока в toast
     std::string toast = "✨ +" + std::to_string(gained_xp) + " XP!";
-    if (combo > 1) toast += " (Комбо x" + std::to_string(combo) + "!)";
-    if (leveled_up) toast += " 🎉 Уровень " + std::to_string(g.level) + "! +15 ходов!";
+    if (combo > 1) toast += (en ? " (Combo x" : " (Комбо x") + std::to_string(combo) + "!)";
+    if (leveled_up) toast += (en ? " 🎉 Level " : " 🎉 Уровень ") + std::to_string(g.level) + (en ? "! +15 moves!" : "! +15 ходов!");
     api->cb_answer(ctx, toast.c_str(), 0);
 }
 
 // ── Command: .m3 / .match3 ──────────────────────────────────────────────────
 void cmd_match3(koto_ctx* ctx, const koto_api* api) {
+    bool en = koto_is_lang_en(ctx, api) != 0;
     long long cid = api->chat_id(ctx);
     long long sender = api->sender_id ? api->sender_id(ctx) : 0;
     if (cid == 0) cid = sender;
 
     char name_buf[64] = {0};
     if (api->user_name(ctx, sender, name_buf, sizeof(name_buf)) <= 0 || !name_buf[0]) {
-        snprintf(name_buf, sizeof(name_buf), "Игрок_%lld", (sender > 0 ? sender : -sender) % 10000);
+        snprintf(name_buf, sizeof(name_buf), en ? "Player_%lld" : "Игрок_%lld", (sender > 0 ? sender : -sender) % 10000);
     }
 
     const char* raw_args = api->cmd_args(ctx);
@@ -580,6 +585,7 @@ void on_callback(koto_ctx* ctx, const koto_api* api) {
     const char* raw_data = api->cb_data(ctx);
     if (!raw_data || std::strncmp(raw_data, "m3:", 3) != 0) return;
 
+    bool en = koto_is_lang_en(ctx, api) != 0;
     std::string data = raw_data;
     long long cid = api->chat_id(ctx);
     long long mid = api->cb_message_id(ctx);
@@ -589,7 +595,7 @@ void on_callback(koto_ctx* ctx, const koto_api* api) {
     std::unique_lock<std::mutex> lk(g_m3_mu);
     GameState* gp = find_game(ctx, api, cid, sender);
     if (!gp) {
-        api->cb_answer(ctx, "Игра не найдена. Запустите: .m3", 0);
+        api->cb_answer(ctx, en ? "Game not found. Start with: .m3" : "Игра не найдена. Запустите: .m3", 0);
         return;
     }
 
@@ -598,7 +604,7 @@ void on_callback(koto_ctx* ctx, const koto_api* api) {
 
     // Защита от чужих нажатий
     if (g.owner_id != 0 && sender != g.owner_id) {
-        api->cb_answer(ctx, "Это чужая игра! Запустите свою: .m3", 1);
+        api->cb_answer(ctx, en ? "Not your game! Start your own: .m3" : "Это чужая игра! Запустите свою: .m3", 1);
         return;
     }
 
@@ -618,7 +624,7 @@ void on_callback(koto_ctx* ctx, const koto_api* api) {
         save_game_db(ctx, api, g);
         render_game(ctx, api, g);
         api->c_edit_message(ctx, cid, g.msg_id, 0);
-        api->cb_answer(ctx, "🔄 Новая партия начата!", 0);
+        api->cb_answer(ctx, en ? "🔄 New game started!" : "🔄 Новая партия начата!", 0);
         return;
     }
 
@@ -628,7 +634,7 @@ void on_callback(koto_ctx* ctx, const koto_api* api) {
         save_game_db(ctx, api, g);
         render_game(ctx, api, g);
         api->c_edit_message(ctx, cid, g.msg_id, 0);
-        api->cb_answer(ctx, "🛑 Игра завершена", 0);
+        api->cb_answer(ctx, en ? "🛑 Game ended" : "🛑 Игра завершена", 0);
         return;
     }
 
@@ -636,8 +642,8 @@ void on_callback(koto_ctx* ctx, const koto_api* api) {
     if (data == "m3:hint") {
         Point p1, p2;
         if (find_possible_move(g, p1, p2)) {
-            std::string h_msg = "💡 Попробуйте поменять [" + std::to_string(p1.r + 1) + "," + std::to_string(p1.c + 1) +
-                                "] и [" + std::to_string(p2.r + 1) + "," + std::to_string(p2.c + 1) + "]!";
+            std::string h_msg = (en ? "💡 Try swapping [" : "💡 Попробуйте поменять [") + std::to_string(p1.r + 1) + "," + std::to_string(p1.c + 1) +
+                                (en ? "] and [" : "] и [") + std::to_string(p2.r + 1) + "," + std::to_string(p2.c + 1) + "]!";
             api->cb_answer(ctx, h_msg.c_str(), 1);
         } else {
             // Перемешиваем доску если ходов нет
@@ -645,7 +651,7 @@ void on_callback(koto_ctx* ctx, const koto_api* api) {
             save_game_db(ctx, api, g);
             render_game(ctx, api, g);
             api->c_edit_message(ctx, cid, g.msg_id, 0);
-            api->cb_answer(ctx, "Ходов не было — поле перемешано!", 0);
+            api->cb_answer(ctx, en ? "No moves left — board shuffled!" : "Ходов не было — поле перемешано!", 0);
         }
         return;
     }
@@ -653,7 +659,7 @@ void on_callback(koto_ctx* ctx, const koto_api* api) {
     // Нажатие на фишку: m3:t:row:col
     if (data.rfind("m3:t:", 0) == 0) {
         if (g.is_finished) {
-            api->cb_answer(ctx, "Игра завершена. Нажмите «Играть снова»!", 0);
+            api->cb_answer(ctx, en ? "Game over. Tap «Play again»!" : "Игра завершена. Нажмите «Играть снова»!", 0);
             return;
         }
 
@@ -671,7 +677,7 @@ void on_callback(koto_ctx* ctx, const koto_api* api) {
             save_game_db(ctx, api, g);
             render_game(ctx, api, g);
             api->c_edit_message(ctx, cid, g.msg_id, 0);
-            api->cb_answer(ctx, "Фишка выбрана. Нажмите соседнюю!", 0);
+            api->cb_answer(ctx, en ? "Tile selected. Tap an adjacent one!" : "Фишка выбрана. Нажмите соседнюю!", 0);
             return;
         }
 
@@ -682,7 +688,7 @@ void on_callback(koto_ctx* ctx, const koto_api* api) {
             save_game_db(ctx, api, g);
             render_game(ctx, api, g);
             api->c_edit_message(ctx, cid, g.msg_id, 0);
-            api->cb_answer(ctx, "Выбор снят", 0);
+            api->cb_answer(ctx, en ? "Selection cleared" : "Выбор снят", 0);
             return;
         }
 
@@ -712,7 +718,7 @@ void on_callback(koto_ctx* ctx, const koto_api* api) {
             save_game_db(ctx, api, g);
             render_game(ctx, api, g);
             api->c_edit_message(ctx, cid, g.msg_id, 0);
-            api->cb_answer(ctx, "Выбрана новая фишка", 0);
+            api->cb_answer(ctx, en ? "New tile selected" : "Выбрана новая фишка", 0);
             return;
         }
     }
@@ -728,7 +734,7 @@ int on_watch(koto_ctx* ctx, const koto_api* api) {
     long long sender = api->sender_id(ctx);
     if (cid == 0) cid = sender;
 
-    if (std::strstr(raw_txt, "💎 ТРИ В РЯД")) {
+    if (std::strstr(raw_txt, "💎 ТРИ В РЯД") || std::strstr(raw_txt, "💎 MATCH-3")) {
         std::lock_guard<std::mutex> lk(g_m3_mu);
         GameState* gp = find_game(ctx, api, cid, sender);
         if (gp && !gp->is_finished && cur_mid > 0) {

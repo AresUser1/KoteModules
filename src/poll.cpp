@@ -165,13 +165,14 @@ static void save_templates(koto_ctx* ctx, const koto_api* api, const std::map<st
 }
 
 static void render_poll_menu(koto_ctx* ctx, const koto_api* api, bool is_callback, long long chat_id, long long msg_id) {
+    bool en = koto_is_lang_en(ctx, api) != 0;
     auto templates = get_templates(ctx, api);
 
     api->c_reset(ctx);
     api->c_emoji(ctx, "📂", ICON_POLL);
     api->c_text(ctx, " ");
-    api->c_fmt(ctx, "Шаблоны опросов", KOTO_ENT_BOLD);
-    api->c_text(ctx, "\n\nВыберите шаблон для настройки или создания опроса:\n");
+    api->c_fmt(ctx, en ? "Poll Templates" : "Шаблоны опросов", KOTO_ENT_BOLD);
+    api->c_text(ctx, en ? "\n\nSelect a template to configure or create a poll:\n" : "\n\nВыберите шаблон для настройки или создания опроса:\n");
 
     for (const auto& [name, td] : templates) {
         std::string label = "📝 " + name;
@@ -181,11 +182,11 @@ static void render_poll_menu(koto_ctx* ctx, const koto_api* api, bool is_callbac
     }
 
     if (api->c_button_ex) {
-        api->c_button_ex(ctx, "➕ Создать новый", "poll:tpl:create", 1, KOTO_BTN_PRIMARY, 0);
-        api->c_button_ex(ctx, "❌ Закрыть", "poll:close", 1, KOTO_BTN_DANGER, 0);
+        api->c_button_ex(ctx, en ? "➕ Create new" : "➕ Создать новый", "poll:tpl:create", 1, KOTO_BTN_PRIMARY, 0);
+        api->c_button_ex(ctx, en ? "❌ Close" : "❌ Закрыть", "poll:close", 1, KOTO_BTN_DANGER, 0);
     } else {
-        api->c_button(ctx, "➕ Создать новый", "poll:tpl:create", 1);
-        api->c_button(ctx, "❌ Закрыть", "poll:close", 1);
+        api->c_button(ctx, en ? "➕ Create new" : "➕ Создать новый", "poll:tpl:create", 1);
+        api->c_button(ctx, en ? "❌ Close" : "❌ Закрыть", "poll:close", 1);
     }
 
     if (is_callback) {
@@ -197,9 +198,10 @@ static void render_poll_menu(koto_ctx* ctx, const koto_api* api, bool is_callbac
 }
 
 static void render_template_edit(koto_ctx* ctx, const koto_api* api, const std::string& tpl_name, long long chat_id, long long msg_id) {
+    bool en = koto_is_lang_en(ctx, api) != 0;
     auto templates = get_templates(ctx, api);
     if (templates.find(tpl_name) == templates.end()) {
-        if (api->cb_answer) api->cb_answer(ctx, "❌ Шаблон не найден", 1);
+        if (api->cb_answer) api->cb_answer(ctx, en ? "❌ Template not found" : "❌ Шаблон не найден", 1);
         render_poll_menu(ctx, api, true, chat_id, msg_id);
         return;
     }
@@ -207,24 +209,24 @@ static void render_template_edit(koto_ctx* ctx, const koto_api* api, const std::
     const auto& td = templates[tpl_name];
 
     api->c_reset(ctx);
-    api->c_fmt(ctx, "Шаблон:", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? "Template:" : "Шаблон:", KOTO_ENT_BOLD);
     api->c_text(ctx, " ");
     api->c_fmt(ctx, tpl_name.c_str(), KOTO_ENT_CODE);
     api->c_text(ctx, "\n\n⚙️ ");
-    api->c_fmt(ctx, "Настройки:", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? "Settings:" : "Настройки:", KOTO_ENT_BOLD);
     api->c_text(ctx, "\n");
-    api->c_text(ctx, (std::string("• Имена участников: ") + (td.is_public ? "✅" : "❌") + "\n").c_str());
-    api->c_text(ctx, (std::string("• Несколько ответов: ") + (td.multi ? "✅" : "❌") + "\n").c_str());
-    api->c_text(ctx, (std::string("• Добавление вариантов: ") + (td.open_answers ? "✅" : "❌") + "\n").c_str());
-    api->c_text(ctx, (std::string("• Изменение ответа: ") + (td.revote ? "✅" : "❌") + "\n").c_str());
-    api->c_text(ctx, (std::string("• Случайный порядок: ") + (td.shuffle ? "✅" : "❌") + "\n").c_str());
-    api->c_text(ctx, (std::string("• Викторина: ") + (td.quiz ? "✅" : "❌") + "\n").c_str());
-    api->c_text(ctx, (std::string("• 📌 Закреп: ") + (td.pin ? "✅" : "❌") + "\n\n").c_str());
+    api->c_text(ctx, (std::string(en ? "• Public voters: " : "• Имена участников: ") + (td.is_public ? "✅" : "❌") + "\n").c_str());
+    api->c_text(ctx, (std::string(en ? "• Multiple answers: " : "• Несколько ответов: ") + (td.multi ? "✅" : "❌") + "\n").c_str());
+    api->c_text(ctx, (std::string(en ? "• Open answers: " : "• Добавление вариантов: ") + (td.open_answers ? "✅" : "❌") + "\n").c_str());
+    api->c_text(ctx, (std::string(en ? "• Allow revote: " : "• Изменение ответа: ") + (td.revote ? "✅" : "❌") + "\n").c_str());
+    api->c_text(ctx, (std::string(en ? "• Shuffle answers: " : "• Случайный порядок: ") + (td.shuffle ? "✅" : "❌") + "\n").c_str());
+    api->c_text(ctx, (std::string(en ? "• Quiz mode: " : "• Викторина: ") + (td.quiz ? "✅" : "❌") + "\n").c_str());
+    api->c_text(ctx, (std::string(en ? "• 📌 Pin: " : "• 📌 Закреп: ") + (td.pin ? "✅" : "❌") + "\n\n").c_str());
 
-    api->c_fmt(ctx, "Варианты ответов:", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? "Answer options:" : "Варианты ответов:", KOTO_ENT_BOLD);
     api->c_text(ctx, "\n");
     if (td.options.empty()) {
-        api->c_fmt(ctx, "(Нет вариантов ответов)", KOTO_ENT_ITALIC);
+        api->c_fmt(ctx, en ? "(No answer options)" : "(Нет вариантов ответов)", KOTO_ENT_ITALIC);
         api->c_text(ctx, "\n");
     } else {
         for (size_t i = 0; i < td.options.size(); ++i) {
@@ -232,13 +234,13 @@ static void render_template_edit(koto_ctx* ctx, const koto_api* api, const std::
         }
     }
 
-    std::string btn_pub = (td.is_public ? "✅" : "❌") + std::string(" Имена");
-    std::string btn_multi = (td.multi ? "✅" : "❌") + std::string(" Несколько");
-    std::string btn_open = (td.open_answers ? "✅" : "❌") + std::string(" Доб. варик");
-    std::string btn_revote = (td.revote ? "✅" : "❌") + std::string(" Изм. ответ");
-    std::string btn_shuf = (td.shuffle ? "✅" : "❌") + std::string(" Рандом");
-    std::string btn_quiz = (td.quiz ? "✅" : "❌") + std::string(" Викторина");
-    std::string btn_pin = (td.pin ? "✅" : "❌") + std::string(" 📌 Закреп");
+    std::string btn_pub = (td.is_public ? "✅" : "❌") + std::string(en ? " Voters" : " Имена");
+    std::string btn_multi = (td.multi ? "✅" : "❌") + std::string(en ? " Multiple" : " Несколько");
+    std::string btn_open = (td.open_answers ? "✅" : "❌") + std::string(en ? " Add opts" : " Доб. варик");
+    std::string btn_revote = (td.revote ? "✅" : "❌") + std::string(en ? " Revote" : " Изм. ответ");
+    std::string btn_shuf = (td.shuffle ? "✅" : "❌") + std::string(en ? " Shuffle" : " Рандом");
+    std::string btn_quiz = (td.quiz ? "✅" : "❌") + std::string(en ? " Quiz" : " Викторина");
+    std::string btn_pin = (td.pin ? "✅" : "❌") + std::string(en ? " 📌 Pin" : " 📌 Закреп");
 
     if (api->c_button_ex) {
         api->c_button_ex(ctx, btn_pub.c_str(), ("poll:set:" + tpl_name + ":public").c_str(), 1, td.is_public ? KOTO_BTN_SUCCESS : KOTO_BTN_DEFAULT, 0);
@@ -252,11 +254,11 @@ static void render_template_edit(koto_ctx* ctx, const koto_api* api, const std::
 
         api->c_button_ex(ctx, btn_pin.c_str(), ("poll:set:" + tpl_name + ":pin").c_str(), 1, td.pin ? KOTO_BTN_SUCCESS : KOTO_BTN_DEFAULT, 0);
 
-        api->c_button_ex(ctx, "➕ Вариант", ("poll:opt:add:" + tpl_name).c_str(), 1, KOTO_BTN_PRIMARY, 0);
-        api->c_button_ex(ctx, "➖ Вариант", ("poll:opt:del_menu:" + tpl_name).c_str(), 0, KOTO_BTN_DANGER, 0);
+        api->c_button_ex(ctx, en ? "➕ Option" : "➕ Вариант", ("poll:opt:add:" + tpl_name).c_str(), 1, KOTO_BTN_PRIMARY, 0);
+        api->c_button_ex(ctx, en ? "➖ Option" : "➖ Вариант", ("poll:opt:del_menu:" + tpl_name).c_str(), 0, KOTO_BTN_DANGER, 0);
 
-        api->c_button_ex(ctx, "🗑️ Удалить шаблон", ("poll:tpl:del:" + tpl_name).c_str(), 1, KOTO_BTN_DANGER, 0);
-        api->c_button_ex(ctx, "🔙 Назад", "poll:menu", 1, KOTO_BTN_DEFAULT, 0);
+        api->c_button_ex(ctx, en ? "🗑️ Delete template" : "🗑️ Удалить шаблон", ("poll:tpl:del:" + tpl_name).c_str(), 1, KOTO_BTN_DANGER, 0);
+        api->c_button_ex(ctx, en ? "🔙 Back" : "🔙 Назад", "poll:menu", 1, KOTO_BTN_DEFAULT, 0);
     } else {
         api->c_button(ctx, btn_pub.c_str(), ("poll:set:" + tpl_name + ":public").c_str(), 1);
         api->c_button(ctx, btn_multi.c_str(), ("poll:set:" + tpl_name + ":multi").c_str(), 0);
@@ -269,30 +271,31 @@ static void render_template_edit(koto_ctx* ctx, const koto_api* api, const std::
 
         api->c_button(ctx, btn_pin.c_str(), ("poll:set:" + tpl_name + ":pin").c_str(), 1);
 
-        api->c_button(ctx, "➕ Вариант", ("poll:opt:add:" + tpl_name).c_str(), 1);
-        api->c_button(ctx, "➖ Вариант", ("poll:opt:del_menu:" + tpl_name).c_str(), 0);
+        api->c_button(ctx, en ? "➕ Option" : "➕ Вариант", ("poll:opt:add:" + tpl_name).c_str(), 1);
+        api->c_button(ctx, en ? "➖ Option" : "➖ Вариант", ("poll:opt:del_menu:" + tpl_name).c_str(), 0);
 
-        api->c_button(ctx, "🗑️ Удалить шаблон", ("poll:tpl:del:" + tpl_name).c_str(), 1);
-        api->c_button(ctx, "🔙 Назад", "poll:menu", 1);
+        api->c_button(ctx, en ? "🗑️ Delete template" : "🗑️ Удалить шаблон", ("poll:tpl:del:" + tpl_name).c_str(), 1);
+        api->c_button(ctx, en ? "🔙 Back" : "🔙 Назад", "poll:menu", 1);
     }
 
     api->c_edit_message(ctx, chat_id, msg_id, 0);
 }
 
 static void render_opt_del_menu(koto_ctx* ctx, const koto_api* api, const std::string& tpl_name, long long chat_id, long long msg_id) {
+    bool en = koto_is_lang_en(ctx, api) != 0;
     auto templates = get_templates(ctx, api);
     if (templates.find(tpl_name) == templates.end()) {
-        if (api->cb_answer) api->cb_answer(ctx, "❌ Шаблон не найден", 1);
+        if (api->cb_answer) api->cb_answer(ctx, en ? "❌ Template not found" : "❌ Шаблон не найден", 1);
         render_poll_menu(ctx, api, true, chat_id, msg_id);
         return;
     }
 
     const auto& td = templates[tpl_name];
     api->c_reset(ctx);
-    api->c_fmt(ctx, "Удаление варианта из '", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? "Delete option from '" : "Удаление варианта из '", KOTO_ENT_BOLD);
     api->c_fmt(ctx, tpl_name.c_str(), KOTO_ENT_CODE);
     api->c_fmt(ctx, "':\n\n", KOTO_ENT_BOLD);
-    api->c_text(ctx, "Нажмите на вариант, чтобы удалить его:\n");
+    api->c_text(ctx, en ? "Tap an option to delete it:\n" : "Нажмите на вариант, чтобы удалить его:\n");
 
     for (size_t i = 0; i < td.options.size(); ++i) {
         std::string label = "❌ " + td.options[i].text;
@@ -302,8 +305,8 @@ static void render_opt_del_menu(koto_ctx* ctx, const koto_api* api, const std::s
     }
 
     std::string back_cb = "poll:tpl:edit:" + tpl_name;
-    if (api->c_button_ex) api->c_button_ex(ctx, "🔙 Назад", back_cb.c_str(), 1, KOTO_BTN_DEFAULT, 0);
-    else api->c_button(ctx, "🔙 Назад", back_cb.c_str(), 1);
+    if (api->c_button_ex) api->c_button_ex(ctx, en ? "🔙 Back" : "🔙 Назад", back_cb.c_str(), 1, KOTO_BTN_DEFAULT, 0);
+    else api->c_button(ctx, en ? "🔙 Back" : "🔙 Назад", back_cb.c_str(), 1);
 
     api->c_edit_message(ctx, chat_id, msg_id, 0);
 }
@@ -313,9 +316,10 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
     const char* raw_cb = api->cb_data(ctx);
     if (!raw_cb) return;
     std::string data = raw_cb;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) {
-        if (api->cb_answer) api->cb_answer(ctx, "⛔ Доступ запрещён", 1);
+        if (api->cb_answer) api->cb_answer(ctx, en ? "⛔ Access denied" : "⛔ Доступ запрещён", 1);
         return;
     }
 
@@ -327,9 +331,9 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
         api->db_del(ctx, "wait_tpl");
         api->db_del(ctx, "wait_msg");
         api->c_reset(ctx);
-        api->c_fmt(ctx, "Панель опросов закрыта.", KOTO_ENT_ITALIC);
+        api->c_fmt(ctx, en ? "Poll panel closed." : "Панель опросов закрыта.", KOTO_ENT_ITALIC);
         api->c_edit_message(ctx, chat_id, msg_id, 0);
-        if (api->cb_answer) api->cb_answer(ctx, "Панель закрыта", 0);
+        if (api->cb_answer) api->cb_answer(ctx, en ? "Panel closed" : "Панель закрыта", 0);
         return;
     }
 
@@ -348,13 +352,13 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
 
         api->c_reset(ctx);
         api->c_text(ctx, "⌨️ ");
-        api->c_fmt(ctx, "Введите название для нового шаблона.", KOTO_ENT_BOLD);
-        api->c_text(ctx, "\n\nОтправьте сообщение с названием в этот чат.");
-        if (api->c_button_ex) api->c_button_ex(ctx, "🔙 Назад", "poll:menu", 1, KOTO_BTN_DEFAULT, 0);
-        else api->c_button(ctx, "🔙 Назад", "poll:menu", 1);
+        api->c_fmt(ctx, en ? "Enter a name for the new template." : "Введите название для нового шаблона.", KOTO_ENT_BOLD);
+        api->c_text(ctx, en ? "\n\nSend a message with the name to this chat." : "\n\nОтправьте сообщение с названием в этот чат.");
+        if (api->c_button_ex) api->c_button_ex(ctx, en ? "🔙 Back" : "🔙 Назад", "poll:menu", 1, KOTO_BTN_DEFAULT, 0);
+        else api->c_button(ctx, en ? "🔙 Back" : "🔙 Назад", "poll:menu", 1);
 
         api->c_edit_message(ctx, chat_id, msg_id, 0);
-        if (api->cb_answer) api->cb_answer(ctx, "Ожидаю название шаблона...", 0);
+        if (api->cb_answer) api->cb_answer(ctx, en ? "Waiting for template name..." : "Ожидаю название шаблона...", 0);
         return;
     }
 
@@ -387,7 +391,7 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
 
                 save_templates(ctx, api, templates);
                 render_template_edit(ctx, api, tpl_name, chat_id, msg_id);
-                if (api->cb_answer) api->cb_answer(ctx, "Настройка сохранена", 0);
+                if (api->cb_answer) api->cb_answer(ctx, en ? "Setting saved" : "Настройка сохранена", 0);
                 return;
             }
         }
@@ -401,17 +405,17 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
 
         api->c_reset(ctx);
         api->c_text(ctx, "⌨️ ");
-        api->c_fmt(ctx, ("Введите вариант ответа для '" + tpl_name + "'.").c_str(), KOTO_ENT_BOLD);
+        api->c_fmt(ctx, (en ? ("Enter an answer option for '" + tpl_name + "'.") : ("Введите вариант ответа для '" + tpl_name + "'.")).c_str(), KOTO_ENT_BOLD);
         api->c_text(ctx, "\n\n");
-        api->c_fmt(ctx, "Поддерживаются любые символы и Telegram Premium кастом-эмодзи!", KOTO_ENT_ITALIC);
-        api->c_text(ctx, "\nОтправьте текст варианта в этот чат.");
+        api->c_fmt(ctx, en ? "Any characters and Telegram Premium custom emoji are supported!" : "Поддерживаются любые символы и Telegram Premium кастом-эмодзи!", KOTO_ENT_ITALIC);
+        api->c_text(ctx, en ? "\nSend the option text to this chat." : "\nОтправьте текст варианта в этот чат.");
 
         std::string back_cb = "poll:tpl:edit:" + tpl_name;
-        if (api->c_button_ex) api->c_button_ex(ctx, "🔙 Назад", back_cb.c_str(), 1, KOTO_BTN_DEFAULT, 0);
-        else api->c_button(ctx, "🔙 Назад", back_cb.c_str(), 1);
+        if (api->c_button_ex) api->c_button_ex(ctx, en ? "🔙 Back" : "🔙 Назад", back_cb.c_str(), 1, KOTO_BTN_DEFAULT, 0);
+        else api->c_button(ctx, en ? "🔙 Back" : "🔙 Назад", back_cb.c_str(), 1);
 
         api->c_edit_message(ctx, chat_id, msg_id, 0);
-        if (api->cb_answer) api->cb_answer(ctx, "Ожидаю вариант ответа...", 0);
+        if (api->cb_answer) api->cb_answer(ctx, en ? "Waiting for answer option..." : "Ожидаю вариант ответа...", 0);
         return;
     }
 
@@ -435,7 +439,7 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
                     td.options.erase(td.options.begin() + idx);
                     save_templates(ctx, api, templates);
                     render_opt_del_menu(ctx, api, tpl_name, chat_id, msg_id);
-                    if (api->cb_answer) api->cb_answer(ctx, "Вариант удалён", 0);
+                    if (api->cb_answer) api->cb_answer(ctx, en ? "Option deleted" : "Вариант удалён", 0);
                     return;
                 }
             }
@@ -447,7 +451,7 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
         auto templates = get_templates(ctx, api);
         if (templates.erase(tpl_name)) {
             save_templates(ctx, api, templates);
-            if (api->cb_answer) api->cb_answer(ctx, "Шаблон удалён", 1);
+            if (api->cb_answer) api->cb_answer(ctx, en ? "Template deleted" : "Шаблон удалён", 1);
         }
         render_poll_menu(ctx, api, true, chat_id, msg_id);
         return;
@@ -477,15 +481,16 @@ static int on_watch(koto_ctx* ctx, const koto_api* api) {
     }
 
     if (strcmp(wtype, "new_template") == 0) {
+        bool en = koto_is_lang_en(ctx, api) != 0;
         std::string name = to_lower(text_val);
         auto templates = get_templates(ctx, api);
         if (templates.find(name) != templates.end()) {
             if (panel_msg_id > 0) {
                 api->c_reset(ctx);
-                api->c_fmt(ctx, ("⚠️ Шаблон '" + name + "' уже существует!").c_str(), KOTO_ENT_BOLD);
-                api->c_text(ctx, "\n\nВведите другое имя для нового шаблона:");
-                if (api->c_button_ex) api->c_button_ex(ctx, "🔙 Назад", "poll:menu", 1, KOTO_BTN_DEFAULT, 0);
-                else api->c_button(ctx, "🔙 Назад", "poll:menu", 1);
+                api->c_fmt(ctx, (en ? ("⚠️ Template '" + name + "' already exists!") : ("⚠️ Шаблон '" + name + "' уже существует!")).c_str(), KOTO_ENT_BOLD);
+                api->c_text(ctx, en ? "\n\nEnter another name for the new template:" : "\n\nВведите другое имя для нового шаблона:");
+                if (api->c_button_ex) api->c_button_ex(ctx, en ? "🔙 Back" : "🔙 Назад", "poll:menu", 1, KOTO_BTN_DEFAULT, 0);
+                else api->c_button(ctx, en ? "🔙 Back" : "🔙 Назад", "poll:menu", 1);
                 api->c_edit_message(ctx, chat_id, panel_msg_id, 0);
             }
             return 1;
@@ -579,6 +584,7 @@ static json make_poll_peer(koto_ctx* ctx, const koto_api* api) {
 
 static void cmd_poll(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     const char* raw_args = api->cmd_args(ctx);
     std::string args = raw_args ? koto_utils::trim(raw_args) : "";
@@ -590,15 +596,15 @@ static void cmd_poll(koto_ctx* ctx, const koto_api* api) {
         api->c_emoji(ctx, "📋", ICON_POLL);
         api->c_text(ctx, " ");
         std::string pfx = get_cmd_prefix(ctx, api);
-        api->c_fmt(ctx, ("Используйте: " + pfx + "poll <шаблон> <вопрос>\n\n").c_str(), KOTO_ENT_ITALIC);
-        api->c_fmt(ctx, "Доступные шаблоны: ", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, (en ? ("Usage: " + pfx + "poll <template> <question>\n\n") : ("Используйте: " + pfx + "poll <шаблон> <вопрос>\n\n")).c_str(), KOTO_ENT_ITALIC);
+        api->c_fmt(ctx, en ? "Available templates: " : "Доступные шаблоны: ", KOTO_ENT_BOLD);
         bool first = true;
         for (const auto& [name, _] : templates) {
             if (!first) api->c_text(ctx, ", ");
             api->c_fmt(ctx, name.c_str(), KOTO_ENT_CODE);
             first = false;
         }
-        if (templates.empty()) api->c_text(ctx, "(нет шаблонов)");
+        if (templates.empty()) api->c_text(ctx, en ? "(no templates)" : "(нет шаблонов)");
         if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
         else api->c_reply(ctx, 0);
         return;
@@ -611,7 +617,7 @@ static void cmd_poll(koto_ctx* ctx, const koto_api* api) {
         api->c_reset(ctx);
         api->c_emoji(ctx, "❌", ICON_NOVOTE);
         api->c_text(ctx, " ");
-        api->c_fmt(ctx, ("Шаблон '" + tpl_name + "' не найден.").c_str(), KOTO_ENT_BOLD);
+        api->c_fmt(ctx, (en ? ("Template '" + tpl_name + "' not found.") : ("Шаблон '" + tpl_name + "' не найден.")).c_str(), KOTO_ENT_BOLD);
         if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
         else api->c_reply(ctx, 0);
         return;
@@ -622,7 +628,7 @@ static void cmd_poll(koto_ctx* ctx, const koto_api* api) {
         api->c_reset(ctx);
         api->c_emoji(ctx, "❌", ICON_NOVOTE);
         api->c_text(ctx, " ");
-        api->c_fmt(ctx, ("Шаблон '" + tpl_name + "' пуст.").c_str(), KOTO_ENT_BOLD);
+        api->c_fmt(ctx, (en ? ("Template '" + tpl_name + "' is empty.") : ("Шаблон '" + tpl_name + "' пуст.")).c_str(), KOTO_ENT_BOLD);
         if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
         else api->c_reply(ctx, 0);
         return;
@@ -695,13 +701,14 @@ static json make_poll_scan_req(koto_ctx* ctx, const koto_api* api, long long rep
 
 static void cmd_pollscan(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     long long reply_id = api->reply_msg_id ? api->reply_msg_id(ctx) : 0;
     if (reply_id <= 0) {
         api->c_reset(ctx);
         api->c_emoji(ctx, "❌", ICON_NOVOTE);
         api->c_text(ctx, " ");
-        api->c_fmt(ctx, "Ответьте на сообщение с опросом.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "Reply to a poll message." : "Ответьте на сообщение с опросом.", KOTO_ENT_BOLD);
         if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
         else api->c_reply(ctx, 0);
         return;
@@ -716,7 +723,7 @@ static void cmd_pollscan(koto_ctx* ctx, const koto_api* api) {
         api->c_reset(ctx);
         api->c_emoji(ctx, "❌", ICON_NOVOTE);
         api->c_text(ctx, " ");
-        api->c_fmt(ctx, "Не удалось получить данные опроса (возможно, опрос не найден или хост не подтвердил запрос).", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "Failed to get poll data (poll not found or host did not confirm request)." : "Не удалось получить данные опроса (возможно, опрос не найден или хост не подтвердил запрос).", KOTO_ENT_BOLD);
         if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
         else api->c_reply(ctx, 0);
         return;
@@ -730,12 +737,12 @@ static void cmd_pollscan(koto_ctx* ctx, const koto_api* api) {
                 api->c_reset(ctx);
                 api->c_emoji(ctx, "ℹ️", ICON_POLL);
                 api->c_text(ctx, " ");
-                api->c_fmt(ctx, "Опрос анонимный. Данные недоступны.", KOTO_ENT_ITALIC);
+                api->c_fmt(ctx, en ? "Poll is anonymous. Data unavailable." : "Опрос анонимный. Данные недоступны.", KOTO_ENT_ITALIC);
             } else {
                 api->c_reset(ctx);
                 api->c_emoji(ctx, "❌", ICON_NOVOTE);
                 api->c_text(ctx, " ");
-                api->c_fmt(ctx, ("Ошибка: " + err).c_str(), KOTO_ENT_BOLD);
+                api->c_fmt(ctx, ((en ? "Error: " : "Ошибка: ") + err).c_str(), KOTO_ENT_BOLD);
             }
             if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
             else api->c_reply(ctx, 0);
@@ -768,14 +775,14 @@ static void cmd_pollscan(koto_ctx* ctx, const koto_api* api) {
             if (!continued) {
                 api->c_emoji(ctx, "📋", ICON_POLL);
                 api->c_text(ctx, " ");
-                api->c_fmt(ctx, "Сканер опроса", KOTO_ENT_BOLD);
+                api->c_fmt(ctx, en ? "Poll Scanner" : "Сканер опроса", KOTO_ENT_BOLD);
                 api->c_text(ctx, "\n");
                 api->c_fmt(ctx, q_text.c_str(), KOTO_ENT_ITALIC);
                 api->c_text(ctx, "\n\n");
                 cur_u16 += 22 + utf16_len_of(q_text);
                 cur_ents += 3;
             } else {
-                std::string cont_hdr = "Сканер опроса (часть " + std::to_string(chunk_index + 1) + ")";
+                std::string cont_hdr = (en ? "Poll Scanner (part " : "Сканер опроса (часть ") + std::to_string(chunk_index + 1) + ")";
                 api->c_emoji(ctx, "📋", ICON_POLL);
                 api->c_text(ctx, " ");
                 api->c_fmt(ctx, cont_hdr.c_str(), KOTO_ENT_BOLD);
@@ -801,7 +808,7 @@ static void cmd_pollscan(koto_ctx* ctx, const koto_api* api) {
                 flush_chunk();
                 begin_chunk(true);
                 if (!cont_section.empty()) {
-                    api->c_fmt(ctx, (cont_section + " (продолжение)\n").c_str(), KOTO_ENT_BOLD);
+                    api->c_fmt(ctx, (cont_section + (en ? " (continued)\n" : " (продолжение)\n")).c_str(), KOTO_ENT_BOLD);
                     cur_u16 += utf16_len_of(cont_section) + 16;
                     cur_ents += 1;
                 }
@@ -826,7 +833,7 @@ static void cmd_pollscan(koto_ctx* ctx, const koto_api* api) {
                 cur_ents += 2;
 
                 if (count == 0) {
-                    api->c_fmt(ctx, "    (Нет голосов)", KOTO_ENT_ITALIC);
+                    api->c_fmt(ctx, en ? "    (No votes)" : "    (Нет голосов)", KOTO_ENT_ITALIC);
                     api->c_text(ctx, "\n\n");
                     cur_u16 += 19;
                     cur_ents += 1;
@@ -852,7 +859,7 @@ static void cmd_pollscan(koto_ctx* ctx, const koto_api* api) {
         // Не голосовавшие
         if (resp.contains("non_voters") && resp["non_voters"].is_array()) {
             const auto& nv = resp["non_voters"];
-            std::string nv_title = "Не голосовали (" + std::to_string(nv.size()) + ")";
+            std::string nv_title = (en ? "Did not vote (" : "Не голосовали (") + std::to_string(nv.size()) + ")";
             ensure_space(utf16_len_of(nv_title) + 24, 3);
             api->c_emoji(ctx, "❌", ICON_NOVOTE);
             api->c_text(ctx, " ");
@@ -862,7 +869,7 @@ static void cmd_pollscan(koto_ctx* ctx, const koto_api* api) {
             cur_ents += 2;
 
             if (nv.empty()) {
-                api->c_fmt(ctx, "    (Все проголосовали или нет данных)", KOTO_ENT_ITALIC);
+                api->c_fmt(ctx, en ? "    (Everyone voted or no data)" : "    (Все проголосовали или нет данных)", KOTO_ENT_ITALIC);
                 api->c_text(ctx, "\n\n");
                 cur_u16 += 40;
                 cur_ents += 1;
@@ -887,7 +894,7 @@ static void cmd_pollscan(koto_ctx* ctx, const koto_api* api) {
         if (resp.contains("not_in_chat") && resp["not_in_chat"].is_array()) {
             const auto& nic = resp["not_in_chat"];
             if (!nic.empty()) {
-                std::string nic_title = "Не состоят в группе (" + std::to_string(nic.size()) + ")";
+                std::string nic_title = (en ? "Not in group (" : "Не состоят в группе (") + std::to_string(nic.size()) + ")";
                 ensure_space(utf16_len_of(nic_title) + 24, 3);
                 api->c_emoji(ctx, "🚪", ICON_NOVOTE);
                 api->c_text(ctx, " ");
@@ -915,7 +922,7 @@ static void cmd_pollscan(koto_ctx* ctx, const koto_api* api) {
         api->c_reset(ctx);
         api->c_emoji(ctx, "❌", ICON_NOVOTE);
         api->c_text(ctx, " ");
-        api->c_fmt(ctx, ("Ошибка обработки данных: " + std::string(e.what())).c_str(), KOTO_ENT_BOLD);
+        api->c_fmt(ctx, ((en ? "Data processing error: " : "Ошибка обработки данных: ") + std::string(e.what())).c_str(), KOTO_ENT_BOLD);
         if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
         else api->c_reply(ctx, 0);
     }
@@ -923,6 +930,7 @@ static void cmd_pollscan(koto_ctx* ctx, const koto_api* api) {
 
 static void cmd_polltag(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     const char* raw_args = api->cmd_args(ctx);
     std::string args = raw_args ? koto_utils::trim(raw_args) : "";
@@ -931,7 +939,7 @@ static void cmd_polltag(koto_ctx* ctx, const koto_api* api) {
         api->c_emoji(ctx, "❌", ICON_NOVOTE);
         api->c_text(ctx, " ");
         std::string pfx = get_cmd_prefix(ctx, api);
-        api->c_fmt(ctx, ("Использование: " + pfx + "polltag <номер|novote> [текст]").c_str(), KOTO_ENT_BOLD);
+        api->c_fmt(ctx, (en ? ("Usage: " + pfx + "polltag <number|novote> [text]") : ("Использование: " + pfx + "polltag <номер|novote> [текст]")).c_str(), KOTO_ENT_BOLD);
         if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
         else api->c_reply(ctx, 0);
         return;
@@ -942,7 +950,7 @@ static void cmd_polltag(koto_ctx* ctx, const koto_api* api) {
         api->c_reset(ctx);
         api->c_emoji(ctx, "❌", ICON_NOVOTE);
         api->c_text(ctx, " ");
-        api->c_fmt(ctx, "Ответьте на сообщение с опросом.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "Reply to a poll message." : "Ответьте на сообщение с опросом.", KOTO_ENT_BOLD);
         if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
         else api->c_reply(ctx, 0);
         return;
@@ -962,7 +970,7 @@ static void cmd_polltag(koto_ctx* ctx, const koto_api* api) {
         api->c_reset(ctx);
         api->c_emoji(ctx, "❌", ICON_NOVOTE);
         api->c_text(ctx, " ");
-        api->c_fmt(ctx, "Не удалось получить данные опроса.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "Failed to get poll data." : "Не удалось получить данные опроса.", KOTO_ENT_BOLD);
         if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
         else api->c_reply(ctx, 0);
         return;
@@ -974,7 +982,7 @@ static void cmd_polltag(koto_ctx* ctx, const koto_api* api) {
             api->c_reset(ctx);
             api->c_emoji(ctx, "❌", ICON_NOVOTE);
             api->c_text(ctx, " ");
-            api->c_fmt(ctx, "Опрос анонимный или недоступен.", KOTO_ENT_BOLD);
+            api->c_fmt(ctx, en ? "Poll is anonymous or unavailable." : "Опрос анонимный или недоступен.", KOTO_ENT_BOLD);
             if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
             else api->c_reply(ctx, 0);
             return;
@@ -984,7 +992,7 @@ static void cmd_polltag(koto_ctx* ctx, const koto_api* api) {
         std::string target_label;
 
         if (cat_arg == "novote") {
-            target_label = "Не проголосовавшие";
+            target_label = en ? "Non-voters" : "Не проголосовавшие";
             if (resp.contains("non_voters") && resp["non_voters"].is_array()) {
                 for (const auto& u : resp["non_voters"]) target_users.push_back(u);
             }
@@ -993,7 +1001,7 @@ static void cmd_polltag(koto_ctx* ctx, const koto_api* api) {
             const auto& opts = resp["poll"]["options"];
             if (opt_idx >= 0 && opt_idx < (int)opts.size()) {
                 const auto& opt = opts[opt_idx];
-                target_label = "Выбравшие '" + opt.value("text", "") + "'";
+                target_label = (en ? "Voted for '" : "Выбравшие '") + opt.value("text", "") + "'";
                 if (opt.contains("voters") && opt["voters"].is_array()) {
                     for (const auto& u : opt["voters"]) target_users.push_back(u);
                 }
@@ -1001,7 +1009,7 @@ static void cmd_polltag(koto_ctx* ctx, const koto_api* api) {
                 api->c_reset(ctx);
                 api->c_emoji(ctx, "❌", ICON_NOVOTE);
                 api->c_text(ctx, " ");
-                api->c_fmt(ctx, ("Нет варианта №" + cat_arg + ".").c_str(), KOTO_ENT_BOLD);
+                api->c_fmt(ctx, ((en ? "No option #" : "Нет варианта №") + cat_arg + ".").c_str(), KOTO_ENT_BOLD);
                 if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
                 else api->c_reply(ctx, 0);
                 return;
@@ -1012,7 +1020,7 @@ static void cmd_polltag(koto_ctx* ctx, const koto_api* api) {
             api->c_reset(ctx);
             api->c_emoji(ctx, "ℹ️", ICON_POLL);
             api->c_text(ctx, " ");
-            api->c_fmt(ctx, ("В категории '" + target_label + "' никого нет.").c_str(), KOTO_ENT_ITALIC);
+            api->c_fmt(ctx, (en ? ("No one in category '" + target_label + "'.") : ("В категории '" + target_label + "' никого нет.")).c_str(), KOTO_ENT_ITALIC);
             if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
             else api->c_reply(ctx, 0);
             return;
@@ -1045,7 +1053,7 @@ static void cmd_polltag(koto_ctx* ctx, const koto_api* api) {
         }
     } catch (const std::exception& e) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, ("❌ Ошибка: " + std::string(e.what())).c_str(), KOTO_ENT_BOLD);
+        api->c_fmt(ctx, ((en ? "❌ Error: " : "❌ Ошибка: ") + std::string(e.what())).c_str(), KOTO_ENT_BOLD);
         if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
         else api->c_reply(ctx, 0);
     }
@@ -1056,36 +1064,36 @@ static const koto_command COMMANDS[] = {
         "poll",
         &cmd_poll,
         KOTO_LEVEL_TRUSTED,
-        "Создать нативный опрос по шаблону с поддержкой кастом-эмодзи и закрепа.",
-        "<шаблон> <вопрос>"
+        "[ru] Создать нативный опрос по шаблону с поддержкой кастом-эмодзи и закрепа. [en] Create a native poll from a template with custom emoji and pin support.",
+        "<template> <question>"
     },
     {
         "pollcfg",
         &cmd_pollcfg,
         KOTO_LEVEL_TRUSTED,
-        "Открыть интерактивные настройки шаблонов опросов с инлайн-кнопками.",
+        "[ru] Открыть интерактивные настройки шаблонов опросов с инлайн-кнопками. [en] Open interactive poll template settings with inline buttons.",
         nullptr
     },
     {
         "pollscan",
         &cmd_pollscan,
         KOTO_LEVEL_TRUSTED,
-        "Сканировать результаты опроса (в ответ на опрос).",
+        "[ru] Сканировать результаты опроса (в ответ на опрос). [en] Scan poll results (reply to a poll).",
         nullptr
     },
     {
         "polltag",
         &cmd_polltag,
         KOTO_LEVEL_TRUSTED,
-        "Тегать пользователей из категории опроса.",
-        "<номер|novote> [текст]"
+        "[ru] Тегать пользователей из категории опроса. [en] Tag users from a poll category.",
+        "<number|novote> [text]"
     }
 };
 
 static const koto_module MODULE = {
     KOTO_MODULE_ABI,
     "poll",
-    "Мощный модуль для работы с опросами (C++ ABI 3).",
+    "[ru] Мощный модуль для работы с опросами (C++ ABI 3). [en] Powerful module for managing polls (C++ ABI 3).",
     "3.5.2",
     85,
     0,

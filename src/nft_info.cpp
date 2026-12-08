@@ -170,6 +170,7 @@ static std::vector<NameCandidate> parse_candidates(const std::string& json) {
 
 // ── Основная команда .nft ───────────────────────────────────────────────────
 static void cmd_nft(koto_ctx* ctx, const koto_api* api) {
+    bool en = koto_is_lang_en(ctx, api) != 0;
     const char* raw_args = api->cmd_args(ctx);
     std::string args = raw_args ? raw_args : "";
     std::string slug;
@@ -187,8 +188,8 @@ static void cmd_nft(koto_ctx* ctx, const koto_api* api) {
 
     if (slug.empty()) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "❌ Укажите ссылку на NFT подарок или ответьте на сообщение.", KOTO_ENT_BOLD);
-        api->c_text(ctx, "\n\nПример: ");
+        api->c_fmt(ctx, en ? "❌ Specify an NFT gift link or reply to a message." : "❌ Укажите ссылку на NFT подарок или ответьте на сообщение.", KOTO_ENT_BOLD);
+        api->c_text(ctx, en ? "\n\nExample: " : "\n\nПример: ");
         api->c_fmt(ctx, ".nft t.me/nft/SnakeBox-190727", KOTO_ENT_CODE);
         api->c_edit(ctx, 0);
         return;
@@ -196,7 +197,7 @@ static void cmd_nft(koto_ctx* ctx, const koto_api* api) {
 
     // 1. Статус поиска
     api->c_reset(ctx);
-    api->c_fmt(ctx, "🔍 Поиск данных о подарке...", KOTO_ENT_ITALIC);
+    api->c_fmt(ctx, en ? "🔍 Searching for gift data..." : "🔍 Поиск данных о подарке...", KOTO_ENT_ITALIC);
     api->c_edit(ctx, 0);
 
     // Данные подарка
@@ -272,8 +273,8 @@ static void cmd_nft(koto_ctx* ctx, const koto_api* api) {
 
     if (title.empty() && owner_name.empty()) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "❌ NFT не найден или страница недоступна.", KOTO_ENT_BOLD);
-        api->c_text(ctx, "\nПроверьте правильность ссылки: ");
+        api->c_fmt(ctx, en ? "❌ NFT not found or page unavailable." : "❌ NFT не найден или страница недоступна.", KOTO_ENT_BOLD);
+        api->c_text(ctx, en ? "\nCheck the link: " : "\nПроверьте правильность ссылки: ");
         api->c_fmt(ctx, slug.c_str(), KOTO_ENT_CODE);
         api->c_edit(ctx, 0);
         return;
@@ -310,15 +311,15 @@ static void cmd_nft(koto_ctx* ctx, const koto_api* api) {
     api->c_reset(ctx);
 
     api->c_text(ctx, "🎁 ");
-    api->c_fmt(ctx, "NFT Подарок: ", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? "NFT Gift: " : "NFT Подарок: ", KOTO_ENT_BOLD);
     api->c_fmt(ctx, title.c_str(), KOTO_ENT_CODE);
     api->c_text(ctx, "\n\n");
 
-    api->c_fmt(ctx, "👤 Информация о владельце:", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? "👤 Owner information:" : "👤 Информация о владельце:", KOTO_ENT_BOLD);
     api->c_text(ctx, "\n");
 
     if (!owner_name.empty()) {
-        api->c_text(ctx, "• Имя: ");
+        api->c_text(ctx, en ? "• Name: " : "• Имя: ");
         api->c_fmt(ctx, owner_name.c_str(), KOTO_ENT_BOLD);
         if (is_premium) api->c_text(ctx, " ⭐");
         api->c_text(ctx, "\n");
@@ -330,27 +331,27 @@ static void cmd_nft(koto_ctx* ctx, const koto_api* api) {
         api->c_text(ctx, "\n");
 
         if (!owner_username.empty()) {
-            api->c_text(ctx, "• Юзернейм: @");
+            api->c_text(ctx, en ? "• Username: @" : "• Юзернейм: @");
             api->c_fmt(ctx, owner_username.c_str(), KOTO_ENT_CODE);
             api->c_text(ctx, "\n");
         }
 
-        api->c_text(ctx, "• Профиль: ");
+        api->c_text(ctx, en ? "• Profile: " : "• Профиль: ");
         std::string tg_link = "tg://user?id=" + std::to_string(owner_user_id);
-        api->c_url(ctx, "Открыть профиль в Telegram", tg_link.c_str());
+        api->c_url(ctx, en ? "Open profile in Telegram" : "Открыть профиль в Telegram", tg_link.c_str());
         api->c_text(ctx, "\n");
     } else if (owner_channel_id != 0) {
-        api->c_text(ctx, "• Канал/Чат ID: ");
+        api->c_text(ctx, en ? "• Channel/Chat ID: " : "• Канал/Чат ID: ");
         api->c_fmt(ctx, std::to_string(owner_channel_id).c_str(), KOTO_ENT_CODE);
         api->c_text(ctx, "\n");
     } else {
-        api->c_text(ctx, "• ID / Юзернейм: ");
-        api->c_fmt(ctx, "Скрыт владельцем в настройках приватности подарка", KOTO_ENT_ITALIC);
+        api->c_text(ctx, en ? "• ID / Username: " : "• ID / Юзернейм: ");
+        api->c_fmt(ctx, en ? "Hidden by owner in gift privacy settings" : "Скрыт владельцем в настройках приватности подарка", KOTO_ENT_ITALIC);
         api->c_text(ctx, "\n");
 
         if (!candidates.empty()) {
             api->c_text(ctx, "\n");
-            std::string cand_hdr = "🔍 Пользователи с именем «" + owner_name + "» (поиск TG):";
+            std::string cand_hdr = en ? ("🔍 Users named \"" + owner_name + "\" (TG search):") : ("🔍 Пользователи с именем «" + owner_name + "» (поиск TG):");
             api->c_fmt(ctx, cand_hdr.c_str(), KOTO_ENT_BOLD);
             api->c_text(ctx, "\n");
             int c_idx = 1;
@@ -367,7 +368,7 @@ static void cmd_nft(koto_ctx* ctx, const koto_api* api) {
                 api->c_fmt(ctx, std::to_string(c.id).c_str(), KOTO_ENT_CODE);
                 api->c_text(ctx, " [");
                 std::string c_link = "tg://user?id=" + std::to_string(c.id);
-                api->c_url(ctx, "Профиль", c_link.c_str());
+                api->c_url(ctx, en ? "Profile" : "Профиль", c_link.c_str());
                 api->c_text(ctx, "]\n");
             }
         }
@@ -375,42 +376,42 @@ static void cmd_nft(koto_ctx* ctx, const koto_api* api) {
 
     // Блокчейн статус
     api->c_text(ctx, "\n");
-    api->c_fmt(ctx, "💎 Блокчейн TON:", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? "💎 TON Blockchain:" : "💎 Блокчейн TON:", KOTO_ENT_BOLD);
     api->c_text(ctx, "\n");
     if (!owner_address.empty()) {
-        api->c_text(ctx, "• TON кошелёк владельца: ");
+        api->c_text(ctx, en ? "• Owner TON wallet: " : "• TON кошелёк владельца: ");
         api->c_fmt(ctx, owner_address.c_str(), KOTO_ENT_CODE);
         api->c_text(ctx, "\n");
         std::string tv_url = "https://tonviewer.com/" + owner_address;
-        api->c_text(ctx, "• Эксплорер: ");
-        api->c_url(ctx, "Открыть в Tonviewer", tv_url.c_str());
+        api->c_text(ctx, en ? "• Explorer: " : "• Эксплорер: ");
+        api->c_url(ctx, en ? "Open in Tonviewer" : "Открыть в Tonviewer", tv_url.c_str());
         api->c_text(ctx, "\n");
     } else {
-        api->c_text(ctx, "• Статус: Не выведен в блокчейн (хранится внутри Telegram off-chain)\n");
+        api->c_text(ctx, en ? "• Status: Not minted on-chain (stored off-chain in Telegram)\n" : "• Статус: Не выведен в блокчейн (хранится внутри Telegram off-chain)\n");
     }
 
     // Характеристики
     if (!model.empty() || !backdrop.empty() || !symbol.empty()) {
         api->c_text(ctx, "\n");
-        api->c_fmt(ctx, "💎 Характеристики:", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "💎 Attributes:" : "💎 Характеристики:", KOTO_ENT_BOLD);
         api->c_text(ctx, "\n");
         if (!model.empty()) {
-            api->c_text(ctx, "• Модель: ");
+            api->c_text(ctx, en ? "• Model: " : "• Модель: ");
             api->c_text(ctx, model.c_str());
             api->c_text(ctx, "\n");
         }
         if (!backdrop.empty()) {
-            api->c_text(ctx, "• Фон: ");
+            api->c_text(ctx, en ? "• Backdrop: " : "• Фон: ");
             api->c_text(ctx, backdrop.c_str());
             api->c_text(ctx, "\n");
         }
         if (!symbol.empty()) {
-            api->c_text(ctx, "• Символ: ");
+            api->c_text(ctx, en ? "• Symbol: " : "• Символ: ");
             api->c_text(ctx, symbol.c_str());
             api->c_text(ctx, "\n");
         }
         if (!quantity.empty()) {
-            api->c_text(ctx, "• Тираж: ");
+            api->c_text(ctx, en ? "• Quantity: " : "• Тираж: ");
             api->c_text(ctx, quantity.c_str());
             api->c_text(ctx, "\n");
         }

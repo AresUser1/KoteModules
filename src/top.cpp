@@ -465,6 +465,7 @@ static std::string trim(const std::string& s) {
 
 static void cmd_top(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     long long cid = api->chat_id(ctx);
     if (cid == 0) return;
@@ -472,7 +473,7 @@ static void cmd_top(koto_ctx* ctx, const koto_api* api) {
     // Первым делом информируем о начале подсчёта сообщений
     api->c_reset(ctx);
     api->c_emoji(ctx, "🕒", EMOJI_LOADING);
-    api->c_fmt(ctx, " Подсчет сообщений начался, пожалуйста подождите, это может занять некоторое время...", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? " Message counting started, please wait, this may take a while..." : " Подсчет сообщений начался, пожалуйста подождите, это может занять некоторое время...", KOTO_ENT_BOLD);
     send_result(ctx, api);
 
     int ctype = api->chat_type(ctx);
@@ -553,11 +554,11 @@ static void cmd_top(koto_ctx* ctx, const koto_api* api) {
         }
 
         std::string my_name = koto_utils::get_user_first_name(api, ctx, me);
-        if (my_name.empty()) my_name = "Вы";
+        if (my_name.empty()) my_name = en ? "You" : "Вы";
 
         std::string target_name = koto_utils::get_user_first_name(api, ctx, target_uid);
         if (target_name.empty()) target_name = koto_utils::get_user_name(api, ctx, target_uid);
-        if (target_name.empty()) target_name = "Собеседник";
+        if (target_name.empty()) target_name = en ? "Chat partner" : "Собеседник";
 
         std::vector<UserStat> stats;
         stats.push_back({me, my_count, my_name, koto_utils::get_user_username(api, ctx, me)});
@@ -567,12 +568,12 @@ static void cmd_top(koto_ctx* ctx, const koto_api* api) {
             return a.count > b.count;
         });
 
-        auto png = render_top_chart(stats, "Диалог с " + target_name, total_scanned);
+        auto png = render_top_chart(stats, (en ? "Dialog with " : "Диалог с ") + target_name, total_scanned);
 
         // Формирование текстового отчёта
         api->c_reset(ctx);
         api->c_emoji(ctx, "💬", EMOJI_CHAT);
-        api->c_fmt(ctx, " Количество сообщений в личном чате с ", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " Message count in private chat with " : " Количество сообщений в личном чате с ", KOTO_ENT_BOLD);
         api->c_fmt(ctx, target_name.c_str(), KOTO_ENT_BOLD);
         api->c_text(ctx, ":\n\n");
 
@@ -590,12 +591,12 @@ static void cmd_top(koto_ctx* ctx, const koto_api* api) {
             api->c_fmt(ctx, st.name.c_str(), KOTO_ENT_BOLD);
             api->c_text(ctx, " — ");
             api->c_fmt(ctx, std::to_string(st.count).c_str(), KOTO_ENT_CODE);
-            api->c_text(ctx, " сообщ. (");
+            api->c_text(ctx, en ? " msgs (" : " сообщ. (");
             api->c_fmt(ctx, pct_buf, KOTO_ENT_ITALIC);
             api->c_text(ctx, ")\n");
         }
 
-        api->c_text(ctx, "\n📊 Всего сообщений в выборке: ");
+        api->c_text(ctx, en ? "\n📊 Total messages scanned: " : "\n📊 Всего сообщений в выборке: ");
         api->c_fmt(ctx, std::to_string(total_scanned).c_str(), KOTO_ENT_CODE);
 
         if (!png.empty() && api->c_send_bytes) {
@@ -610,7 +611,7 @@ static void cmd_top(koto_ctx* ctx, const koto_api* api) {
     // ── 2. Режим ГРУППОВОГО ЧАТА (Group / Supergroup / Channel) ───────────────
 
     // Название чата
-    std::string chat_title = "Чат";
+    std::string chat_title = en ? "Chat" : "Чат";
     std::string full_json = koto_utils::get_chat_full_json(api, ctx, cid);
     try {
         if (!full_json.empty() && full_json != "{}") {
@@ -668,7 +669,7 @@ static void cmd_top(koto_ctx* ctx, const koto_api* api) {
     if (message_counts.empty()) {
         api->c_reset(ctx);
         api->c_emoji(ctx, "💬", EMOJI_CHAT);
-        api->c_fmt(ctx, " Не удалось проанализировать сообщения или история чата пуста.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " Failed to analyze messages or chat history is empty." : " Не удалось проанализировать сообщения или история чата пуста.", KOTO_ENT_BOLD);
         send_result(ctx, api);
         return;
     }
@@ -699,7 +700,7 @@ static void cmd_top(koto_ctx* ctx, const koto_api* api) {
     // Составление текстового сообщения
     api->c_reset(ctx);
     api->c_emoji(ctx, "💬", EMOJI_CHAT);
-    api->c_fmt(ctx, " Топ пользователей в ", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? " Top users in " : " Топ пользователей в ", KOTO_ENT_BOLD);
     api->c_fmt(ctx, chat_title.c_str(), KOTO_ENT_BOLD);
     api->c_text(ctx, ":\n\n");
 
@@ -726,14 +727,14 @@ static void cmd_top(koto_ctx* ctx, const koto_api* api) {
 
         api->c_text(ctx, " — ");
         api->c_fmt(ctx, std::to_string(st.count).c_str(), KOTO_ENT_CODE);
-        api->c_text(ctx, " сообщ. (");
+        api->c_text(ctx, en ? " msgs (" : " сообщ. (");
         api->c_fmt(ctx, pct_buf, KOTO_ENT_ITALIC);
         api->c_text(ctx, ")\n");
     }
 
-    api->c_text(ctx, "\n📊 Всего проанализировано: ");
+    api->c_text(ctx, en ? "\n📊 Total analyzed: " : "\n📊 Всего проанализировано: ");
     api->c_fmt(ctx, std::to_string(total_scanned).c_str(), KOTO_ENT_CODE);
-    api->c_text(ctx, " сообщ. (уникальных авторов: ");
+    api->c_text(ctx, en ? " msgs (unique authors: " : " сообщ. (уникальных авторов: ");
     api->c_fmt(ctx, std::to_string(message_counts.size()).c_str(), KOTO_ENT_CODE);
     api->c_text(ctx, ")");
 
@@ -752,8 +753,8 @@ static const koto_command COMMANDS[] = {
         "top",
         &cmd_top,
         KOTO_LEVEL_TRUSTED,
-        "Посмотреть топ пользователей по количеству сообщений в чате (график + статистика).",
-        "[число]"
+        "[ru] Посмотреть топ пользователей по количеству сообщений в чате (график + статистика). [en] View top users by message count in chat (chart + stats).",
+        "[count]"
     }
 };
 
@@ -762,14 +763,14 @@ static const koto_command COMMANDS[] = {
 static const koto_setting_field SETTINGS[] = {
     {
         "SCAN_LIMIT",
-        "Максимум сообщений для сканирования топа (100-5000)",
+        "[ru] Максимум сообщений для сканирования топа (100-5000) [en] Maximum messages to scan for top (100-5000)",
         KOTO_FIELD_INT,
         "2000",
         nullptr
     },
     {
         "TOP_LIMIT",
-        "Количество пользователей в топе (5-30)",
+        "[ru] Количество пользователей в топе (5-30) [en] Number of users in top list (5-30)",
         KOTO_FIELD_INT,
         "20",
         nullptr
@@ -781,7 +782,7 @@ static const koto_setting_field SETTINGS[] = {
 static const koto_module MODULE = {
     KOTO_MODULE_ABI,
     "top",
-    "Модуль для просмотра топа активности пользователей по количеству сообщений в чате (график + статистика).",
+    "[ru] Модуль для просмотра топа активности пользователей по количеству сообщений в чате (график + статистика). [en] Module to view top active users by message count in chat (chart + stats).",
     "1.1.0",
     60,
     0,

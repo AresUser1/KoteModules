@@ -47,7 +47,7 @@ struct Token {
 
 class Lexer {
 public:
-    explicit Lexer(const std::string& input) : src_(input), pos_(0) {}
+    explicit Lexer(const std::string& input, bool en = false) : src_(input), pos_(0), en_(en) {}
 
     Token next_token() {
         skip_ws();
@@ -96,7 +96,7 @@ public:
             case ')': return {TOK_RPAREN, 0.0, ")"};
             case ',': return {TOK_COMMA, 0.0, ","};
             default:
-                throw std::runtime_error(std::string("Недопустимый символ: ") + c);
+                throw std::runtime_error((en_ ? std::string("Invalid character: ") : std::string("Недопустимый символ: ")) + c);
         }
     }
 
@@ -109,18 +109,19 @@ private:
 
     std::string src_;
     size_t pos_;
+    bool en_;
 };
 
 class Parser {
 public:
-    explicit Parser(const std::string& expr) : lexer_(expr) {
+    explicit Parser(const std::string& expr, bool en = false) : lexer_(expr, en), en_(en) {
         advance();
     }
 
     double parse() {
         double res = parse_expr();
         if (current_.type != TOK_END) {
-            throw std::runtime_error("Синтаксическая ошибка: лишние символы в конце выражения");
+            throw std::runtime_error(en_ ? "Syntax error: unexpected trailing characters" : "Синтаксическая ошибка: лишние символы в конце выражения");
         }
         return res;
     }
@@ -151,10 +152,10 @@ private:
             if (op == TOK_MUL) {
                 left *= right;
             } else if (op == TOK_DIV) {
-                if (std::abs(right) < 1e-15) throw std::runtime_error("Деление на ноль");
+                if (std::abs(right) < 1e-15) throw std::runtime_error(en_ ? "Division by zero" : "Деление на ноль");
                 left /= right;
             } else {
-                if (std::abs(right) < 1e-15) throw std::runtime_error("Деление на ноль при делении по модулю");
+                if (std::abs(right) < 1e-15) throw std::runtime_error(en_ ? "Modulo by zero" : "Деление на ноль при делении по модулю");
                 left = std::fmod(left, right);
             }
         }
@@ -208,112 +209,113 @@ private:
                     }
                 }
                 if (current_.type != TOKPAREN_CLOSE()) {
-                    throw std::runtime_error("Ожидалась закрывающая скобка ')' после аргументов функции " + name);
+                    throw std::runtime_error((en_ ? "Expected closing ')' after arguments of function " : "Ожидалась закрывающая скобка ')' после аргументов функции ") + name);
                 }
                 advance();
 
                 return call_function(name, args);
             }
 
-            throw std::runtime_error("Неизвестная переменная или функция без скобок: " + name);
+            throw std::runtime_error((en_ ? "Unknown variable or function without parentheses: " : "Неизвестная переменная или функция без скобок: ") + name);
         }
 
         if (current_.type == TOK_LPAREN) {
             advance();
             double val = parse_expr();
             if (current_.type != TOKPAREN_CLOSE()) {
-                throw std::runtime_error("Ожидалась закрывающая скобка ')'");
+                throw std::runtime_error(en_ ? "Expected closing ')'" : "Ожидалась закрывающая скобка ')'");
             }
             advance();
             return val;
         }
 
-        throw std::runtime_error("Ожидалось число, функция или скобка");
+        throw std::runtime_error(en_ ? "Expected a number, function, or parenthesis" : "Ожидалось число, функция или скобка");
     }
 
     TokenType TOKPAREN_CLOSE() const { return TOK_RPAREN; }
 
     double call_function(const std::string& func, const std::vector<double>& args) {
         if (func == "sqrt") {
-            if (args.size() != 1) throw std::runtime_error("sqrt() принимает 1 аргумент");
-            if (args[0] < 0) throw std::runtime_error("sqrt() от отрицательного числа");
+            if (args.size() != 1) throw std::runtime_error(en_ ? "sqrt() takes 1 argument" : "sqrt() принимает 1 аргумент");
+            if (args[0] < 0) throw std::runtime_error(en_ ? "sqrt() of a negative number" : "sqrt() от отрицательного числа");
             return std::sqrt(args[0]);
         }
         if (func == "cbrt") {
-            if (args.size() != 1) throw std::runtime_error("cbrt() принимает 1 аргумент");
+            if (args.size() != 1) throw std::runtime_error(en_ ? "cbrt() takes 1 argument" : "cbrt() принимает 1 аргумент");
             return std::cbrt(args[0]);
         }
         if (func == "abs") {
-            if (args.size() != 1) throw std::runtime_error("abs() принимает 1 аргумент");
+            if (args.size() != 1) throw std::runtime_error(en_ ? "abs() takes 1 argument" : "abs() принимает 1 аргумент");
             return std::fabs(args[0]);
         }
         if (func == "sin") {
-            if (args.size() != 1) throw std::runtime_error("sin() принимает 1 аргумент");
+            if (args.size() != 1) throw std::runtime_error(en_ ? "sin() takes 1 argument" : "sin() принимает 1 аргумент");
             return std::sin(args[0]);
         }
         if (func == "cos") {
-            if (args.size() != 1) throw std::runtime_error("cos() принимает 1 аргумент");
+            if (args.size() != 1) throw std::runtime_error(en_ ? "cos() takes 1 argument" : "cos() принимает 1 аргумент");
             return std::cos(args[0]);
         }
         if (func == "tan") {
-            if (args.size() != 1) throw std::runtime_error("tan() принимает 1 аргумент");
+            if (args.size() != 1) throw std::runtime_error(en_ ? "tan() takes 1 argument" : "tan() принимает 1 аргумент");
             return std::tan(args[0]);
         }
         if (func == "asin") {
-            if (args.size() != 1) throw std::runtime_error("asin() принимает 1 аргумент");
+            if (args.size() != 1) throw std::runtime_error(en_ ? "asin() takes 1 argument" : "asin() принимает 1 аргумент");
             return std::asin(args[0]);
         }
         if (func == "acos") {
-            if (args.size() != 1) throw std::runtime_error("acos() принимает 1 аргумент");
+            if (args.size() != 1) throw std::runtime_error(en_ ? "acos() takes 1 argument" : "acos() принимает 1 аргумент");
             return std::acos(args[0]);
         }
         if (func == "atan") {
-            if (args.size() != 1) throw std::runtime_error("atan() принимает 1 аргумент");
+            if (args.size() != 1) throw std::runtime_error(en_ ? "atan() takes 1 argument" : "atan() принимает 1 аргумент");
             return std::atan(args[0]);
         }
         if (func == "log" || func == "ln") {
-            if (args.size() != 1) throw std::runtime_error("log() принимает 1 аргумент");
-            if (args[0] <= 0) throw std::runtime_error("log() от неположительного числа");
+            if (args.size() != 1) throw std::runtime_error(en_ ? "log() takes 1 argument" : "log() принимает 1 аргумент");
+            if (args[0] <= 0) throw std::runtime_error(en_ ? "log() of a non-positive number" : "log() от неположительного числа");
             return std::log(args[0]);
         }
         if (func == "log10") {
-            if (args.size() != 1) throw std::runtime_error("log10() принимает 1 аргумент");
-            if (args[0] <= 0) throw std::runtime_error("log10() от неположительного числа");
+            if (args.size() != 1) throw std::runtime_error(en_ ? "log10() takes 1 argument" : "log10() принимает 1 аргумент");
+            if (args[0] <= 0) throw std::runtime_error(en_ ? "log10() of a non-positive number" : "log10() от неположительного числа");
             return std::log10(args[0]);
         }
         if (func == "log2") {
-            if (args.size() != 1) throw std::runtime_error("log2() принимает 1 аргумент");
-            if (args[0] <= 0) throw std::runtime_error("log2() от неположительного числа");
+            if (args.size() != 1) throw std::runtime_error(en_ ? "log2() takes 1 argument" : "log2() принимает 1 аргумент");
+            if (args[0] <= 0) throw std::runtime_error(en_ ? "log2() of a non-positive number" : "log2() от неположительного числа");
             return std::log2(args[0]);
         }
         if (func == "exp") {
-            if (args.size() != 1) throw std::runtime_error("exp() принимает 1 аргумент");
+            if (args.size() != 1) throw std::runtime_error(en_ ? "exp() takes 1 argument" : "exp() принимает 1 аргумент");
             return std::exp(args[0]);
         }
         if (func == "round") {
-            if (args.empty() || args.size() > 2) throw std::runtime_error("round() принимает 1 или 2 аргумента");
+            if (args.empty() || args.size() > 2) throw std::runtime_error(en_ ? "round() takes 1 or 2 arguments" : "round() принимает 1 или 2 аргумента");
             if (args.size() == 1) return std::round(args[0]);
             double mult = std::pow(10.0, args[1]);
             return std::round(args[0] * mult) / mult;
         }
         if (func == "floor") {
-            if (args.size() != 1) throw std::runtime_error("floor() принимает 1 аргумент");
+            if (args.size() != 1) throw std::runtime_error(en_ ? "floor() takes 1 argument" : "floor() принимает 1 аргумент");
             return std::floor(args[0]);
         }
         if (func == "ceil") {
-            if (args.size() != 1) throw std::runtime_error("ceil() принимает 1 аргумент");
+            if (args.size() != 1) throw std::runtime_error(en_ ? "ceil() takes 1 argument" : "ceil() принимает 1 аргумент");
             return std::ceil(args[0]);
         }
         if (func == "pow") {
-            if (args.size() != 2) throw std::runtime_error("pow() принимает 2 аргумента");
+            if (args.size() != 2) throw std::runtime_error(en_ ? "pow() takes 2 arguments" : "pow() принимает 2 аргумента");
             return std::pow(args[0], args[1]);
         }
 
-        throw std::runtime_error("Неизвестная функция: " + func);
+        throw std::runtime_error((en_ ? "Unknown function: " : "Неизвестная функция: ") + func);
     }
 
     Lexer lexer_;
     Token current_;
+    bool en_;
 };
 
 // Препроцессинг строки: вставка неявных умножений (2(3) -> 2*(3), (2)5 -> (2)*5, 2sqrt -> 2*sqrt)
@@ -356,6 +358,7 @@ std::string format_result(double val) {
 
 void cmd_calc(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     const char* raw = api->cmd_args(ctx);
     std::string expr = raw ? koto_utils::trim(raw) : "";
@@ -367,8 +370,8 @@ void cmd_calc(koto_ctx* ctx, const koto_api* api) {
 
         api->c_reset(ctx);
         api->c_text(ctx, "🧮 ");
-        api->c_fmt(ctx, "Ошибка: ", KOTO_ENT_BOLD);
-        api->c_text(ctx, "Введите выражение.\nПример: ");
+        api->c_fmt(ctx, en ? "Error: " : "Ошибка: ", KOTO_ENT_BOLD);
+        api->c_text(ctx, en ? "Enter an expression.\nExample: " : "Введите выражение.\nПример: ");
         api->c_fmt(ctx, (p + "calc 2 + 2 * sqrt(16)").c_str(), KOTO_ENT_CODE);
         send_result(ctx, api);
         return;
@@ -377,7 +380,7 @@ void cmd_calc(koto_ctx* ctx, const koto_api* api) {
     std::string original = expr;
     try {
         std::string pre = preprocess(expr);
-        Parser parser(pre);
+        Parser parser(pre, en);
         double result = parser.parse();
 
         api->c_reset(ctx);
@@ -391,9 +394,9 @@ void cmd_calc(koto_ctx* ctx, const koto_api* api) {
     } catch (const std::exception& e) {
         api->c_reset(ctx);
         api->c_text(ctx, "❌ ");
-        api->c_fmt(ctx, "Ошибка вычисления: ", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "Calculation error: " : "Ошибка вычисления: ", KOTO_ENT_BOLD);
         api->c_text(ctx, e.what());
-        api->c_text(ctx, "\nВыражение: ");
+        api->c_text(ctx, en ? "\nExpression: " : "\nВыражение: ");
         api->c_fmt(ctx, original.c_str(), KOTO_ENT_CODE);
         send_result(ctx, api);
     }
@@ -404,15 +407,15 @@ const koto_command COMMANDS[] = {
         "calc",
         &cmd_calc,
         KOTO_LEVEL_TRUSTED,
-        "Безопасный математический калькулятор (+, -, *, /, ^, %, sqrt, sin, cos...)",
-        "<выражение>"
+        "[ru] Безопасный математический калькулятор (+, -, *, /, ^, %, sqrt, sin, cos...) [en] Safe math calculator (+, -, *, /, ^, %, sqrt, sin, cos...)",
+        "<expr>"
     }
 };
 
 const koto_module MODULE = {
     KOTO_MODULE_ABI,
     "calculator",
-    "Безопасный математический калькулятор с парсером выражений (C++ ABI 3).",
+    "[ru] Безопасный математический калькулятор с парсером выражений (C++ ABI 3). [en] Safe math calculator with expression parser (C++ ABI 3).",
     "1.3.0",
     26,
     0,

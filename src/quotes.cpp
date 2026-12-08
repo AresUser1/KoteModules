@@ -52,56 +52,56 @@ static std::string json_escape(const std::string& s) {
 static const koto_setting_field SETTINGS[] = {
     {
         "bg_color",
-        "Цвет фона цитаты (#162330, black, red и т.д.)",
+        "[ru] Цвет фона цитаты (#162330, black, red и т.д.) [en] Quote background color (#162330, black, red, etc.)",
         KOTO_FIELD_STR,
         "#162330",
         nullptr
     },
     {
         "type",
-        "Формат шаблона цитаты (quote или stories)",
+        "[ru] Формат шаблона цитаты (quote или stories) [en] Quote template format (quote or stories)",
         KOTO_FIELD_CHOICE,
         "quote",
         "quote,stories"
     },
     {
         "emoji_brand",
-        "Стиль отрисовки эмодзи (apple, google, twitter, noto)",
+        "[ru] Стиль отрисовки эмодзи (apple, google, twitter, noto) [en] Emoji rendering style (apple, google, twitter, noto)",
         KOTO_FIELD_CHOICE,
         "apple",
         "apple,google,twitter,noto"
     },
     {
         "width",
-        "Ширина холста цитаты",
+        "[ru] Ширина холста цитаты [en] Quote canvas width",
         KOTO_FIELD_INT,
         "512",
         nullptr
     },
     {
         "height",
-        "Высота холста цитаты",
+        "[ru] Высота холста цитаты [en] Quote canvas height",
         KOTO_FIELD_INT,
         "768",
         nullptr
     },
     {
         "scale",
-        "Коэффициент масштабирования (scale)",
+        "[ru] Коэффициент масштабирования (scale) [en] Scale factor",
         KOTO_FIELD_INT,
         "2",
         nullptr
     },
     {
         "max_messages",
-        "Максимальное число сообщений в цитате",
+        "[ru] Максимальное число сообщений в цитате [en] Maximum number of messages in a quote",
         KOTO_FIELD_INT,
         "15",
         nullptr
     },
     {
         "endpoint",
-        "API эндпоинт генератора цитат",
+        "[ru] API эндпоинт генератора цитат [en] Quote generator API endpoint",
         KOTO_FIELD_STR,
         "https://quote.yuri.ly/generate",
         nullptr
@@ -371,10 +371,12 @@ static void fill_sender_info(koto_ctx* ctx, const koto_api* api, long long uid,
 // ── .q ──────────────────────────────────────────────────────────────────────
 static void cmd_quote(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     if (!api->http_post) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "❌ Сетевой API HTTP POST недоступен на этом ядре Kotogram.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "❌ HTTP POST network API is unavailable on this Kotogram core."
+                           : "❌ Сетевой API HTTP POST недоступен на этом ядре Kotogram.", KOTO_ENT_BOLD);
         api->c_edit(ctx, 0);
         return;
     }
@@ -383,7 +385,8 @@ static void cmd_quote(koto_ctx* ctx, const koto_api* api) {
     long long r_mid = api->reply_msg_id ? api->reply_msg_id(ctx) : 0;
     if (r_mid <= 0 && (!r_text || !r_text[0])) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "❌ Ответьте на сообщение (реплай), чтобы создать цитату.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "❌ Reply to a message to create a quote."
+                           : "❌ Ответьте на сообщение (реплай), чтобы создать цитату.", KOTO_ENT_BOLD);
         api->c_edit(ctx, 0);
         return;
     }
@@ -420,7 +423,7 @@ static void cmd_quote(koto_ctx* ctx, const koto_api* api) {
 
     // Сообщаем статус пользователю
     api->c_reset(ctx);
-    api->c_fmt(ctx, "🎨 Рендеринг цитаты...", KOTO_ENT_ITALIC);
+    api->c_fmt(ctx, en ? "🎨 Rendering quote..." : "🎨 Рендеринг цитаты...", KOTO_ENT_ITALIC);
     api->c_edit(ctx, 0);
 
     std::vector<QuoteMessageItem> items;
@@ -568,10 +571,11 @@ static void cmd_quote(koto_ctx* ctx, const koto_api* api) {
     if (!success || final_img.empty()) {
         api->c_reset(ctx);
         if (!last_err.empty()) {
-            api->c_fmt(ctx, "❌ Ошибка сервиса цитат: ", KOTO_ENT_BOLD);
+            api->c_fmt(ctx, en ? "❌ Quote service error: " : "❌ Ошибка сервиса цитат: ", KOTO_ENT_BOLD);
             api->c_fmt(ctx, last_err.c_str(), KOTO_ENT_CODE);
         } else {
-            api->c_fmt(ctx, "❌ Ошибка сетевого запроса к генератору цитат.", KOTO_ENT_BOLD);
+            api->c_fmt(ctx, en ? "❌ Network request to quote generator failed."
+                               : "❌ Ошибка сетевого запроса к генератору цитат.", KOTO_ENT_BOLD);
         }
         api->c_edit(ctx, 0);
         return;
@@ -590,10 +594,12 @@ static void cmd_quote(koto_ctx* ctx, const koto_api* api) {
 // ── .fq (Fake Quote) ────────────────────────────────────────────────────────
 static void cmd_fake_quote(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     if (!api->http_post) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "❌ Сетевой API HTTP POST недоступен на этом ядре Kotogram.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "❌ HTTP POST network API is unavailable on this Kotogram core."
+                           : "❌ Сетевой API HTTP POST недоступен на этом ядре Kotogram.", KOTO_ENT_BOLD);
         api->c_edit(ctx, 0);
         return;
     }
@@ -606,8 +612,9 @@ static void cmd_fake_quote(koto_ctx* ctx, const koto_api* api) {
 
     if (args.empty() && r_sender <= 0) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "❌ Использование:\n", KOTO_ENT_BOLD);
-        api->c_fmt(ctx, ".fq @username Текст сообщения\n.fq Текст (в ответ на чьё-то сообщение)\n.fq @user1 текст1; @user2 текст2", KOTO_ENT_CODE);
+        api->c_fmt(ctx, en ? "❌ Usage:\n" : "❌ Использование:\n", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? ".fq @username Message text\n.fq Text (replying to someone's message)\n.fq @user1 text1; @user2 text2"
+                           : ".fq @username Текст сообщения\n.fq Текст (в ответ на чьё-то сообщение)\n.fq @user1 текст1; @user2 текст2", KOTO_ENT_CODE);
         api->c_edit(ctx, 0);
         return;
     }
@@ -615,7 +622,7 @@ static void cmd_fake_quote(koto_ctx* ctx, const koto_api* api) {
     QuotesConfig cfg = load_config(ctx, api);
 
     api->c_reset(ctx);
-    api->c_fmt(ctx, "🎭 Генерирую фейк-цитату...", KOTO_ENT_ITALIC);
+    api->c_fmt(ctx, en ? "🎭 Generating fake quote..." : "🎭 Генерирую фейк-цитату...", KOTO_ENT_ITALIC);
     api->c_edit(ctx, 0);
 
     std::vector<QuoteMessageItem> items;
@@ -689,7 +696,8 @@ static void cmd_fake_quote(koto_ctx* ctx, const koto_api* api) {
 
     if (items.empty()) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "❌ Не удалось определить участников для фейк-цитаты.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "❌ Failed to determine participants for the fake quote."
+                           : "❌ Не удалось определить участников для фейк-цитаты.", KOTO_ENT_BOLD);
         api->c_edit(ctx, 0);
         return;
     }
@@ -746,10 +754,11 @@ static void cmd_fake_quote(koto_ctx* ctx, const koto_api* api) {
     if (!success || final_img.empty()) {
         api->c_reset(ctx);
         if (!last_err.empty()) {
-            api->c_fmt(ctx, "❌ Ошибка сервиса цитат: ", KOTO_ENT_BOLD);
+            api->c_fmt(ctx, en ? "❌ Quote service error: " : "❌ Ошибка сервиса цитат: ", KOTO_ENT_BOLD);
             api->c_fmt(ctx, last_err.c_str(), KOTO_ENT_CODE);
         } else {
-            api->c_fmt(ctx, "❌ Ошибка сетевого запроса к генератору цитат.", KOTO_ENT_BOLD);
+            api->c_fmt(ctx, en ? "❌ Network request to quote generator failed."
+                               : "❌ Ошибка сетевого запроса к генератору цитат.", KOTO_ENT_BOLD);
         }
         api->c_edit(ctx, 0);
         return;
@@ -766,6 +775,7 @@ static void cmd_fake_quote(koto_ctx* ctx, const koto_api* api) {
 // ── .qcfg ───────────────────────────────────────────────────────────────────
 static void cmd_quotes_cfg(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     const char* raw = api->cmd_args(ctx);
     std::string args = raw ? trim(raw) : "";
@@ -774,22 +784,22 @@ static void cmd_quotes_cfg(koto_ctx* ctx, const koto_api* api) {
 
     if (args.empty()) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "⚙️ Настройки модуля Quotes:\n\n", KOTO_ENT_BOLD);
-        api->c_text(ctx, "• Цвет фона: ");
+        api->c_fmt(ctx, en ? "⚙️ Quotes Module Settings:\n\n" : "⚙️ Настройки модуля Quotes:\n\n", KOTO_ENT_BOLD);
+        api->c_text(ctx, en ? "• Background color: " : "• Цвет фона: ");
         api->c_fmt(ctx, cfg.bg_color.c_str(), KOTO_ENT_CODE);
-        api->c_text(ctx, "\n• Формат: ");
+        api->c_text(ctx, en ? "\n• Format: " : "\n• Формат: ");
         api->c_fmt(ctx, cfg.type.c_str(), KOTO_ENT_CODE);
-        api->c_text(ctx, "\n• Стиль эмодзи: ");
+        api->c_text(ctx, en ? "\n• Emoji style: " : "\n• Стиль эмодзи: ");
         api->c_fmt(ctx, cfg.emoji_brand.c_str(), KOTO_ENT_CODE);
-        api->c_text(ctx, "\n• Размер: ");
+        api->c_text(ctx, en ? "\n• Size: " : "\n• Размер: ");
         api->c_fmt(ctx, (std::to_string(cfg.width) + "x" + std::to_string(cfg.height)).c_str(), KOTO_ENT_CODE);
         api->c_text(ctx, "\n• Scale: ");
         api->c_fmt(ctx, std::to_string(cfg.scale).c_str(), KOTO_ENT_CODE);
-        api->c_text(ctx, "\n• Макс. сообщений: ");
+        api->c_text(ctx, en ? "\n• Max messages: " : "\n• Макс. сообщений: ");
         api->c_fmt(ctx, std::to_string(cfg.max_messages).c_str(), KOTO_ENT_CODE);
-        api->c_text(ctx, "\n• Эндпоинт: ");
+        api->c_text(ctx, en ? "\n• Endpoint: " : "\n• Эндпоинт: ");
         api->c_fmt(ctx, cfg.endpoint.c_str(), KOTO_ENT_CODE);
-        api->c_fmt(ctx, "\n\nИзменить: ", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "\n\nChange: " : "\n\nИзменить: ", KOTO_ENT_BOLD);
         api->c_fmt(ctx, ".qcfg bg_color black", KOTO_ENT_CODE);
         api->c_edit(ctx, 0);
         return;
@@ -803,8 +813,8 @@ static void cmd_quotes_cfg(koto_ctx* ctx, const koto_api* api) {
 
     if (val.empty()) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "❌ Укажите значение: ", KOTO_ENT_BOLD);
-        api->c_fmt(ctx, (".qcfg " + key + " <значение>").c_str(), KOTO_ENT_CODE);
+        api->c_fmt(ctx, en ? "❌ Specify a value: " : "❌ Укажите значение: ", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, (".qcfg " + key + (en ? " <value>" : " <значение>")).c_str(), KOTO_ENT_CODE);
         api->c_edit(ctx, 0);
         return;
     }
@@ -815,14 +825,15 @@ static void cmd_quotes_cfg(koto_ctx* ctx, const koto_api* api) {
             api->cfg_set(ctx, key.c_str(), val.c_str());
         }
         api->c_reset(ctx);
-        api->c_fmt(ctx, "✅ Параметр ", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "✅ Parameter " : "✅ Параметр ", KOTO_ENT_BOLD);
         api->c_fmt(ctx, key.c_str(), KOTO_ENT_CODE);
-        api->c_fmt(ctx, " установлен в ", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " set to " : " установлен в ", KOTO_ENT_BOLD);
         api->c_fmt(ctx, val.c_str(), KOTO_ENT_CODE);
         api->c_edit(ctx, 0);
     } else {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "❌ Неизвестный параметр. Доступны: bg_color, type, emoji_brand, width, height, scale, max_messages, endpoint.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "❌ Unknown parameter. Available: bg_color, type, emoji_brand, width, height, scale, max_messages, endpoint."
+                           : "❌ Неизвестный параметр. Доступны: bg_color, type, emoji_brand, width, height, scale, max_messages, endpoint.", KOTO_ENT_BOLD);
         api->c_edit(ctx, 0);
     }
 }
@@ -832,29 +843,29 @@ static const koto_command COMMANDS[] = {
         "q",
         &cmd_quote,
         KOTO_LEVEL_TRUSTED,
-        "Создать цитату-стикер из реплая (.q [count] [color] [!file]).",
-        "[число] [цвет] [!file]"
+        "[ru] Создать цитату-стикер из реплая (.q [count] [color] [!file]). [en] Create a quote sticker from reply (.q [count] [color] [!file]).",
+        "[count] [color] [!file]"
     },
     {
         "fq",
         &cmd_fake_quote,
         KOTO_LEVEL_TRUSTED,
-        "Создать фейковую цитату (.fq @user текст или .fq текст в реплай).",
-        "<@user/текст>"
+        "[ru] Создать фейковую цитату (.fq @user текст или .fq текст в реплай). [en] Create a fake quote (.fq @user text or .fq text in reply).",
+        "<@user/text>"
     },
     {
         "qcfg",
         &cmd_quotes_cfg,
         KOTO_LEVEL_TRUSTED,
-        "Настройки генератора цитат (цвет, размер, эмодзи, эндпоинт).",
-        "[параметр] [значение]"
+        "[ru] Настройки генератора цитат (цвет, размер, эмодзи, эндпоинт). [en] Quote generator settings (color, size, emoji, endpoint).",
+        "[param] [value]"
     }
 };
 
 static const koto_module MODULE = {
     KOTO_MODULE_ABI,
     "quotes",
-    "Создание стикеров-цитат и фейк-цитат из сообщений Telegram через сервис Quotes API. C++ ABI 3.",
+    "[ru] Создание стикеров-цитат и фейк-цитат из сообщений Telegram через сервис Quotes API. C++ ABI 3. [en] Create quote stickers and fake quotes from Telegram messages via Quotes API. C++ ABI 3.",
     "1.2.0",
     24,
     0,

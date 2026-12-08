@@ -1,4 +1,4 @@
-# 🐱 Полное руководство по разработке Lua-модулей для Kotogram (v0.4.22, Host 119, ABI 3)
+# 🐱 Полное руководство по разработке Lua-модулей для Kotogram (v0.4.24, Host 121, ABI 3)
 
 Скриптовые Lua-модули (`.lua`) позволяют быстро и без необходимости компиляции расширять возможности юзербота **Kotogram / KoteLoader**. Вы просто создаёте `.lua` файл в текстовом редакторе и устанавливаете его в приложение — через чат Telegram, через плавающее меню HUD или файловый проводник.
 
@@ -877,5 +877,65 @@ function on_callback(cb)
         cb:delete()
         return
     end
+end
+```
+
+---
+
+## 14. Новые возможности Lua 5.4 в Host 121 (Kotogram v0.4.24+)
+
+### Расширенные хуки событий и таймеры
+Помимо `on_message(msg)`, `on_callback(cb)`, `on_load()` и `on_unload()`, Lua-модуль может объявлять обработчики событий Telegram и фоновых таймеров:
+
+| Глобальная функция | Когда вызывается | Аргумент |
+| :--- | :--- | :--- |
+| `on_edit(msg)` | Редактирование сообщения (`KOTO_WATCH_EDITED`) | Таблица `msg` |
+| `on_service(msg)` | Сервисное сообщение (`KOTO_WATCH_SERVICE`) | Таблица `msg` |
+| `on_delete(ev)` | Удаление сообщений (`KOTO_WATCH_DELETED`) | Таблица события (`event = "message_deleted"`, `chat_id`, `ids`) |
+| `on_reaction(ev)` | Обновление реакций (`KOTO_WATCH_REACTIONS`) | Таблица события (`event = "message_reactions"`, …) |
+| `on_raw(ev)` | Сырое обновление Telegram (`KOTO_WATCH_RAW`) | Декодированная JSON-таблица TL-объекта (`_`) |
+| `on_timer(timer_id)` | Срабатывание таймера, созданного через `koto.timer_set` | Строка `timer_id` |
+
+### Новые поля объекта `msg`
+- Флаги состояния: `msg.is_edit`, `msg.is_service`, `msg.is_forwarded`, `msg.is_protected`, `msg.is_view_once`, `msg.topic_id`
+- Медиа-флаги: `msg.has_media`, `msg.is_photo`, `msg.is_video`, `msg.is_voice`, `msg.is_video_note`, `msg.is_document`
+- `msg.reply_msg` — таблица reply-сообщения (если есть)
+
+### Новые функции `koto.*`
+| Функция | Описание |
+| :--- | :--- |
+| `koto.host_call(method, tbl_or_json)` | Вызывает любой хост-сервис из [HOST_SERVICES.md](HOST_SERVICES.md) и сразу возвращает **Lua-таблицу** (авто-парсинг JSON). |
+| `koto.tl_invoke(tl_method, params_tbl)` | Прямой вызов произвольного TL-метода MTProto (`telegram.tl.invoke.v1`), возвращает Lua-таблицу. |
+| `koto.json_encode(val)` / `koto.json_decode(str)` | Встроенный быстрый JSON-кодер и декодер (на базе `nlohmann::json`). |
+| `koto.http_request(opts_tbl)` | Универсальный HTTP-запрос (`method`, `url`, `headers`, `body`, `timeout_ms`), возвращает Lua-таблицу (`status`, `headers`, `body`). |
+| `koto.http_get_ex(url, headers_str)` | HTTP GET с кастомными заголовками (возвращает бинарную строку). |
+| `koto.sleep(ms)` | Пауза выполнения в мс (ограничена `0..10000` мс). |
+| `koto.resolve(target)` | Резолв `@username` / `t.me/...` / ID (`telegram.peer.resolve.v1`), возвращает `{ok, id, type, peer}`. |
+| `koto.msg_meta()` / `koto.reply_meta()` | Полные метаданные текущего или reply-сообщения (`topic_id`, `fwd_from`, `media`, `reactions`, `views`). |
+| `koto.msg_buttons()` | Возвращает таблицу inline-кнопок сообщения. |
+| `koto.media_download(chat_id, msg_id, out_path)` | Скачивание медиа любого сообщения на диск (`telegram.media.download.v1`). |
+| `koto.timer_set(id, interval_ms, repeat)` / `koto.timer_cancel(id)` | Запуск и отмена фоновых таймеров модуля (`on_timer`). |
+| `koto.send_album(chat_id, paths_tbl, caption)` | Отправка альбома (группы фото/видео). |
+| `koto.forward(from_chat_id, msg_ids_or_id, to_chat_id)` | Пересылка одного или нескольких сообщений. |
+| `koto.click_button(chat_id, msg_id, callback_data)` | Нажатие inline-кнопки в сообщении бота. |
+| `koto.edit_message(chat_id, msg_id, text, mode)` | Редактирование произвольного сообщения (также алиасы `reply_markdown`, `edit_markdown`, `send_message`, `download_file`, `get_cache_dir`, `unescape_unicode`, `add_button`, `cb_answer`). |
+| `koto.overlay_show(mode, opts_json)` / `overlay_hide()` / `overlay_set_image(path)` / `overlay_clear()` / `overlay_save(path)` / `overlay_get_state()` | Управление оверлей-холстом поверх экрана. |
+| Константы типов настроек | `koto.FIELD_BOOL`, `FIELD_INT`, `FIELD_FLOAT`, `FIELD_STR`, `FIELD_LIST`, `FIELD_URL`, `FIELD_CHOICE`. |
+
+```lua
+-- Пример: вызов нового хост-сервиса и таймера в Host 121
+min_host_version = 121
+
+function cmd_topics(msg, args)
+    local res = koto.host_call("telegram.forum.topics.v1", { chat_id = msg.chat_id, limit = 20 })
+    if not res or not res.ok then
+        msg:edit("❌ Ошибка получения топиков")
+        return
+    end
+    local lines = { "🧵 **Топики форума:**" }
+    for _, t in ipairs(res.topics or {}) do
+        table.insert(lines, string.format("• `#%d` %s", t.id, t.title or ""))
+    end
+    msg:edit(table.concat(lines, "\n"))
 end
 ```

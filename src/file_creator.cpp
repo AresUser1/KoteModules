@@ -64,6 +64,7 @@ static void reply_or_edit(koto_ctx* ctx, const koto_api* api) {
 }
 
 static void cmd_cfile(koto_ctx* ctx, const koto_api* api) {
+    bool en = koto_is_lang_en(ctx, api) != 0;
     const char* raw = api->cmd_args ? api->cmd_args(ctx) : nullptr;
     std::string args = trim(raw ? raw : "");
     long long cid = api->chat_id(ctx);
@@ -72,7 +73,7 @@ static void cmd_cfile(koto_ctx* ctx, const koto_api* api) {
     if (args.empty()) {
         api->c_reset(ctx);
         api->c_emoji(ctx, "\xE2\x9D\x8C", 5980869107891838347LL);
-        api->c_text(ctx, " Укажи формат и название: ");
+        api->c_text(ctx, en ? " Specify format and name: " : " Укажи формат и название: ");
         api->c_fmt(ctx, (get_prefix(ctx, api) + "cfile py myscript").c_str(), KOTO_ENT_CODE);
         reply_or_edit(ctx, api);
         return;
@@ -81,7 +82,7 @@ static void cmd_cfile(koto_ctx* ctx, const koto_api* api) {
     if (to_lower(args) == "cancel" || to_lower(args) == "stop") {
         if (api->db_del) api->db_del(ctx, key.c_str());
         api->c_reset(ctx);
-        api->c_fmt(ctx, "\xE2\x9C\x85 Создание файла отменено.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "\xE2\x9C\x85 File creation cancelled." : "\xE2\x9C\x85 Создание файла отменено.", KOTO_ENT_BOLD);
         reply_or_edit(ctx, api);
         return;
     }
@@ -111,21 +112,23 @@ static void cmd_cfile(koto_ctx* ctx, const koto_api* api) {
 
     std::string pfx = get_prefix(ctx, api);
     api->c_reset(ctx);
-    api->c_fmt(ctx, "Отправь код", KOTO_ENT_BOLD);
-    api->c_text(ctx, " (можно в несколько сообщений).\nФайл: ");
+    api->c_fmt(ctx, en ? "Send the code" : "Отправь код", KOTO_ENT_BOLD);
+    api->c_text(ctx, en ? " (can be in multiple messages).\nFile: "
+                        : " (можно в несколько сообщений).\nФайл: ");
     api->c_fmt(ctx, filename.c_str(), KOTO_ENT_CODE);
-    api->c_text(ctx, "\nКогда закончишь — напиши ");
+    api->c_text(ctx, en ? "\nWhen finished, type " : "\nКогда закончишь — напиши ");
     api->c_fmt(ctx, (pfx + "done").c_str(), KOTO_ENT_CODE);
     reply_or_edit(ctx, api);
 }
 
 static void cmd_done(koto_ctx* ctx, const koto_api* api) {
+    bool en = koto_is_lang_en(ctx, api) != 0;
     long long cid = api->chat_id(ctx);
     std::string key = session_key(cid);
     std::string raw_sess = db_read_str(ctx, api, key);
     if (raw_sess.empty()) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "Ты не начинал создание файла!", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "You haven't started creating a file!" : "Ты не начинал создание файла!", KOTO_ENT_BOLD);
         reply_or_edit(ctx, api);
         return;
     }
@@ -135,7 +138,7 @@ static void cmd_done(koto_ctx* ctx, const koto_api* api) {
     json sess = json::parse(raw_sess, nullptr, false);
     if (!sess.is_object() || !sess.contains("chunks") || !sess["chunks"].is_array()) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "Ошибка чтения сессии!", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "Error reading session!" : "Ошибка чтения сессии!", KOTO_ENT_BOLD);
         reply_or_edit(ctx, api);
         return;
     }
@@ -150,7 +153,7 @@ static void cmd_done(koto_ctx* ctx, const koto_api* api) {
 
     if (trim(full_code).empty()) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "Код пустой!", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "Code is empty!" : "Код пустой!", KOTO_ENT_BOLD);
         reply_or_edit(ctx, api);
         return;
     }
@@ -158,8 +161,8 @@ static void cmd_done(koto_ctx* ctx, const koto_api* api) {
     std::string filename = sess.value("name", "code.txt");
 
     api->c_reset(ctx);
-    api->c_fmt(ctx, "Готово!", KOTO_ENT_BOLD);
-    api->c_text(ctx, " Создаю файл...");
+    api->c_fmt(ctx, en ? "Done!" : "Готово!", KOTO_ENT_BOLD);
+    api->c_text(ctx, en ? " Creating file..." : " Создаю файл...");
     reply_or_edit(ctx, api);
 
     api->c_reset(ctx);
@@ -203,8 +206,9 @@ static int on_watch(koto_ctx* ctx, const koto_api* api) {
     sess["chunks"].push_back(text);
     api->db_set(ctx, key.c_str(), sess.dump().c_str());
 
+    bool en = koto_is_lang_en(ctx, api) != 0;
     api->c_reset(ctx);
-    api->c_fmt(ctx, "Добавлено", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? "Added" : "Добавлено", KOTO_ENT_BOLD);
     api->c_reply(ctx, 0);
     return 1;
 }

@@ -77,11 +77,12 @@ static std::string trim(const std::string& str) {
 
 static void cmd_name(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     std::string new_name = trim(api->cmd_args(ctx) ? api->cmd_args(ctx) : "");
     if (new_name.empty()) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "❌ Укажите новое имя!", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "❌ Specify a new name!" : "❌ Укажите новое имя!", KOTO_ENT_BOLD);
         send_result(ctx, api);
         return;
     }
@@ -92,7 +93,7 @@ static void cmd_name(koto_ctx* ctx, const koto_api* api) {
 
     api->c_reset(ctx);
     api->c_emoji(ctx, "👤", NAME_EMOJI_ID);
-    api->c_fmt(ctx, " Имя изменено на ", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? " Name changed to " : " Имя изменено на ", KOTO_ENT_BOLD);
     api->c_fmt(ctx, new_name.c_str(), KOTO_ENT_CODE);
     api->c_fmt(ctx, "!", KOTO_ENT_BOLD);
     send_result(ctx, api);
@@ -100,6 +101,7 @@ static void cmd_name(koto_ctx* ctx, const koto_api* api) {
 
 static void cmd_sname(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     char cur_name_buf[256] = {0};
     if (api->get_me_name && api->get_me_name(ctx, cur_name_buf, sizeof(cur_name_buf)) > 0 && cur_name_buf[0]) {
@@ -113,9 +115,9 @@ static void cmd_sname(koto_ctx* ctx, const koto_api* api) {
 
     if (!history.empty() && history.back().name == current_name) {
         api->c_reset(ctx);
-        api->c_text(ctx, "ℹ️ Имя ");
+        api->c_text(ctx, en ? "ℹ️ Name " : "ℹ️ Имя ");
         api->c_fmt(ctx, current_name.c_str(), KOTO_ENT_CODE);
-        api->c_text(ctx, " уже является последним в истории.");
+        api->c_text(ctx, en ? " is already the latest in history." : " уже является последним в истории.");
         send_result(ctx, api);
         return;
     }
@@ -125,33 +127,34 @@ static void cmd_sname(koto_ctx* ctx, const koto_api* api) {
 
     api->c_reset(ctx);
     api->c_emoji(ctx, "✅", SUCCESS_EMOJI_ID);
-    api->c_fmt(ctx, " Имя ", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? " Name " : " Имя ", KOTO_ENT_BOLD);
     api->c_fmt(ctx, current_name.c_str(), KOTO_ENT_CODE);
-    api->c_fmt(ctx, " сохранено в историю.", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? " saved to history." : " сохранено в историю.", KOTO_ENT_BOLD);
     send_result(ctx, api);
 }
 
 static void cmd_lname(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     auto history = load_history(ctx, api);
     api->c_reset(ctx);
 
     if (history.empty()) {
         api->c_emoji(ctx, "📋", LIST_EMOJI_ID);
-        api->c_fmt(ctx, " История имён пуста.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " Name history is empty." : " История имён пуста.", KOTO_ENT_BOLD);
         send_result(ctx, api);
         return;
     }
 
     api->c_emoji(ctx, "📋", LIST_EMOJI_ID);
-    api->c_fmt(ctx, " История ваших имён:", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? " Your name history:" : " История ваших имён:", KOTO_ENT_BOLD);
     api->c_text(ctx, "\n\n");
 
     for (size_t i = 0; i < history.size(); ++i) {
         api->c_text(ctx, (std::to_string(i + 1) + ". ").c_str());
         api->c_fmt(ctx, history[i].name.c_str(), KOTO_ENT_CODE);
-        api->c_text(ctx, (" (сохр. " + history[i].date + ")\n").c_str());
+        api->c_text(ctx, ((en ? " (saved " : " (сохр. ") + history[i].date + ")\n").c_str());
     }
 
     send_result(ctx, api);
@@ -159,11 +162,12 @@ static void cmd_lname(koto_ctx* ctx, const koto_api* api) {
 
 static void cmd_dname(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     std::string arg = trim(api->cmd_args(ctx) ? api->cmd_args(ctx) : "");
     if (arg.empty()) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "❌ Укажите номер или 'all'.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "❌ Specify a number or 'all'." : "❌ Укажите номер или 'all'.", KOTO_ENT_BOLD);
         send_result(ctx, api);
         return;
     }
@@ -176,21 +180,21 @@ static void cmd_dname(koto_ctx* ctx, const koto_api* api) {
 
     if (lower_arg == "all") {
         api->db_del(ctx, "name_history");
-        message = "🗑️ История имён полностью очищена.";
+        message = en ? "🗑️ Name history completely cleared." : "🗑️ История имён полностью очищена.";
     } else {
         char* end = nullptr;
         long num = strtol(arg.c_str(), &end, 10);
         if (end == arg.c_str() || num < 1 || num > (long)history.size()) {
             if (history.empty()) {
-                message = "❌ История имён пуста.";
+                message = en ? "❌ Name history is empty." : "❌ История имён пуста.";
             } else {
-                message = "❌ Неверный номер. Доступно: 1-" + std::to_string(history.size());
+                message = (en ? "❌ Invalid number. Available: 1-" : "❌ Неверный номер. Доступно: 1-") + std::to_string(history.size());
             }
         } else {
             std::string name_to_delete = history[num - 1].name;
             history.erase(history.begin() + (num - 1));
             save_history(ctx, api, history);
-            message = "🗑️ Удалено имя `" + name_to_delete + "` из истории.";
+            message = en ? ("🗑️ Removed name `" + name_to_delete + "` from history.") : ("🗑️ Удалено имя `" + name_to_delete + "` из истории.");
         }
     }
 
@@ -201,21 +205,22 @@ static void cmd_dname(koto_ctx* ctx, const koto_api* api) {
 
 static void cmd_namelist(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     auto history = load_history(ctx, api);
     api->c_reset(ctx);
 
     if (history.empty()) {
         api->c_emoji(ctx, "📋", LIST_EMOJI_ID);
-        api->c_fmt(ctx, " Ваша история имён пуста.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " Your name history is empty." : " Ваша история имён пуста.", KOTO_ENT_BOLD);
         if (api->c_button_ex) {
-            api->c_button_ex(ctx, "❌ Закрыть", "close_panel", 1, KOTO_BTN_DANGER, 0);
+            api->c_button_ex(ctx, en ? "❌ Close" : "❌ Закрыть", "close_panel", 1, KOTO_BTN_DANGER, 0);
         } else {
-            api->c_button(ctx, "❌ Закрыть", "close_panel", 1);
+            api->c_button(ctx, en ? "❌ Close" : "❌ Закрыть", "close_panel", 1);
         }
     } else {
         api->c_emoji(ctx, "📋", LIST_EMOJI_ID);
-        api->c_fmt(ctx, " Выберите имя из списка:", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " Select a name from the list:" : " Выберите имя из списка:", KOTO_ENT_BOLD);
 
         int total = (int)history.size();
         int start = std::max(0, total - 25);
@@ -225,9 +230,9 @@ static void cmd_namelist(koto_ctx* ctx, const koto_api* api) {
             api->c_button(ctx, btn_label.c_str(), btn_data.c_str(), 1);
         }
         if (api->c_button_ex) {
-            api->c_button_ex(ctx, "❌ Закрыть", "close_panel", 1, KOTO_BTN_DANGER, 0);
+            api->c_button_ex(ctx, en ? "❌ Close" : "❌ Закрыть", "close_panel", 1, KOTO_BTN_DANGER, 0);
         } else {
-            api->c_button(ctx, "❌ Закрыть", "close_panel", 1);
+            api->c_button(ctx, en ? "❌ Close" : "❌ Закрыть", "close_panel", 1);
         }
     }
 
@@ -238,12 +243,13 @@ static void cmd_namelist(koto_ctx* ctx, const koto_api* api) {
 
 static void cmd_setava(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     static unsigned char fbuf[16 * 1024 * 1024];
     long long got = api->reply_file ? api->reply_file(ctx, fbuf, sizeof(fbuf)) : -1;
     if (got <= 0) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "❌ Ответьте на фото или отправьте команду вместе с картинкой!", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "❌ Reply to a photo or send the command with an image!" : "❌ Ответьте на фото или отправьте команду вместе с картинкой!", KOTO_ENT_BOLD);
         send_result(ctx, api);
         return;
     }
@@ -257,7 +263,7 @@ static void cmd_setava(koto_ctx* ctx, const koto_api* api) {
     FILE* f = fopen(path.c_str(), "wb");
     if (!f) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "❌ Ошибка записи временного файла аватара.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "❌ Failed to write temporary avatar file." : "❌ Ошибка записи временного файла аватара.", KOTO_ENT_BOLD);
         send_result(ctx, api);
         return;
     }
@@ -270,12 +276,13 @@ static void cmd_setava(koto_ctx* ctx, const koto_api* api) {
 
     api->c_reset(ctx);
     api->c_emoji(ctx, "✅", SUCCESS_EMOJI_ID);
-    api->c_fmt(ctx, " Аватар успешно установлен!", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? " Avatar successfully updated!" : " Аватар успешно установлен!", KOTO_ENT_BOLD);
     send_result(ctx, api);
 }
 
 static void cmd_delava(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     if (api->delete_profile_photo) {
         api->delete_profile_photo(ctx);
@@ -283,7 +290,7 @@ static void cmd_delava(koto_ctx* ctx, const koto_api* api) {
 
     api->c_reset(ctx);
     api->c_emoji(ctx, "✅", SUCCESS_EMOJI_ID);
-    api->c_fmt(ctx, " Текущий аватар удалён.", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? " Current avatar deleted." : " Текущий аватар удалён.", KOTO_ENT_BOLD);
     send_result(ctx, api);
 }
 
@@ -292,6 +299,7 @@ static void cmd_delava(koto_ctx* ctx, const koto_api* api) {
 static void on_callback(koto_ctx* ctx, const koto_api* api) {
     const char* data = api->cb_data ? api->cb_data(ctx) : nullptr;
     if (!data || (strncmp(data, "setname:", 8) != 0 && strcmp(data, "close_panel") != 0)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     long long sender = api->sender_id ? api->sender_id(ctx) : 0;
     long long me = api->get_me ? api->get_me(ctx) : 0;
@@ -302,15 +310,15 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
     }
 
     if (!allowed) {
-        api->cb_answer(ctx, "⛔ Эта панель только для владельца!", 1);
+        api->cb_answer(ctx, en ? "⛔ This panel is for the owner only!" : "⛔ Эта панель только для владельца!", 1);
         return;
     }
 
     if (strcmp(data, "close_panel") == 0) {
         api->c_reset(ctx);
-        api->c_text(ctx, "Панель закрыта.");
+        api->c_text(ctx, en ? "Panel closed." : "Панель закрыта.");
         api->c_edit_message(ctx, api->chat_id(ctx), api->cb_message_id(ctx), 0);
-        api->cb_answer(ctx, "Панель закрыта.", 0);
+        api->cb_answer(ctx, en ? "Panel closed." : "Панель закрыта.", 0);
         return;
     }
 
@@ -319,7 +327,7 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
         auto history = load_history(ctx, api);
 
         if (record_index < 0 || record_index >= (int)history.size()) {
-            api->cb_answer(ctx, "❌ Имя не найдено в истории (возможно, было удалено).", 1);
+            api->cb_answer(ctx, en ? "❌ Name not found in history (may have been deleted)." : "❌ Имя не найдено в истории (возможно, было удалено).", 1);
             return;
         }
 
@@ -328,12 +336,12 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
             api->set_name(ctx, name_to_set.c_str(), "");
         }
 
-        std::string ans = "✅ Имя изменено на: " + name_to_set;
+        std::string ans = (en ? "✅ Name changed to: " : "✅ Имя изменено на: ") + name_to_set;
         api->cb_answer(ctx, ans.c_str(), 1);
 
         api->c_reset(ctx);
         api->c_emoji(ctx, "✅", SUCCESS_EMOJI_ID);
-        api->c_fmt(ctx, " Имя успешно изменено.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " Name successfully changed." : " Имя успешно изменено.", KOTO_ENT_BOLD);
         api->c_edit_message(ctx, api->chat_id(ctx), api->cb_message_id(ctx), 0);
     }
 }
@@ -343,49 +351,49 @@ static const koto_command COMMANDS[] = {
         "name",
         &cmd_name,
         KOTO_LEVEL_TRUSTED,
-        "Изменить имя профиля.",
-        "<новое_имя>"
+        "[ru] Изменить имя профиля. [en] Change profile name.",
+        "<new_name>"
     },
     {
         "sname",
         &cmd_sname,
         KOTO_LEVEL_TRUSTED,
-        "Сохранить текущее имя в историю.",
+        "[ru] Сохранить текущее имя в историю. [en] Save current name to history.",
         nullptr
     },
     {
         "lname",
         &cmd_lname,
         KOTO_LEVEL_TRUSTED,
-        "Показать историю сохранённых имён.",
+        "[ru] Показать историю сохранённых имён. [en] Show saved name history.",
         nullptr
     },
     {
         "dname",
         &cmd_dname,
         KOTO_LEVEL_TRUSTED,
-        "Очистить историю имён.",
-        "<номер|all>"
+        "[ru] Очистить историю имён. [en] Clear name history.",
+        "<number|all>"
     },
     {
         "namelist",
         &cmd_namelist,
         KOTO_LEVEL_TRUSTED,
-        "Показать инлайн-меню с историей имён.",
+        "[ru] Показать инлайн-меню с историей имён. [en] Show inline menu with name history.",
         nullptr
     },
     {
         "setava",
         &cmd_setava,
         KOTO_LEVEL_TRUSTED,
-        "Установить аватар из фото (ответ на фото или документ-изображение).",
+        "[ru] Установить аватар из фото (ответ на фото или документ-изображение). [en] Set profile photo (reply to a photo or image document).",
         nullptr
     },
     {
         "delava",
         &cmd_delava,
         KOTO_LEVEL_TRUSTED,
-        "Удалить текущий аватар профиля.",
+        "[ru] Удалить текущий аватар профиля. [en] Delete current profile photo.",
         nullptr
     }
 };
@@ -393,7 +401,7 @@ static const koto_command COMMANDS[] = {
 static const koto_module MODULE = {
     KOTO_MODULE_ABI,
     "profile_manager",
-    "Управление профилем (имя, аватар, история имён) (C++ ABI 3).",
+    "[ru] Управление профилем (имя, аватар, история имён) (C++ ABI 3). [en] Profile management (name, avatar, name history) (C++ ABI 3).",
     "1.3.0",
     26,
     0,

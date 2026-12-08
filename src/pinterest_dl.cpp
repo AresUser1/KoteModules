@@ -375,36 +375,38 @@ static std::string find_pinimg_image_linear(const std::string& html) {
 }
 
 static void render_menu(koto_ctx* ctx, const koto_api* api, const PinSession& st) {
+    bool en = koto_is_lang_en(ctx, api) != 0;
     api->c_reset(ctx);
     api->c_emoji(ctx, "📌", PAW_ID);
     api->c_fmt(ctx, " Pinterest Downloader\n\n", KOTO_ENT_BOLD);
 
     api->c_emoji(ctx, "⚙️", INFO_ID);
-    api->c_fmt(ctx, " Текущие настройки:\n", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? " Current settings:\n" : " Текущие настройки:\n", KOTO_ENT_BOLD);
 
-    std::string mode_str = (st.mode == "gif") ? "🎞 GIF (без звука)" :
-                           (st.mode == "audio") ? "🎵 Звук (MP3)" : "🖼 Фото / 🎬 Видео";
-    std::string qual_str = (st.mode == "audio") ? "Аудио поток" :
+    std::string mode_str = (st.mode == "gif") ? (en ? "🎞 GIF (muted)" : "🎞 GIF (без звука)") :
+                           (st.mode == "audio") ? (en ? "🎵 Audio (MP3)" : "🎵 Звук (MP3)") :
+                           (en ? "🖼 Photo / 🎬 Video" : "🖼 Фото / 🎬 Видео");
+    std::string qual_str = (st.mode == "audio") ? (en ? "Audio stream" : "Аудио поток") :
                            (st.quality == "480") ? "📱 480p" :
-                           (st.quality == "720") ? "📺 720p" : "🔥 Макс.";
+                           (st.quality == "720") ? "📺 720p" : (en ? "🔥 Max" : "🔥 Макс.");
 
-    api->c_text(ctx, "• Формат: ");
+    api->c_text(ctx, en ? "• Format: " : "• Формат: ");
     api->c_fmt(ctx, mode_str.c_str(), KOTO_ENT_BOLD);
-    api->c_text(ctx, "\n• Качество: ");
+    api->c_text(ctx, en ? "\n• Quality: " : "\n• Качество: ");
     api->c_fmt(ctx, qual_str.c_str(), KOTO_ENT_BOLD);
     api->c_text(ctx, "\n\n");
 
-    api->c_fmt(ctx, "Выберите параметры ниже и нажмите «Скачать»:", KOTO_ENT_ITALIC);
+    api->c_fmt(ctx, en ? "Choose options below and press \"Download\":" : "Выберите параметры ниже и нажмите «Скачать»:", KOTO_ENT_ITALIC);
 
-    std::string btn_v = (st.mode == "video" ? "✅ " : "") + std::string("🖼 Фото / 🎬 Видео");
+    std::string btn_v = (st.mode == "video" ? "✅ " : "") + std::string(en ? "🖼 Photo / 🎬 Video" : "🖼 Фото / 🎬 Видео");
     std::string btn_g = (st.mode == "gif"   ? "✅ " : "") + std::string("🎞 GIF");
-    std::string btn_a = (st.mode == "audio" ? "✅ " : "") + std::string("🎵 Звук");
+    std::string btn_a = (st.mode == "audio" ? "✅ " : "") + std::string(en ? "🎵 Audio" : "🎵 Звук");
     api->c_button(ctx, btn_v.c_str(), ("pin:m:" + st.sid + ":video").c_str(), 1);
     api->c_button(ctx, btn_g.c_str(), ("pin:m:" + st.sid + ":gif").c_str(), 0);
     api->c_button(ctx, btn_a.c_str(), ("pin:m:" + st.sid + ":audio").c_str(), 0);
 
     if (st.mode != "audio") {
-        std::string btn_best = (st.quality == "best" ? "✅ " : "") + std::string("🔥 Макс.");
+        std::string btn_best = (st.quality == "best" ? "✅ " : "") + std::string(en ? "🔥 Max" : "🔥 Макс.");
         std::string btn_720  = (st.quality == "720"  ? "✅ " : "") + std::string("📺 720p");
         std::string btn_480  = (st.quality == "480"  ? "✅ " : "") + std::string("📱 480p");
         api->c_button(ctx, btn_best.c_str(), ("pin:q:" + st.sid + ":best").c_str(), 1);
@@ -412,8 +414,8 @@ static void render_menu(koto_ctx* ctx, const koto_api* api, const PinSession& st
         api->c_button(ctx, btn_480.c_str(),  ("pin:q:" + st.sid + ":480").c_str(), 0);
     }
 
-    api->c_button(ctx, "⬇️ Скачать", ("pin:dl:" + st.sid).c_str(), 1);
-    api->c_button(ctx, "❌ Отмена",  ("pin:c:"  + st.sid).c_str(), 0);
+    api->c_button(ctx, en ? "⬇️ Download" : "⬇️ Скачать", ("pin:dl:" + st.sid).c_str(), 1);
+    api->c_button(ctx, en ? "❌ Cancel" : "❌ Отмена",  ("pin:c:"  + st.sid).c_str(), 0);
 }
 
 struct MediaInfo {
@@ -741,8 +743,9 @@ static void cmd_pin(koto_ctx* ctx, const koto_api* api) {
     }
 
     if (url.empty()) {
+        bool en = koto_is_lang_en(ctx, api) != 0;
         api->c_reset(ctx);
-        api->c_fmt(ctx, "❌ Укажите ссылку на пин или ответьте на сообщение со ссылкой.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "❌ Provide a pin link or reply to a message with a link." : "❌ Укажите ссылку на пин или ответьте на сообщение со ссылкой.", KOTO_ENT_BOLD);
         api->c_edit(ctx, 0);
         return;
     }
@@ -776,6 +779,7 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
     const char* raw_data = api->cb_data ? api->cb_data(ctx) : nullptr;
     if (!raw_data || std::strncmp(raw_data, "pin:", 4) != 0) return;
 
+    bool en = koto_is_lang_en(ctx, api) != 0;
     std::string data = raw_data;
     long long cid = api->chat_id(ctx);
     long long mid = api->cb_message_id ? api->cb_message_id(ctx) : 0;
@@ -787,7 +791,7 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
             std::lock_guard<std::mutex> lk(g_pin_mu);
             g_pin_sessions.erase(sid);
         }
-        if (api->cb_answer) api->cb_answer(ctx, "Отменено", 0);
+        if (api->cb_answer) api->cb_answer(ctx, en ? "Cancelled" : "Отменено", 0);
         if (mid > 0) api->delete_message(ctx, cid, mid);
         return;
     }
@@ -812,11 +816,11 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
                 }
             }
             if (found) {
-                if (api->cb_answer) api->cb_answer(ctx, "Формат обновлён", 0);
+                if (api->cb_answer) api->cb_answer(ctx, en ? "Format updated" : "Формат обновлён", 0);
                 render_menu(ctx, api, st);
                 api->c_edit_message(ctx, cid, mid, 0);
             } else {
-                if (api->cb_answer) api->cb_answer(ctx, "⚠️ Сессия устарела", 1);
+                if (api->cb_answer) api->cb_answer(ctx, en ? "⚠️ Session expired" : "⚠️ Сессия устарела", 1);
             }
         }
         return;
@@ -842,11 +846,11 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
                 }
             }
             if (found) {
-                if (api->cb_answer) api->cb_answer(ctx, "Качество обновлено", 0);
+                if (api->cb_answer) api->cb_answer(ctx, en ? "Quality updated" : "Качество обновлено", 0);
                 render_menu(ctx, api, st);
                 api->c_edit_message(ctx, cid, mid, 0);
             } else {
-                if (api->cb_answer) api->cb_answer(ctx, "⚠️ Сессия устарела", 1);
+                if (api->cb_answer) api->cb_answer(ctx, en ? "⚠️ Session expired" : "⚠️ Сессия устарела", 1);
             }
         }
         return;
@@ -867,7 +871,7 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
         }
 
         if (!found) {
-            if (api->cb_answer) api->cb_answer(ctx, "⚠️ Сессия устарела. Отправьте .pin заново.", 1);
+            if (api->cb_answer) api->cb_answer(ctx, en ? "⚠️ Session expired. Send .pin again." : "⚠️ Сессия устарела. Отправьте .pin заново.", 1);
             return;
         }
 
@@ -875,20 +879,20 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
         if (target_cid == 0 && cid != 0) target_cid = cid;
 
         // Отправляем toast в Telegram сразу же, чтобы убрать крутящийся спиннер с кнопки
-        if (api->cb_answer) api->cb_answer(ctx, "⏳ Скачиваю медиа...", 0);
+        if (api->cb_answer) api->cb_answer(ctx, en ? "⏳ Downloading media..." : "⏳ Скачиваю медиа...", 0);
 
         // Этап 1/3: Поиск медиа
         api->c_reset(ctx);
         api->c_emoji(ctx, "📌", PAW_ID);
         api->c_fmt(ctx, " Pinterest Downloader\n\n", KOTO_ENT_BOLD);
         api->c_emoji(ctx, "⏳", INFO_ID);
-        api->c_fmt(ctx, " Этап 1/3: 🔍 Получение ссылки...", KOTO_ENT_CODE);
+        api->c_fmt(ctx, en ? " Step 1/3: 🔍 Resolving link..." : " Этап 1/3: 🔍 Получение ссылки...", KOTO_ENT_CODE);
         api->c_edit_message(ctx, target_cid, mid, 0);
 
         MediaInfo info = resolve_pinterest_media(ctx, api, st);
         if (info.direct_url.empty()) {
             api->c_reset(ctx);
-            api->c_fmt(ctx, "❌ Не удалось извлечь медиа из ссылки Pinterest.", KOTO_ENT_BOLD);
+            api->c_fmt(ctx, en ? "❌ Failed to extract media from the Pinterest link." : "❌ Не удалось извлечь медиа из ссылки Pinterest.", KOTO_ENT_BOLD);
             api->c_edit_message(ctx, target_cid, mid, 0);
             return;
         }
@@ -898,7 +902,9 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
         api->c_emoji(ctx, "📌", PAW_ID);
         api->c_fmt(ctx, " Pinterest Downloader\n\n", KOTO_ENT_BOLD);
         api->c_emoji(ctx, "📥", INFO_ID);
-        api->c_fmt(ctx, info.is_video ? " Этап 2/3: 📥 Скачивание видео..." : " Этап 2/3: 📥 Скачивание фото...", KOTO_ENT_CODE);
+        api->c_fmt(ctx, info.is_video
+            ? (en ? " Step 2/3: 📥 Downloading video..." : " Этап 2/3: 📥 Скачивание видео...")
+            : (en ? " Step 2/3: 📥 Downloading photo..." : " Этап 2/3: 📥 Скачивание фото..."), KOTO_ENT_CODE);
         api->c_edit_message(ctx, target_cid, mid, 0);
 
         char cdir[512] = "/data/local/tmp";
@@ -920,7 +926,7 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
         }
         if (!ok) {
             api->c_reset(ctx);
-            api->c_fmt(ctx, "❌ Ошибка при скачивании файла с сервера Pinterest.", KOTO_ENT_BOLD);
+            api->c_fmt(ctx, en ? "❌ Failed to download file from Pinterest server." : "❌ Ошибка при скачивании файла с сервера Pinterest.", KOTO_ENT_BOLD);
             api->c_edit_message(ctx, target_cid, mid, 0);
             return;
         }
@@ -930,7 +936,7 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
         api->c_emoji(ctx, "📌", PAW_ID);
         api->c_fmt(ctx, " Pinterest Downloader\n\n", KOTO_ENT_BOLD);
         api->c_emoji(ctx, "📤", INFO_ID);
-        api->c_fmt(ctx, " Этап 3/3: 📤 Отправка в чат...", KOTO_ENT_CODE);
+        api->c_fmt(ctx, en ? " Step 3/3: 📤 Sending to chat..." : " Этап 3/3: 📤 Отправка в чат...", KOTO_ENT_CODE);
         api->c_edit_message(ctx, target_cid, mid, 0);
 
         api->c_reset(ctx);
@@ -947,9 +953,9 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
         if (mid > 0) api->delete_message(ctx, target_cid, mid);
         api->c_reset(ctx);
         api->c_emoji(ctx, "✅", OK_ID);
-        api->c_fmt(ctx, " Отправлено!", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " Sent!" : " Отправлено!", KOTO_ENT_BOLD);
         api->c_edit_message(ctx, target_cid, mid, 0);
-        if (api->cb_answer) api->cb_answer(ctx, "✅ Готово!", 0);
+        if (api->cb_answer) api->cb_answer(ctx, en ? "✅ Done!" : "✅ Готово!", 0);
 
         {
             std::lock_guard<std::mutex> lk(g_pin_mu);
@@ -960,9 +966,9 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
 }
 
 static const koto_command COMMANDS[] = {
-    { "pin",       &cmd_pin, KOTO_LEVEL_TRUSTED, "[ru] Скачать медиа из Pinterest с выбором качества. [en] Download Pinterest media.", "<ссылка или реплай>" },
-    { "pindl",     &cmd_pin, KOTO_LEVEL_TRUSTED, "[ru] Алиас для команды .pin. [en] Alias for .pin.", "<ссылка или реплай>" },
-    { "pinterest", &cmd_pin, KOTO_LEVEL_TRUSTED, "[ru] Алиас для команды .pin. [en] Alias for .pin.", "<ссылка или реплай>" },
+    { "pin",       &cmd_pin, KOTO_LEVEL_TRUSTED, "[ru] Скачать медиа из Pinterest с выбором качества. [en] Download Pinterest media.", "<url|reply>" },
+    { "pindl",     &cmd_pin, KOTO_LEVEL_TRUSTED, "[ru] Алиас для команды .pin. [en] Alias for .pin.", "<url|reply>" },
+    { "pinterest", &cmd_pin, KOTO_LEVEL_TRUSTED, "[ru] Алиас для команды .pin. [en] Alias for .pin.", "<url|reply>" },
 };
 
 static const koto_module MODULE = {

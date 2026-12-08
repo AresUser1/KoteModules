@@ -14,6 +14,7 @@
 
 static void do_copy_logic(koto_ctx* ctx, const koto_api* api, int silent) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    int en = koto_is_lang_en(ctx, api);
 
     const char* text = api->reply_text(ctx);
     int ent_count = api->reply_entity_count(ctx);
@@ -26,7 +27,8 @@ static void do_copy_logic(koto_ctx* ctx, const koto_api* api, int silent) {
     if ((!text || !*text) && (!has_file_name || !file_name[0])) {
         if (!silent) {
             api->c_reset(ctx);
-            api->c_fmt(ctx, "❌ Ответьте на сообщение, которое нужно сохранить.", KOTO_ENT_BOLD);
+            api->c_fmt(ctx, en ? "❌ Reply to a message you want to save."
+                               : "❌ Ответьте на сообщение, которое нужно сохранить.", KOTO_ENT_BOLD);
             if (api->is_outgoing(ctx)) api->c_edit(ctx, KOTO_FMT_PLAIN);
             else api->c_reply(ctx, KOTO_FMT_PLAIN);
         } else {
@@ -39,7 +41,8 @@ static void do_copy_logic(koto_ctx* ctx, const koto_api* api, int silent) {
         if (api->is_outgoing(ctx)) api->delete_msg(ctx);
     } else {
         api->c_reset(ctx);
-        api->c_text(ctx, "⌛️ Копирую сообщение в Избранное...");
+        api->c_text(ctx, en ? "⌛️ Copying message to Saved Messages..."
+                            : "⌛️ Копирую сообщение в Избранное...");
         if (api->is_outgoing(ctx)) api->c_edit(ctx, KOTO_FMT_PLAIN);
     }
 
@@ -66,7 +69,8 @@ static void do_copy_logic(koto_ctx* ctx, const koto_api* api, int silent) {
 
                 if (!silent) {
                     api->c_reset(ctx);
-                    api->c_fmt(ctx, "✅ Медиафайл успешно скопирован в Избранное!", KOTO_ENT_BOLD);
+                    api->c_fmt(ctx, en ? "✅ Media successfully copied to Saved Messages!"
+                                       : "✅ Медиафайл успешно скопирован в Избранное!", KOTO_ENT_BOLD);
                     if (api->is_outgoing(ctx)) api->c_edit(ctx, KOTO_FMT_PLAIN);
                     else api->c_reply(ctx, KOTO_FMT_PLAIN);
                 }
@@ -92,7 +96,8 @@ static void do_copy_logic(koto_ctx* ctx, const koto_api* api, int silent) {
 
         if (!silent) {
             api->c_reset(ctx);
-            api->c_fmt(ctx, "✅ Текст успешно скопирован в Избранное!", KOTO_ENT_BOLD);
+            api->c_fmt(ctx, en ? "✅ Text successfully copied to Saved Messages!"
+                               : "✅ Текст успешно скопирован в Избранное!", KOTO_ENT_BOLD);
             if (api->is_outgoing(ctx)) api->c_edit(ctx, KOTO_FMT_PLAIN);
             else api->c_reply(ctx, KOTO_FMT_PLAIN);
         }
@@ -112,22 +117,22 @@ static const koto_command COMMANDS[] = {
         "copy",
         &cmd_copy,
         KOTO_LEVEL_TRUSTED,
-        "Копирование сообщения (в т.ч. защищенного) в Избранное с отчетом",
-        "[в ответ на сообщение]"
+        "[ru] Копирование сообщения (в т.ч. защищенного) в Избранное с отчетом [en] Copy a message (including protected) to Saved Messages with report",
+        "[reply]"
     },
     {
         "hcopy",
         &cmd_hcopy,
         KOTO_LEVEL_TRUSTED,
-        "Тихое копирование сообщения в Избранное (без лишних сообщений)",
-        "[в ответ на сообщение]"
+        "[ru] Тихое копирование сообщения в Избранное (без лишних сообщений) [en] Silently copy a message to Saved Messages",
+        "[reply]"
     }
 };
 
 static const koto_module MODULE = {
     KOTO_MODULE_ABI,
     "copymessage",
-    "Копирование сообщений и медиа из защищенных чатов в Избранное",
+    "[ru] Копирование сообщений и медиа из защищенных чатов в Избранное [en] Copy messages and media from protected chats to Saved Messages",
     "1.4.0",
     0,
     0,

@@ -175,6 +175,7 @@ static std::string find_telegram_button(const std::string& buttons_json) {
 
 static void cmd_setdoxbot(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_OWNER)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     const char* raw = api->cmd_args(ctx);
     std::string bot_username = raw ? koto_utils::trim(raw) : "";
@@ -186,8 +187,9 @@ static void cmd_setdoxbot(koto_ctx* ctx, const koto_api* api) {
     if (bot_username.empty() || bot_username[0] != '@') {
         api->c_reset(ctx);
         api->c_emoji(ctx, "❌", EMO_FAIL);
-        api->c_fmt(ctx, " Ошибка: Укажите юзернейм вашего Dox-бота.", KOTO_ENT_BOLD);
-        api->c_text(ctx, "\nПример: ");
+        api->c_fmt(ctx, en ? " Error: Specify your Dox bot username."
+                           : " Ошибка: Укажите юзернейм вашего Dox-бота.", KOTO_ENT_BOLD);
+        api->c_text(ctx, en ? "\nExample: " : "\nПример: ");
         api->c_fmt(ctx, (prefix + "setdoxbot @MyDoxBot").c_str(), KOTO_ENT_CODE);
         if (api->is_outgoing(ctx)) api->c_edit(ctx, 0); else api->c_reply(ctx, 0);
         return;
@@ -199,8 +201,10 @@ static void cmd_setdoxbot(koto_ctx* ctx, const koto_api* api) {
     if (lower_bot == "@koteuserbotdoxbot") {
         api->c_reset(ctx);
         api->c_emoji(ctx, "❌", EMO_FAIL);
-        api->c_fmt(ctx, " Ошибка: Нельзя установить официального бота.", KOTO_ENT_BOLD);
-        api->c_text(ctx, "\nСоздайте своего собственного через @KoteUserBotDoxbot.");
+        api->c_fmt(ctx, en ? " Error: Cannot set the official bot."
+                           : " Ошибка: Нельзя установить официального бота.", KOTO_ENT_BOLD);
+        api->c_text(ctx, en ? "\nCreate your own via @KoteUserBotDoxbot."
+                            : "\nСоздайте своего собственного через @KoteUserBotDoxbot.");
         if (api->is_outgoing(ctx)) api->c_edit(ctx, 0); else api->c_reply(ctx, 0);
         return;
     }
@@ -218,7 +222,8 @@ static void cmd_setdoxbot(koto_ctx* ctx, const koto_api* api) {
 
     api->c_reset(ctx);
     api->c_emoji(ctx, "✅", EMO_CHECK);
-    api->c_fmt(ctx, " Dox-бот успешно установлен на: ", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? " Dox bot successfully set to: "
+                       : " Dox-бот успешно установлен на: ", KOTO_ENT_BOLD);
     api->c_fmt(ctx, bot_username.c_str(), KOTO_ENT_CODE);
     if (api->is_outgoing(ctx)) api->c_edit(ctx, 0); else api->c_reply(ctx, 0);
 }
@@ -227,6 +232,7 @@ static void cmd_setdoxbot(koto_ctx* ctx, const koto_api* api) {
 
 static void cmd_dox(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_OWNER)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     char bot_buf[256] = {0};
     int n = api->db_get(ctx, "dox_bot_username", bot_buf, sizeof(bot_buf) - 1);
@@ -258,8 +264,10 @@ static void cmd_dox(koto_ctx* ctx, const koto_api* api) {
     if (target_id == 0) {
         api->c_reset(ctx);
         api->c_emoji(ctx, "❌", EMO_FAIL);
-        api->c_fmt(ctx, " Ошибка: Не удалось найти пользователя.", KOTO_ENT_BOLD);
-        api->c_text(ctx, "\nУкажите @/ID или ответьте на сообщение.");
+        api->c_fmt(ctx, en ? " Error: Could not find user."
+                           : " Ошибка: Не удалось найти пользователя.", KOTO_ENT_BOLD);
+        api->c_text(ctx, en ? "\nSpecify @/ID or reply to a message."
+                            : "\nУкажите @/ID или ответьте на сообщение.");
         if (api->is_outgoing(ctx)) api->c_edit(ctx, 0); else api->c_reply(ctx, 0);
         return;
     }
@@ -294,7 +302,7 @@ static void cmd_dox(koto_ctx* ctx, const koto_api* api) {
     // self._build_emoji("process") + " Начинаю поиск по ID: " + target_id
     api->c_reset(ctx);
     api->c_emoji(ctx, "⌛️", EMO_PROCESS);
-    api->c_fmt(ctx, " Начинаю поиск по ID: ", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? " Starting search for ID: " : " Начинаю поиск по ID: ", KOTO_ENT_BOLD);
     api->c_fmt(ctx, std::to_string(target_id).c_str(), KOTO_ENT_CODE);
     if (api->is_outgoing(ctx)) api->c_edit(ctx, 0); else api->c_reply(ctx, 0);
 
@@ -312,31 +320,11 @@ static int on_watch(koto_ctx* ctx, const koto_api* api) {
     long long state = koto_utils::db_get_int64(api, ctx, "dox_state", 0);
     if (state == 0) return 0;
 
+    bool en = koto_is_lang_en(ctx, api) != 0;
     long long start_t = koto_utils::db_get_int64(api, ctx, "dox_start_t", 0);
     long long origin_chat = koto_utils::db_get_int64(api, ctx, "dox_origin_chat", 0);
     long long origin_msg = koto_utils::db_get_int64(api, ctx, "dox_origin_msg", 0);
     long long target_id = koto_utils::db_get_int64(api, ctx, "dox_target", 0);
-
-    // Таймаут 30 секунд (как в dox.py: timeout=30)
-    if (time(nullptr) - start_t > 30) {
-        koto_utils::db_set_int64(api, ctx, "dox_state", 0);
-        char bot_buf[256] = {0};
-        api->db_get(ctx, "dox_bot_username", bot_buf, sizeof(bot_buf) - 1);
-        std::string dox_bot_username = bot_buf[0] ? bot_buf : "@DoxBot";
-
-        api->c_reset(ctx);
-        api->c_emoji(ctx, "❌", EMO_FAIL);
-        api->c_fmt(ctx, " Ошибка: Dox-бот ", KOTO_ENT_BOLD);
-        api->c_fmt(ctx, dox_bot_username.c_str(), KOTO_ENT_CODE);
-        api->c_text(ctx, " не ответил в течение 30 секунд.");
-
-        if (origin_chat != 0 && origin_msg != 0 && api->c_edit_message) {
-            api->c_edit_message(ctx, origin_chat, origin_msg, 0);
-        } else if (origin_chat != 0) {
-            api->c_send(ctx, origin_chat, 0);
-        }
-        return 0;
-    }
 
     long long sender = api->sender_id(ctx);
     long long chat_id = api->chat_id(ctx);
@@ -370,13 +358,68 @@ static int on_watch(koto_ctx* ctx, const koto_api* api) {
         koto_utils::db_set_int64(api, ctx, "dox_bot_id", bot_id);
     }
 
-    if (!from_dox_bot) return 0;
+    auto deliver_origin = [&]() {
+        if (origin_chat != 0 && origin_msg != 0 && api->c_edit_message) {
+            api->c_edit_message(ctx, origin_chat, origin_msg, 0);
+        } else if (origin_chat != 0) {
+            api->c_send(ctx, origin_chat, 0);
+        }
+    };
+
+    // Если сообщение НЕ от Dox-бота — проверяем таймаут (60 сек), но сначала заглядываем в историю бота
+    if (!from_dox_bot) {
+        if (time(nullptr) - start_t > 60) {
+            // Перед таймаутом проверяем последние 3 сообщения в ЛС бота (на случай пропущенного edit/update)
+            if (bot_id != 0 && api->get_history_json) {
+                char hbuf[32768] = {0};
+                int hlen = api->get_history_json(ctx, bot_id, 0, 4, 0, hbuf, sizeof(hbuf) - 1);
+                if (hlen > 2) {
+                    try {
+                        auto hist = nlohmann::json::parse(std::string(hbuf, static_cast<size_t>(hlen)));
+                        std::string tid_str = std::to_string(target_id);
+                        for (auto& m : hist) {
+                            long long mdate = m.value("date", 0LL);
+                            if (mdate > 0 && mdate + 5 < start_t) continue;
+                            std::string mtxt = m.value("text", "");
+                            if (mtxt.empty()) continue;
+                            if (mtxt.find(tid_str) == std::string::npos &&
+                                mtxt.find("Телефон") == std::string::npos &&
+                                mtxt.find("📞") == std::string::npos) continue;
+                            std::string ph = extract_phone(mtxt, target_id);
+                            if (!ph.empty()) {
+                                api->c_reset(ctx);
+                                api->c_emoji(ctx, "✔️", EMO_SUCCESS);
+                                api->c_fmt(ctx, en ? " Phone number: " : " Номер телефона: ", KOTO_ENT_BOLD);
+                                api->c_fmt(ctx, ph.c_str(), KOTO_ENT_CODE);
+                                deliver_origin();
+                                koto_utils::db_set_int64(api, ctx, "dox_state", 0);
+                                return 0;
+                            }
+                        }
+                    } catch (...) {}
+                }
+            }
+            koto_utils::db_set_int64(api, ctx, "dox_state", 0);
+            char bot_buf[256] = {0};
+            api->db_get(ctx, "dox_bot_username", bot_buf, sizeof(bot_buf) - 1);
+            std::string dox_bot_username = bot_buf[0] ? bot_buf : "@DoxBot";
+
+            api->c_reset(ctx);
+            api->c_emoji(ctx, "❌", EMO_FAIL);
+            api->c_fmt(ctx, en ? " Error: Dox bot " : " Ошибка: Dox-бот ", KOTO_ENT_BOLD);
+            api->c_fmt(ctx, dox_bot_username.c_str(), KOTO_ENT_CODE);
+            api->c_text(ctx, en ? " did not respond within 60 seconds."
+                                : " не ответил в течение 60 секунд.");
+            deliver_origin();
+        }
+        return 0;
+    }
 
     // ── Проверка на лимит запросов (check_for_limit из dox.py) ──
     std::string text_lower = utf8_tolower(text);
 
     if (text_lower.find("лимит запросов") != std::string::npos) {
-        std::string time_str = "неизвестно";
+        std::string time_str = en ? "unknown" : "неизвестно";
         std::regex reg_time(R"(через\s+([\d\s:]+))");
         std::smatch tm;
         if (std::regex_search(text, tm, reg_time)) {
@@ -384,8 +427,8 @@ static int on_watch(koto_ctx* ctx, const koto_api* api) {
         }
 
         api->c_reset(ctx);
-        api->c_fmt(ctx, "⚠️ Лимит запросов исчерпан.", KOTO_ENT_BOLD);
-        api->c_text(ctx, ("\nНовые запросы будут доступны через " + time_str + ".").c_str());
+        api->c_fmt(ctx, en ? "⚠️ Request limit reached." : "⚠️ Лимит запросов исчерпан.", KOTO_ENT_BOLD);
+        api->c_text(ctx, ((en ? "\nNew requests will be available in " : "\nНовые запросы будут доступны через ") + time_str + ".").c_str());
 
         if (origin_chat != 0 && origin_msg != 0 && api->c_edit_message) {
             api->c_edit_message(ctx, origin_chat, origin_msg, 0);
@@ -424,6 +467,7 @@ static int on_watch(koto_ctx* ctx, const koto_api* api) {
                 api->click_button(ctx, bot_id ? bot_id : chat_id, msg_id, tg_btn_data.c_str());
             }
             koto_utils::db_set_int64(api, ctx, "dox_state", 2); // Ожидаем ответное досье с телефоном
+            koto_utils::db_set_int64(api, ctx, "dox_start_t", time(nullptr)); // Сбрасываем таймер после клика
             return 1;
         }
 
@@ -436,7 +480,8 @@ static int on_watch(koto_ctx* ctx, const koto_api* api) {
             if (bjson.size() > 5) {
                 api->c_reset(ctx);
                 api->c_emoji(ctx, "❌", EMO_FAIL);
-                api->c_fmt(ctx, " Ошибка: Dox-бот не предложил кнопку 'Telegram' для поиска.", KOTO_ENT_BOLD);
+                api->c_fmt(ctx, en ? " Error: Dox bot did not offer a 'Telegram' search button."
+                                   : " Ошибка: Dox-бот не предложил кнопку 'Telegram' для поиска.", KOTO_ENT_BOLD);
                 if (origin_chat != 0 && origin_msg != 0 && api->c_edit_message) {
                     api->c_edit_message(ctx, origin_chat, origin_msg, 0);
                 } else if (origin_chat != 0) {
@@ -457,7 +502,7 @@ static int on_watch(koto_ctx* ctx, const koto_api* api) {
     if (!phone.empty()) {
         api->c_reset(ctx);
         api->c_emoji(ctx, "✔️", EMO_SUCCESS);
-        api->c_fmt(ctx, " Номер телефона: ", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " Phone number: " : " Номер телефона: ", KOTO_ENT_BOLD);
         api->c_fmt(ctx, phone.c_str(), KOTO_ENT_CODE);
 
         if (origin_chat != 0 && origin_msg != 0 && api->c_edit_message) {
@@ -490,7 +535,8 @@ static int on_watch(koto_ctx* ctx, const koto_api* api) {
     if (is_conclusive) {
         api->c_reset(ctx);
         api->c_emoji(ctx, "❌", EMO_FAIL);
-        api->c_fmt(ctx, " Номер телефона не найден в результате поиска.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " Phone number not found in search results."
+                           : " Номер телефона не найден в результате поиска.", KOTO_ENT_BOLD);
 
         if (origin_chat != 0 && origin_msg != 0 && api->c_edit_message) {
             api->c_edit_message(ctx, origin_chat, origin_msg, 0);
@@ -512,14 +558,14 @@ static const koto_command COMMANDS[] = {
         "setdoxbot",
         &cmd_setdoxbot,
         KOTO_LEVEL_OWNER,
-        "Устанавливает вашего Dox-бота (1:1 как в dox.py).",
-        "<@username_бота>"
+        "[ru] Устанавливает вашего Dox-бота (1:1 как в dox.py). [en] Sets your Dox bot.",
+        "<@bot_username>"
     },
     {
         "dox",
         &cmd_dox,
         KOTO_LEVEL_OWNER,
-        "Ищет информацию о пользователе (1:1 как в dox.py).",
+        "[ru] Ищет информацию о пользователе (1:1 как в dox.py). [en] Searches for user info.",
         "[@user/ID]"
     }
 };
@@ -527,8 +573,8 @@ static const koto_command COMMANDS[] = {
 static const koto_module MODULE = {
     KOTO_MODULE_ABI,
     "dox",
-    "Интеграция с Dox-ботами: автовыбор Telegram и поиск номера (C++ ABI 3).",
-    "1.1.0",
+    "[ru] Интеграция с Dox-ботами: автовыбор Telegram и поиск номера (C++ ABI 3). [en] Dox-bot integration: auto-select Telegram and phone lookup (C++ ABI 3).",
+    "1.1.1",
     28,
     0,
     COMMANDS,

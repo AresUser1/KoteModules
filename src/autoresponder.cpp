@@ -125,6 +125,7 @@ static bool check_is_premium(koto_ctx* ctx, const koto_api* api) {
 // ── .pm ─────────────────────────────────────────────────────────────────────
 static void cmd_pm(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     bool is_premium = check_is_premium(ctx, api);
 
@@ -152,9 +153,9 @@ static void cmd_pm(koto_ctx* ctx, const koto_api* api) {
 
         api->c_reset(ctx);
         api->c_emoji(ctx, "🤖", ICON_BOT);
-        api->c_fmt(ctx, " Автоответчик: ", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " AutoResponder: " : " Автоответчик: ", KOTO_ENT_BOLD);
         api->c_emoji(ctx, state ? "✅" : "❌", state ? ICON_ON : ICON_OFF);
-        api->c_fmt(ctx, state ? " Включен" : " Выключен", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, state ? (en ? " Enabled" : " Включен") : (en ? " Disabled" : " Выключен"), KOTO_ENT_BOLD);
         send_result(ctx, api);
         return;
     }
@@ -164,7 +165,7 @@ static void cmd_pm(koto_ctx* ctx, const koto_api* api) {
         if (sub_arg.empty()) {
             api->c_reset(ctx);
             api->c_emoji(ctx, "⚠️", ICON_WARN);
-            api->c_fmt(ctx, " Укажите текст для автоответа!", KOTO_ENT_BOLD);
+            api->c_fmt(ctx, en ? " Specify text for auto-reply!" : " Укажите текст для автоответа!", KOTO_ENT_BOLD);
             send_result(ctx, api);
             return;
         }
@@ -172,7 +173,7 @@ static void cmd_pm(koto_ctx* ctx, const koto_api* api) {
 
         api->c_reset(ctx);
         api->c_emoji(ctx, "💾", ICON_SAVE);
-        api->c_fmt(ctx, " Обычный текст сохранен.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " Regular text saved." : " Обычный текст сохранен.", KOTO_ENT_BOLD);
         send_result(ctx, api);
         return;
     }
@@ -182,7 +183,7 @@ static void cmd_pm(koto_ctx* ctx, const koto_api* api) {
         if (sub_arg.empty()) {
             api->c_reset(ctx);
             api->c_emoji(ctx, "⚠️", ICON_WARN);
-            api->c_fmt(ctx, " Укажите текст для Premium автоответа!", KOTO_ENT_BOLD);
+            api->c_fmt(ctx, en ? " Specify text for Premium auto-reply!" : " Укажите текст для Premium автоответа!", KOTO_ENT_BOLD);
             send_result(ctx, api);
             return;
         }
@@ -190,7 +191,7 @@ static void cmd_pm(koto_ctx* ctx, const koto_api* api) {
 
         api->c_reset(ctx);
         api->c_emoji(ctx, "💎", ICON_PREM);
-        api->c_fmt(ctx, " Premium текст сохранен.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " Premium text saved." : " Premium текст сохранен.", KOTO_ENT_BOLD);
         send_result(ctx, api);
         return;
     }
@@ -201,12 +202,12 @@ static void cmd_pm(koto_ctx* ctx, const koto_api* api) {
             api->db_set(ctx, "working_hours", "Always");
             api->c_reset(ctx);
             api->c_emoji(ctx, "⏰", ICON_TIME);
-            api->c_fmt(ctx, " Режим: 24/7 (Always)", KOTO_ENT_BOLD);
+            api->c_fmt(ctx, en ? " Mode: 24/7 (Always)" : " Режим: 24/7 (Always)", KOTO_ENT_BOLD);
         } else {
             api->db_set(ctx, "working_hours", sub_arg.c_str());
             api->c_reset(ctx);
             api->c_emoji(ctx, "⏰", ICON_TIME);
-            api->c_fmt(ctx, (" Время работы: " + sub_arg).c_str(), KOTO_ENT_BOLD);
+            api->c_fmt(ctx, ((en ? " Working hours: " : " Время работы: ") + sub_arg).c_str(), KOTO_ENT_BOLD);
         }
         send_result(ctx, api);
         return;
@@ -220,7 +221,7 @@ static void cmd_pm(koto_ctx* ctx, const koto_api* api) {
 
         api->c_reset(ctx);
         api->c_emoji(ctx, "⏰", ICON_TIME);
-        api->c_fmt(ctx, (" Кулдаун установлен: " + std::to_string(cd_val) + "с").c_str(), KOTO_ENT_BOLD);
+        api->c_fmt(ctx, ((en ? " Cooldown set: " : " Кулдаун установлен: ") + std::to_string(cd_val) + (en ? "s" : "с")).c_str(), KOTO_ENT_BOLD);
         send_result(ctx, api);
         return;
     }
@@ -231,7 +232,7 @@ static void cmd_pm(koto_ctx* ctx, const koto_api* api) {
         if (sub_arg.empty()) {
             api->c_reset(ctx);
             api->c_emoji(ctx, "⚠️", ICON_WARN);
-            api->c_fmt(ctx, " Укажите путь к локальному файлу или ссылку на медиа: .pm pic <path/url>", KOTO_ENT_BOLD);
+            api->c_fmt(ctx, en ? " Specify a local file path or media URL: .pm pic <path/url>" : " Укажите путь к локальному файлу или ссылку на медиа: .pm pic <path/url>", KOTO_ENT_BOLD);
             send_result(ctx, api);
             return;
         }
@@ -239,7 +240,7 @@ static void cmd_pm(koto_ctx* ctx, const koto_api* api) {
 
         api->c_reset(ctx);
         api->c_emoji(ctx, "📸", ICON_PIC);
-        api->c_fmt(ctx, " Медиа прикреплено.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " Media attached." : " Медиа прикреплено.", KOTO_ENT_BOLD);
         send_result(ctx, api);
         return;
     }
@@ -248,7 +249,7 @@ static void cmd_pm(koto_ctx* ctx, const koto_api* api) {
 
         api->c_reset(ctx);
         api->c_emoji(ctx, "🗑", ICON_TRASH);
-        api->c_fmt(ctx, " Медиа удалено.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " Media removed." : " Медиа удалено.", KOTO_ENT_BOLD);
         send_result(ctx, api);
         return;
     }
@@ -265,7 +266,7 @@ static void cmd_pm(koto_ctx* ctx, const koto_api* api) {
 
         api->c_reset(ctx);
         api->c_emoji(ctx, b_state ? "🛡" : "❌", b_state ? ICON_BLOCK : ICON_OFF);
-        api->c_fmt(ctx, b_state ? " Авто-блокировка: ВКЛ" : " Авто-блокировка: ВЫКЛ", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, b_state ? (en ? " Auto-block: ON" : " Авто-блокировка: ВКЛ") : (en ? " Auto-block: OFF" : " Авто-блокировка: ВЫКЛ"), KOTO_ENT_BOLD);
         send_result(ctx, api);
         return;
     }
@@ -287,7 +288,7 @@ static void cmd_pm(koto_ctx* ctx, const koto_api* api) {
 
         api->c_reset(ctx);
         api->c_emoji(ctx, new_read ? "👁" : "👻", new_read ? ICON_READ : ICON_GHOST);
-        api->c_fmt(ctx, new_read ? " Режим чтения (сообщения помечаются прочитанными)" : " Режим Призрака (без отметки о прочтении)", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, new_read ? (en ? " Read mode (messages marked as read)" : " Режим чтения (сообщения помечаются прочитанными)") : (en ? " Ghost mode (messages stay unread)" : " Режим Призрака (без отметки о прочтении)"), KOTO_ENT_BOLD);
         send_result(ctx, api);
         return;
     }
@@ -335,34 +336,34 @@ static void cmd_pm(koto_ctx* ctx, const koto_api* api) {
     api->c_fmt(ctx, " AutoResponder Config\n\n", KOTO_ENT_BOLD);
 
     api->c_emoji(ctx, is_enabled ? "✅" : "❌", is_enabled ? ICON_ON : ICON_OFF);
-    api->c_fmt(ctx, is_enabled ? " Статус: ВКЛ\n" : " Статус: ВЫКЛ\n", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, is_enabled ? (en ? " Status: ON\n" : " Статус: ВКЛ\n") : (en ? " Status: OFF\n" : " Статус: ВЫКЛ\n"), KOTO_ENT_BOLD);
 
     api->c_emoji(ctx, is_premium ? "💎" : "🤖", is_premium ? ICON_PREM : ICON_BOT);
-    api->c_fmt(ctx, is_premium ? " Аккаунт: Premium\n\n" : " Аккаунт: Basic\n\n", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, is_premium ? (en ? " Account: Premium\n\n" : " Аккаунт: Premium\n\n") : (en ? " Account: Basic\n\n" : " Аккаунт: Basic\n\n"), KOTO_ENT_BOLD);
 
     api->c_fmt(ctx, (active_mode == "NORM" ? "✅ " : "◽️ "), KOTO_ENT_BOLD);
-    api->c_fmt(ctx, "Обычный текст:\n", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? "Regular text:\n" : "Обычный текст:\n", KOTO_ENT_BOLD);
     api->c_fmt(ctx, (preview(text_norm) + "\n\n").c_str(), KOTO_ENT_CODE);
 
     api->c_fmt(ctx, (active_mode == "PREM" ? "✅ " : "◽️ "), KOTO_ENT_BOLD);
     api->c_emoji(ctx, "💎", ICON_PREM);
-    api->c_fmt(ctx, " Premium текст:\n", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? " Premium text:\n" : " Premium текст:\n", KOTO_ENT_BOLD);
     api->c_fmt(ctx, (preview(text_prem) + "\n\n").c_str(), KOTO_ENT_CODE);
 
     api->c_emoji(ctx, has_media ? "📸" : "🗑", has_media ? ICON_PIC : ICON_TRASH);
-    api->c_fmt(ctx, has_media ? " Медиа: ЕСТЬ  " : " Медиа: НЕТ  ", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, has_media ? (en ? " Media: YES  " : " Медиа: ЕСТЬ  ") : (en ? " Media: NO  " : " Медиа: НЕТ  "), KOTO_ENT_BOLD);
 
     api->c_emoji(ctx, "⏰", ICON_TIME);
-    api->c_fmt(ctx, (" " + std::to_string(cooldown) + "с  ").c_str(), KOTO_ENT_BOLD);
+    api->c_fmt(ctx, (" " + std::to_string(cooldown) + (en ? "s  " : "с  ")).c_str(), KOTO_ENT_BOLD);
 
     api->c_emoji(ctx, is_block ? "🛡" : "❌", is_block ? ICON_BLOCK : ICON_OFF);
-    api->c_fmt(ctx, is_block ? " Блок: ДА  " : " Блок: НЕТ  ", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, is_block ? (en ? " Block: YES  " : " Блок: ДА  ") : (en ? " Block: NO  " : " Блок: НЕТ  "), KOTO_ENT_BOLD);
 
     api->c_emoji(ctx, is_read ? "👁" : "👻", is_read ? ICON_READ : ICON_GHOST);
-    api->c_fmt(ctx, is_read ? " Чтение: ДА\n" : " Чтение: НЕТ (Ghost)\n", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, is_read ? (en ? " Read: YES\n" : " Чтение: ДА\n") : (en ? " Read: NO (Ghost)\n" : " Чтение: НЕТ (Ghost)\n"), KOTO_ENT_BOLD);
 
     api->c_emoji(ctx, "⏰", ICON_TIME);
-    api->c_fmt(ctx, (" Время работы: " + hours).c_str(), KOTO_ENT_BOLD);
+    api->c_fmt(ctx, ((en ? " Working hours: " : " Время работы: ") + hours).c_str(), KOTO_ENT_BOLD);
 
     send_result(ctx, api);
 }
@@ -370,6 +371,7 @@ static void cmd_pm(koto_ctx* ctx, const koto_api* api) {
 // ── .pmignore ───────────────────────────────────────────────────────────────
 static void cmd_pmignore(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     long long cid = api->chat_id(ctx);
     auto ignored = load_ignored_chats(ctx, api);
@@ -386,7 +388,7 @@ static void cmd_pmignore(koto_ctx* ctx, const koto_api* api) {
 
     api->c_reset(ctx);
     api->c_emoji(ctx, added ? "✅" : "🗑", added ? ICON_ON : ICON_TRASH);
-    api->c_fmt(ctx, added ? " Чат добавлен в игнор-лист автоответчика." : " Чат удален из игнор-листа автоответчика.", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, added ? (en ? " Chat added to AutoResponder ignore list." : " Чат добавлен в игнор-лист автоответчика.") : (en ? " Chat removed from AutoResponder ignore list." : " Чат удален из игнор-листа автоответчика."), KOTO_ENT_BOLD);
     send_result(ctx, api);
 }
 
@@ -475,35 +477,35 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
 static const koto_setting_field SETTINGS[] = {
     {
         "enabled",
-        "Включить автоответчик",
+        "[ru] Включить автоответчик [en] Enable auto-responder",
         KOTO_FIELD_BOOL,
         "false",
         nullptr
     },
     {
         "cooldown",
-        "Кулдаун между ответами (секунды)",
+        "[ru] Кулдаун между ответами (секунды) [en] Cooldown between replies (seconds)",
         KOTO_FIELD_INT,
         "300",
         nullptr
     },
     {
         "working_hours",
-        "Часы работы (Always или HH:MM-HH:MM)",
+        "[ru] Часы работы (Always или HH:MM-HH:MM) [en] Working hours (Always or HH:MM-HH:MM)",
         KOTO_FIELD_STR,
         "Always",
         nullptr
     },
     {
         "action_block",
-        "Блокировать отправителя после ответа",
+        "[ru] Блокировать отправителя после ответа [en] Block sender after reply",
         KOTO_FIELD_BOOL,
         "false",
         nullptr
     },
     {
         "action_read",
-        "Помечать входящие сообщения прочитанными",
+        "[ru] Помечать входящие сообщения прочитанными [en] Mark incoming messages as read",
         KOTO_FIELD_BOOL,
         "true",
         nullptr
@@ -515,14 +517,14 @@ static const koto_command COMMANDS[] = {
         "pm",
         &cmd_pm,
         KOTO_LEVEL_TRUSTED,
-        "Главная панель настройки автоответчика в ЛС.",
+        "[ru] Главная панель настройки автоответчика в ЛС. [en] Main PM auto-responder configuration panel.",
         "[on|off|text|premtext|time|pic|nopic|cd|block|read|ghost|stats]"
     },
     {
         "pmignore",
         &cmd_pmignore,
         KOTO_LEVEL_TRUSTED,
-        "Добавить или удалить текущий чат из игнор-листа автоответчика.",
+        "[ru] Добавить или удалить текущий чат из игнор-листа автоответчика. [en] Add or remove the current chat from the auto-responder ignore list.",
         nullptr
     }
 };
@@ -530,7 +532,7 @@ static const koto_command COMMANDS[] = {
 static const koto_module MODULE = {
     KOTO_MODULE_ABI,
     "autoresponder",
-    "Продвинутый автоответчик для ЛС с Rich Text, медиа и кулдауном (C++ ABI 3).",
+    "[ru] Продвинутый автоответчик для ЛС с Rich Text, медиа и кулдауном (C++ ABI 3). [en] Advanced PM auto-responder with Rich Text, media, and cooldown (C++ ABI 3).",
     "2.5.0", 60,
     0,
     COMMANDS,

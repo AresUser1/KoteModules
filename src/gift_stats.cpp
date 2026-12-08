@@ -47,7 +47,8 @@ static std::string format_stars_num(double val) {
 }
 
 static std::string resolve_display_name(koto_ctx* ctx, const koto_api* api, long long uid, const std::string& fallback) {
-    if (uid == 0) return fallback.empty() ? "пользователь" : fallback;
+    bool en = koto_is_lang_en(ctx, api) != 0;
+    if (uid == 0) return fallback.empty() ? (en ? "user" : "пользователь") : fallback;
     char buf[256] = {0};
     if (api->user_first_name) {
         int n = api->user_first_name(ctx, uid, buf, sizeof(buf) - 1);
@@ -65,10 +66,11 @@ static std::string resolve_display_name(koto_ctx* ctx, const koto_api* api, long
 }
 
 static void cmd_giftstat(koto_ctx* ctx, const koto_api* api) {
+    bool en = koto_is_lang_en(ctx, api) != 0;
     if (!koto::services::available(ctx, api, 112)) {
         api->c_reset(ctx);
         api->c_emoji(ctx, "\xE2\x9D\x8C", 5980869107891838347LL);
-        api->c_text(ctx, " Требуется обновление приложения Kotogram (Host >= 112) для работы GiftStats.");
+        api->c_text(ctx, en ? " Kotogram update (Host >= 112) is required for GiftStats." : " Требуется обновление приложения Kotogram (Host >= 112) для работы GiftStats.");
         reply_or_edit(ctx, api);
         return;
     }
@@ -76,7 +78,7 @@ static void cmd_giftstat(koto_ctx* ctx, const koto_api* api) {
     // Моментальный статус
     api->c_reset(ctx);
     api->c_emoji(ctx, "\xF0\x9F\x94\xB4", 5328311576736833844LL);
-    api->c_text(ctx, " Получаю статистику подарков...");
+    api->c_text(ctx, en ? " Fetching gift statistics..." : " Получаю статистику подарков...");
     reply_or_edit(ctx, api);
 
     const char* raw_args = api->cmd_args ? api->cmd_args(ctx) : nullptr;
@@ -121,7 +123,7 @@ static void cmd_giftstat(koto_ctx* ctx, const koto_api* api) {
             int n = api->get_me_name(ctx, mbuf, sizeof(mbuf) - 1);
             if (n > 0) { mbuf[n] = '\0'; display_name = trim(mbuf); }
         }
-        if (display_name.empty()) display_name = resolve_display_name(ctx, api, me_id, "вы");
+        if (display_name.empty()) display_name = resolve_display_name(ctx, api, me_id, en ? "you" : "вы");
     }
 
     // Собираем все сохранённые подарки постранично
@@ -142,7 +144,9 @@ static void cmd_giftstat(koto_ctx* ctx, const koto_api* api) {
         if (!res.is_object() || !res.value("ok", false)) {
             if (page == 0) {
                 api_ok = false;
-                err_msg = res.is_object() ? res.value("error", "не удалось получить подарки") : "некорректный ответ";
+                err_msg = res.is_object()
+                    ? res.value("error", en ? "failed to fetch gifts" : "не удалось получить подарки")
+                    : (en ? "invalid response" : "некорректный ответ");
             }
             break;
         }
@@ -159,7 +163,7 @@ static void cmd_giftstat(koto_ctx* ctx, const koto_api* api) {
     if (!api_ok) {
         api->c_reset(ctx);
         api->c_emoji(ctx, "\xE2\x9D\x8C", 5980869107891838347LL);
-        api->c_text(ctx, (" Ошибка при получении данных: " + err_msg).c_str());
+        api->c_text(ctx, ((en ? " Error fetching data: " : " Ошибка при получении данных: ") + err_msg).c_str());
         reply_or_edit(ctx, api);
         return;
     }
@@ -167,7 +171,7 @@ static void cmd_giftstat(koto_ctx* ctx, const koto_api* api) {
     if (all_gifts.empty()) {
         api->c_reset(ctx);
         api->c_emoji(ctx, "\xE2\x9D\x8C", 5980869107891838347LL);
-        api->c_text(ctx, (" У пользователя " + display_name + " нет подарков.").c_str());
+        api->c_text(ctx, (en ? (" User " + display_name + " has no gifts.") : (" У пользователя " + display_name + " нет подарков.")).c_str());
         reply_or_edit(ctx, api);
         return;
     }
@@ -224,9 +228,9 @@ static void cmd_giftstat(koto_ctx* ctx, const koto_api* api) {
 
     std::string nft_value_str;
     if (nft == 0) {
-        nft_value_str = "нету NFT";
+        nft_value_str = en ? "no NFTs" : "нету NFT";
     } else if (nft_totals.empty()) {
-        nft_value_str = "нету данных о ценах";
+        nft_value_str = en ? "no price data" : "нету данных о ценах";
     } else {
         for (const auto& kv : nft_totals) {
             if (!nft_value_str.empty()) nft_value_str += ", ";
@@ -240,56 +244,56 @@ static void cmd_giftstat(koto_ctx* ctx, const koto_api* api) {
     api->c_reset(ctx);
     api->c_emoji(ctx, "\xF0\x9F\x8E\x81", 6037175527846975726LL);
     api->c_text(ctx, " ");
-    api->c_fmt(ctx, ("Статистика подарков " + display_name).c_str(), KOTO_ENT_BOLD);
+    api->c_fmt(ctx, ((en ? "Gift stats for " : "Статистика подарков ") + display_name).c_str(), KOTO_ENT_BOLD);
     api->c_text(ctx, ":\n");
 
     api->c_text(ctx, "\xE2\x80\xA2 ");
     api->c_emoji(ctx, "\xE2\x84\xB9\xEF\xB8\x8F", 6028435952299413210LL);
-    api->c_text(ctx, (" Всего подарков: " + std::to_string(total) + "\n").c_str());
+    api->c_text(ctx, ((en ? " Total gifts: " : " Всего подарков: ") + std::to_string(total) + "\n").c_str());
 
     api->c_text(ctx, "\xE2\x80\xA2 ");
     api->c_emoji(ctx, "\xF0\x9F\x96\x8C", 6050847684355428245LL);
-    api->c_text(ctx, (" Обычных подарков: " + std::to_string(regular) + "\n").c_str());
+    api->c_text(ctx, ((en ? " Regular gifts: " : " Обычных подарков: ") + std::to_string(regular) + "\n").c_str());
 
     api->c_text(ctx, "\xE2\x80\xA2 ");
     api->c_emoji(ctx, "\xF0\x9F\x96\x8C", 5811925731785052842LL);
-    api->c_text(ctx, (" Лимитированных: " + std::to_string(limited) + "\n").c_str());
+    api->c_text(ctx, ((en ? " Limited: " : " Лимитированных: ") + std::to_string(limited) + "\n").c_str());
 
     api->c_text(ctx, "\xE2\x80\xA2 ");
     api->c_emoji(ctx, "\xF0\x9F\x8F\xB7", 5890727932011223292LL);
-    api->c_text(ctx, (" Самый дорогой обычный: " + (max_regular > 0 ? std::to_string(max_regular) : std::string("нету")) + " ").c_str());
+    api->c_text(ctx, ((en ? " Most expensive regular: " : " Самый дорогой обычный: ") + (max_regular > 0 ? std::to_string(max_regular) : std::string(en ? "none" : "нету")) + " ").c_str());
     api->c_emoji(ctx, "\xE2\xAD\x90\xEF\xB8\x8F", 5924870095925942277LL);
     api->c_text(ctx, "\n");
 
     api->c_text(ctx, "\xE2\x80\xA2 ");
     api->c_emoji(ctx, "\xF0\x9F\x8F\xB7", 5890883384057533697LL);
-    api->c_text(ctx, (" Самый дорогой\n   лимитированный: " + (max_limited > 0 ? std::to_string(max_limited) : std::string("нету")) + " ").c_str());
+    api->c_text(ctx, ((en ? " Most expensive\n   limited: " : " Самый дорогой\n   лимитированный: ") + (max_limited > 0 ? std::to_string(max_limited) : std::string(en ? "none" : "нету")) + " ").c_str());
     api->c_emoji(ctx, "\xE2\xAD\x90\xEF\xB8\x8F", 5924870095925942277LL);
     api->c_text(ctx, "\n");
 
     api->c_text(ctx, "\xE2\x80\xA2 ");
     api->c_emoji(ctx, "\xE2\x9C\xA8", 5890925363067886150LL);
-    api->c_text(ctx, (" NFT подарков: " + std::to_string(nft) + "\n").c_str());
+    api->c_text(ctx, ((en ? " NFT gifts: " : " NFT подарков: ") + std::to_string(nft) + "\n").c_str());
 
     if (is_self) {
         api->c_text(ctx, "\xE2\x80\xA2 ");
         api->c_emoji(ctx, "\xF0\x9F\x91\x81", 6037243349675544634LL);
-        api->c_text(ctx, (" Скрытых: " + std::to_string(hidden) + "\n").c_str());
+        api->c_text(ctx, ((en ? " Hidden: " : " Скрытых: ") + std::to_string(hidden) + "\n").c_str());
 
         api->c_text(ctx, "\xE2\x80\xA2 ");
         api->c_emoji(ctx, "\xF0\x9F\x91\x81", 6037397706505195857LL);
-        api->c_text(ctx, (" Открытых: " + std::to_string(visible) + "\n").c_str());
+        api->c_text(ctx, ((en ? " Visible: " : " Открытых: ") + std::to_string(visible) + "\n").c_str());
     }
 
     api->c_text(ctx, "\xE2\x80\xA2 ");
     api->c_emoji(ctx, "\xF0\x9F\x91\xA5", 5879905000972358125LL);
-    api->c_text(ctx, (" Общая стоимость подарков\n   за звезды: " + std::to_string(total_stars) + " ").c_str());
+    api->c_text(ctx, ((en ? " Total value of gifts\n   in Stars: " : " Общая стоимость подарков\n   за звезды: ") + std::to_string(total_stars) + " ").c_str());
     api->c_emoji(ctx, "\xE2\xAD\x90\xEF\xB8\x8F", 5924870095925942277LL);
     api->c_text(ctx, "\n");
 
     api->c_text(ctx, "\xE2\x80\xA2 ");
     api->c_emoji(ctx, "\xF0\x9F\x92\x8E", 5891105528356018797LL);
-    api->c_text(ctx, (" Общая стоимость NFT: " + nft_value_str).c_str());
+    api->c_text(ctx, ((en ? " Total NFT value: " : " Общая стоимость NFT: ") + nft_value_str).c_str());
 
     if (is_self) {
         std::string sres = koto::services::stars_summary(ctx, api, 30);
@@ -299,15 +303,15 @@ static void cmd_giftstat(koto_ctx* ctx, const koto_api* api) {
             double sent = sj.value("sent", 0.0);
             double received = sj.value("received", 0.0);
             bool has_bal = sj.value("has_balance", false);
-            std::string bal_str = has_bal ? format_stars_num(sj.value("balance", 0.0)) : "н/д";
+            std::string bal_str = has_bal ? format_stars_num(sj.value("balance", 0.0)) : (en ? "n/a" : "н/д");
 
             api->c_text(ctx, "\n\n");
             api->c_emoji(ctx, "\xF0\x9F\x92\xB0", 5444860552310457690LL);
-            api->c_fmt(ctx, " Количество транзакций:", KOTO_ENT_BOLD);
+            api->c_fmt(ctx, en ? " Transactions:" : " Количество транзакций:", KOTO_ENT_BOLD);
             api->c_text(ctx, (" " + std::to_string(total_tx) + "\n").c_str());
-            api->c_text(ctx, ("\xE2\x94\x9C Звезд отправлено: " + format_stars_num(sent) + "\n").c_str());
-            api->c_text(ctx, ("\xE2\x94\x94 Звезд получено: " + format_stars_num(received) + "\n").c_str());
-            api->c_fmt(ctx, "Баланс сейчас:", KOTO_ENT_BOLD);
+            api->c_text(ctx, ((en ? "\xE2\x94\x9C Stars sent: " : "\xE2\x94\x9C Звезд отправлено: ") + format_stars_num(sent) + "\n").c_str());
+            api->c_text(ctx, ((en ? "\xE2\x94\x94 Stars received: " : "\xE2\x94\x94 Звезд получено: ") + format_stars_num(received) + "\n").c_str());
+            api->c_fmt(ctx, en ? "Current balance:" : "Баланс сейчас:", KOTO_ENT_BOLD);
             api->c_text(ctx, (" " + bal_str).c_str());
         }
     }

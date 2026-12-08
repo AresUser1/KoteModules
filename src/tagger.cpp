@@ -642,6 +642,30 @@ static std::string get_tag_display_name(koto_ctx* ctx, const koto_api* api, long
 
 
 // ── Проверка, является ли пользователь ботом (MTProto флаг is_bot) ───────────
+static bool is_user_deleted(koto_ctx* ctx, const koto_api* api, long long uid) {
+    if (uid <= 0) return true;
+    if (api->user_full_json) {
+        char buf[2048] = {0};
+        int len = api->user_full_json(ctx, uid, buf, sizeof(buf) - 1);
+        if (len > 0) {
+            buf[len] = '\0';
+            std::string j(buf);
+            if (j.find("\"deleted\":true") != std::string::npos ||
+                j.find("\"deleted\": true") != std::string::npos) {
+                return true;
+            }
+        }
+    }
+    char dn_buf[128] = {0};
+    if (api->user_name && api->user_name(ctx, uid, dn_buf, sizeof(dn_buf)) > 0 && dn_buf[0]) {
+        std::string dn = trim(dn_buf);
+        if (dn == "Deleted Account" || dn == "Удалённый аккаунт" || dn == "Удаленный аккаунт") {
+            return true;
+        }
+    }
+    return false;
+}
+
 static bool is_user_bot(koto_ctx* ctx, const koto_api* api, long long uid) {
     if (uid <= 0) return false;
 
@@ -897,6 +921,8 @@ static std::vector<long long> collect_tag_targets(koto_ctx* ctx, const koto_api*
 
                             if (rmode == "exclude" && reply_uids.find(uid) != reply_uids.end()) continue;
 
+                            if (is_user_deleted(ctx, api, uid)) continue;
+
                             if (!config.tag_bots && (bot_ids.find(uid) != bot_ids.end() || is_user_bot(ctx, api, uid))) continue;
 
                             if (!config.tag_admins && admin_ids.find(uid) != admin_ids.end()) continue;
@@ -959,6 +985,10 @@ static std::vector<long long> collect_tag_targets(koto_ctx* ctx, const koto_api*
 
                                     // Пропускаем исключенных
 
+                                } else if (is_user_deleted(ctx, api, uid)) {
+
+                                    // Пропускаем удалённые аккаунты!
+
                                 } else if (!config.tag_bots && (bot_ids.find(uid) != bot_ids.end() || is_user_bot(ctx, api, uid))) {
 
                                     // Пропускаем ботов!
@@ -991,16 +1021,16 @@ static std::vector<long long> collect_tag_targets(koto_ctx* ctx, const koto_api*
 
 
 
-    // Финальная фильтрация ботов (если выключено tag_bots)
-    if (!config.tag_bots && !users.empty()) {
+    // Финальная фильтрация удалённых аккаунтов и ботов (один проход — в т.ч. для режима include/admins)
+    if (!users.empty()) {
         std::vector<long long> filtered;
+        filtered.reserve(users.size());
         for (long long uid : users) {
-            bool is_bot = (bot_ids.find(uid) != bot_ids.end()) || is_user_bot(ctx, api, uid);
-            if (!is_bot) {
-                filtered.push_back(uid);
-            }
+            if (is_user_deleted(ctx, api, uid)) continue;
+            if (!config.tag_bots && (bot_ids.find(uid) != bot_ids.end() || is_user_bot(ctx, api, uid))) continue;
+            filtered.push_back(uid);
         }
-        users = filtered;
+        users = std::move(filtered);
     }
 
     // Финальная фильтрация админов (если выключено tag_admins)
@@ -1081,6 +1111,8 @@ static std::vector<long long> collect_tag_targets(koto_ctx* ctx, const koto_api*
 
 static void build_settings_panel(koto_ctx* ctx, const koto_api* api) {
 
+    bool en = koto_is_lang_en(ctx, api) != 0;
+
     auto config = get_config(ctx, api);
 
 
@@ -1099,7 +1131,7 @@ static void build_settings_panel(koto_ctx* ctx, const koto_api* api) {
 
     std::string rmode_icon;
 
-    if (config.reply_mode == "off") rmode_icon = "🚫 Выкл";
+    if (config.reply_mode == "off") rmode_icon = en ? "🚫 Off" : "🚫 Выкл";
 
     else if (config.reply_mode == "include") rmode_icon = "🎯 Include";
 
@@ -1109,11 +1141,11 @@ static void build_settings_panel(koto_ctx* ctx, const koto_api* api) {
 
 
 
-    std::string pos_icon = (config.position == "before") ? "Текст сверху" : "Текст снизу";
+    std::string pos_icon = (config.position == "before") ? (en ? "Text on top" : "Текст сверху") : (en ? "Text on bottom" : "Текст снизу");
 
-    std::string adm_icon = config.tag_admins ? "✅ Вкл" : "❌ Выкл";
+    std::string adm_icon = config.tag_admins ? (en ? "✅ On" : "✅ Вкл") : (en ? "❌ Off" : "❌ Выкл");
 
-    std::string bots_icon = config.tag_bots ? "✅ Вкл" : "❌ Выкл";
+    std::string bots_icon = config.tag_bots ? (en ? "✅ On" : "✅ Вкл") : (en ? "❌ Off" : "❌ Выкл");
 
 
 
@@ -1121,59 +1153,59 @@ static void build_settings_panel(koto_ctx* ctx, const koto_api* api) {
 
     api->c_emoji(ctx, "🏷️", EMOJI_TAG);
 
-    api->c_fmt(ctx, " Настройки Теггера\n\n", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? " Tagger Settings\n\n" : " Настройки Теггера\n\n", KOTO_ENT_BOLD);
 
 
 
     api->c_emoji(ctx, "⏱️", EMOJI_DELAY);
 
-    api->c_text(ctx, (" Задержка: " + delay_str + " сек.\n").c_str());
+    api->c_text(ctx, ((en ? " Delay: " : " Задержка: ") + delay_str + (en ? " sec.\n" : " сек.\n")).c_str());
 
 
 
     api->c_emoji(ctx, "👥", EMOJI_USERS);
 
-    api->c_text(ctx, (" Юзеров за раз: " + users_str + " чел.\n").c_str());
+    api->c_text(ctx, ((en ? " Users per batch: " : " Юзеров за раз: ") + users_str + (en ? " users\n" : " чел.\n")).c_str());
 
 
 
     api->c_emoji(ctx, "🏆", EMOJI_PRIORITY);
 
-    api->c_text(ctx, (" Имя: " + config.priority + "\n").c_str());
+    api->c_text(ctx, ((en ? " Name: " : " Имя: ") + config.priority + "\n").c_str());
 
 
 
     api->c_emoji(ctx, "📍", EMOJI_POSITION);
 
-    api->c_text(ctx, (" Позиция тегов: " + pos_icon + "\n").c_str());
+    api->c_text(ctx, ((en ? " Tag position: " : " Позиция тегов: ") + pos_icon + "\n").c_str());
 
 
 
     api->c_emoji(ctx, "👮", EMOJI_ADMINS);
 
-    api->c_text(ctx, (" Тегать админов: " + adm_icon + "\n").c_str());
+    api->c_text(ctx, ((en ? " Tag admins: " : " Тегать админов: ") + adm_icon + "\n").c_str());
 
 
 
     api->c_emoji(ctx, "🤖", EMOJI_TAG);
 
-    api->c_text(ctx, (" Тегать ботов: " + bots_icon + "\n").c_str());
+    api->c_text(ctx, ((en ? " Tag bots: " : " Тегать ботов: ") + bots_icon + "\n").c_str());
 
 
 
     api->c_emoji(ctx, "↩️", EMOJI_REPLY);
 
-    api->c_text(ctx, (" Режим ответа: " + rmode_icon + "\n\n").c_str());
+    api->c_text(ctx, ((en ? " Reply mode: " : " Режим ответа: ") + rmode_icon + "\n\n").c_str());
 
 
 
-    api->c_fmt(ctx, "ℹ️ Справка по режимам ответа:\n", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? "ℹ️ Reply modes help:\n" : "ℹ️ Справка по режимам ответа:\n", KOTO_ENT_BOLD);
 
-    api->c_text(ctx, "• Include: тегает только упомянутых в реплае\n");
+    api->c_text(ctx, en ? "• Include: tag only users mentioned in the reply\n" : "• Include: тегает только упомянутых в реплае\n");
 
-    api->c_text(ctx, "• Exclude: тегает всех кроме упомянутых в реплае\n");
+    api->c_text(ctx, en ? "• Exclude: tag everyone except users mentioned in the reply\n" : "• Exclude: тегает всех кроме упомянутых в реплае\n");
 
-    api->c_text(ctx, "• Выкл: тегает всех независимо от реплая\n");
+    api->c_text(ctx, en ? "• Off: tag everyone regardless of the reply\n" : "• Выкл: тегает всех независимо от реплая\n");
 
 
 
@@ -1181,9 +1213,9 @@ static void build_settings_panel(koto_ctx* ctx, const koto_api* api) {
 
     if (api->c_button_ex) {
 
-        api->c_button_ex(ctx, "⏱️ Задержка", "ts_set_delay", 1, KOTO_BTN_PRIMARY, 0);
+        api->c_button_ex(ctx, en ? "⏱️ Delay" : "⏱️ Задержка", "ts_set_delay", 1, KOTO_BTN_PRIMARY, 0);
 
-        api->c_button_ex(ctx, "👥 Кол-во", "ts_set_users", 0, KOTO_BTN_PRIMARY, 0);
+        api->c_button_ex(ctx, en ? "👥 Count" : "👥 Кол-во", "ts_set_users", 0, KOTO_BTN_PRIMARY, 0);
 
 
 
@@ -1201,17 +1233,17 @@ static void build_settings_panel(koto_ctx* ctx, const koto_api* api) {
 
         api->c_button_ex(ctx, ("↩️ " + rmode_icon).c_str(), "ts_toggle_reply", 1, (config.reply_mode != "off") ? KOTO_BTN_PRIMARY : KOTO_BTN_DEFAULT, 0);
 
-        api->c_button_ex(ctx, "🔄 Обновить", "ts_back", 0, KOTO_BTN_DEFAULT, 0);
+        api->c_button_ex(ctx, en ? "🔄 Refresh" : "🔄 Обновить", "ts_back", 0, KOTO_BTN_DEFAULT, 0);
 
 
 
-        api->c_button_ex(ctx, "❌ Закрыть", "close_panel", 1, KOTO_BTN_DANGER, 0);
+        api->c_button_ex(ctx, en ? "❌ Close" : "❌ Закрыть", "close_panel", 1, KOTO_BTN_DANGER, 0);
 
     } else {
 
-        api->c_button(ctx, "⏱️ Задержка", "ts_set_delay", 1);
+        api->c_button(ctx, en ? "⏱️ Delay" : "⏱️ Задержка", "ts_set_delay", 1);
 
-        api->c_button(ctx, "👥 Кол-во", "ts_set_users", 0);
+        api->c_button(ctx, en ? "👥 Count" : "👥 Кол-во", "ts_set_users", 0);
 
         api->c_button(ctx, ("🏆 " + config.priority).c_str(), "ts_toggle_priority", 1);
 
@@ -1223,9 +1255,9 @@ static void build_settings_panel(koto_ctx* ctx, const koto_api* api) {
 
         api->c_button(ctx, ("↩️ " + rmode_icon).c_str(), "ts_toggle_reply", 1);
 
-        api->c_button(ctx, "🔄 Обновить", "ts_back", 0);
+        api->c_button(ctx, en ? "🔄 Refresh" : "🔄 Обновить", "ts_back", 0);
 
-        api->c_button(ctx, "❌ Закрыть", "close_panel", 1);
+        api->c_button(ctx, en ? "❌ Close" : "❌ Закрыть", "close_panel", 1);
 
     }
 
@@ -1237,13 +1269,15 @@ static void build_settings_panel(koto_ctx* ctx, const koto_api* api) {
 
 static void execute_tagging(koto_ctx* ctx, const koto_api* api, long long target_chat_id, const std::string& mode, int random_limit, const std::string& template_text, const std::string& force_reply_mode, bool force_id) {
 
+    bool en = koto_is_lang_en(ctx, api) != 0;
+
     if (g_active_tag_chats.find(target_chat_id) != g_active_tag_chats.end()) {
 
         api->c_reset(ctx);
 
         api->c_emoji(ctx, "🛑", EMOJI_STOP);
 
-        api->c_fmt(ctx, (" Тег в чате " + std::to_string(target_chat_id) + " уже запущен. Остановить: .stoptag").c_str(), KOTO_ENT_BOLD);
+        api->c_fmt(ctx, ((en ? " Tagging in chat " : " Тег в чате ") + std::to_string(target_chat_id) + (en ? " is already running. Stop: .stoptag" : " уже запущен. Остановить: .stoptag")).c_str(), KOTO_ENT_BOLD);
 
         send_result(ctx, api);
 
@@ -1261,7 +1295,7 @@ static void execute_tagging(koto_ctx* ctx, const koto_api* api, long long target
 
         api->c_emoji(ctx, "❌", EMOJI_ERROR);
 
-        api->c_fmt(ctx, " Нет пользователей для тега (чат пуст или все в вайтлисте).", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " No users to tag (chat is empty or everyone is whitelisted)." : " Нет пользователей для тега (чат пуст или все в вайтлисте).", KOTO_ENT_BOLD);
 
         send_result(ctx, api);
 
@@ -1776,13 +1810,15 @@ static void cmd_stoptag(koto_ctx* ctx, const koto_api* api) {
 
 
 
+    bool en = koto_is_lang_en(ctx, api) != 0;
+
     if (g_active_tag_chats.find(target) == g_active_tag_chats.end()) {
 
         api->c_reset(ctx);
 
         api->c_emoji(ctx, "❌", EMOJI_ERROR);
 
-        api->c_fmt(ctx, (" В чате " + std::to_string(target) + " тег не запущен.").c_str(), KOTO_ENT_BOLD);
+        api->c_fmt(ctx, ((en ? " Tagging is not running in chat " : " В чате ") + std::to_string(target) + (en ? "." : " тег не запущен.")).c_str(), KOTO_ENT_BOLD);
 
         send_result(ctx, api);
 
@@ -1798,7 +1834,7 @@ static void cmd_stoptag(koto_ctx* ctx, const koto_api* api) {
 
     api->c_emoji(ctx, "🛑", EMOJI_STOP);
 
-    api->c_fmt(ctx, (" Тегирование остановлено (" + std::to_string(target) + ")!").c_str(), KOTO_ENT_BOLD);
+    api->c_fmt(ctx, ((en ? " Tagging stopped (" : " Тегирование остановлено (") + std::to_string(target) + ")!").c_str(), KOTO_ENT_BOLD);
 
     send_result(ctx, api);
 
@@ -1876,11 +1912,13 @@ static void cmd_cleartag(koto_ctx* ctx, const koto_api* api) {
 
 
 
+    bool en = koto_is_lang_en(ctx, api) != 0;
+
     api->c_reset(ctx);
 
     api->c_emoji(ctx, "✅", EMOJI_SUCCESS);
 
-    api->c_fmt(ctx, (" Удалено сообщений с тегами: " + std::to_string(count)).c_str(), KOTO_ENT_BOLD);
+    api->c_fmt(ctx, ((en ? " Deleted tag messages: " : " Удалено сообщений с тегами: ") + std::to_string(count)).c_str(), KOTO_ENT_BOLD);
 
     send_result(ctx, api);
 
@@ -1894,6 +1932,8 @@ static void cmd_tagdelay(koto_ctx* ctx, const koto_api* api) {
 
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
 
+    bool en = koto_is_lang_en(ctx, api) != 0;
+
 
 
     const char* raw = api->cmd_args(ctx);
@@ -1906,7 +1946,7 @@ static void cmd_tagdelay(koto_ctx* ctx, const koto_api* api) {
 
         api->c_emoji(ctx, "❌", EMOJI_ERROR);
 
-        api->c_fmt(ctx, " Укажите задержку в секундах: .tagdelay <min> [max]", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " Specify delay in seconds: .tagdelay <min> [max]" : " Укажите задержку в секундах: .tagdelay <min> [max]", KOTO_ENT_BOLD);
 
         send_result(ctx, api);
 
@@ -1940,7 +1980,7 @@ static void cmd_tagdelay(koto_ctx* ctx, const koto_api* api) {
 
     api->c_emoji(ctx, "⏱️", EMOJI_DELAY);
 
-    api->c_fmt(ctx, (" Задержка установлена: " + std::to_string(config.delay_min) + "-" + std::to_string(config.delay_max) + " сек.").c_str(), KOTO_ENT_BOLD);
+    api->c_fmt(ctx, ((en ? " Delay set: " : " Задержка установлена: ") + std::to_string(config.delay_min) + "-" + std::to_string(config.delay_max) + (en ? " sec." : " сек.")).c_str(), KOTO_ENT_BOLD);
 
     send_result(ctx, api);
 
@@ -1954,6 +1994,8 @@ static void cmd_tagusers(koto_ctx* ctx, const koto_api* api) {
 
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
 
+    bool en = koto_is_lang_en(ctx, api) != 0;
+
 
 
     const char* raw = api->cmd_args(ctx);
@@ -1966,7 +2008,7 @@ static void cmd_tagusers(koto_ctx* ctx, const koto_api* api) {
 
         api->c_emoji(ctx, "❌", EMOJI_ERROR);
 
-        api->c_fmt(ctx, " Укажите количество: .tagusers <min> [max]", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " Specify count: .tagusers <min> [max]" : " Укажите количество: .tagusers <min> [max]", KOTO_ENT_BOLD);
 
         send_result(ctx, api);
 
@@ -2000,7 +2042,7 @@ static void cmd_tagusers(koto_ctx* ctx, const koto_api* api) {
 
     api->c_emoji(ctx, "👥", EMOJI_USERS);
 
-    api->c_fmt(ctx, (" Юзеров за раз: " + std::to_string(config.chunk_min) + "-" + std::to_string(config.chunk_max)).c_str(), KOTO_ENT_BOLD);
+    api->c_fmt(ctx, ((en ? " Users per batch: " : " Юзеров за раз: ") + std::to_string(config.chunk_min) + "-" + std::to_string(config.chunk_max)).c_str(), KOTO_ENT_BOLD);
 
     send_result(ctx, api);
 
@@ -2013,6 +2055,8 @@ static void cmd_tagusers(koto_ctx* ctx, const koto_api* api) {
 static void cmd_add(koto_ctx* ctx, const koto_api* api) {
 
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
 
 
@@ -2050,7 +2094,7 @@ static void cmd_add(koto_ctx* ctx, const koto_api* api) {
 
         api->c_emoji(ctx, "❌", EMOJI_ERROR);
 
-        api->c_fmt(ctx, " Пользователь не найден.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " User not found." : " Пользователь не найден.", KOTO_ENT_BOLD);
 
         send_result(ctx, api);
 
@@ -2072,7 +2116,7 @@ static void cmd_add(koto_ctx* ctx, const koto_api* api) {
 
     api->c_emoji(ctx, "✅", EMOJI_SUCCESS);
 
-    api->c_fmt(ctx, (" Пользователь " + std::to_string(target) + " добавлен в вайтлист.").c_str(), KOTO_ENT_BOLD);
+    api->c_fmt(ctx, ((en ? " User " : " Пользователь ") + std::to_string(target) + (en ? " added to whitelist." : " добавлен в вайтлист.")).c_str(), KOTO_ENT_BOLD);
 
     send_result(ctx, api);
 
@@ -2083,6 +2127,8 @@ static void cmd_add(koto_ctx* ctx, const koto_api* api) {
 static void cmd_remove(koto_ctx* ctx, const koto_api* api) {
 
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
 
 
@@ -2120,7 +2166,7 @@ static void cmd_remove(koto_ctx* ctx, const koto_api* api) {
 
         api->c_emoji(ctx, "❌", EMOJI_ERROR);
 
-        api->c_fmt(ctx, " Пользователь не найден.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " User not found." : " Пользователь не найден.", KOTO_ENT_BOLD);
 
         send_result(ctx, api);
 
@@ -2142,7 +2188,7 @@ static void cmd_remove(koto_ctx* ctx, const koto_api* api) {
 
     api->c_emoji(ctx, "✅", EMOJI_SUCCESS);
 
-    api->c_fmt(ctx, (" Пользователь " + std::to_string(target) + " убран из вайтлиста.").c_str(), KOTO_ENT_BOLD);
+    api->c_fmt(ctx, ((en ? " User " : " Пользователь ") + std::to_string(target) + (en ? " removed from whitelist." : " убран из вайтлиста.")).c_str(), KOTO_ENT_BOLD);
 
     send_result(ctx, api);
 
@@ -2154,6 +2200,8 @@ static void cmd_helps(koto_ctx* ctx, const koto_api* api) {
 
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
 
+    bool en = koto_is_lang_en(ctx, api) != 0;
+
 
 
     auto wl = get_chat_whitelist(ctx, api, api->chat_id(ctx));
@@ -2164,7 +2212,7 @@ static void cmd_helps(koto_ctx* ctx, const koto_api* api) {
 
     api->c_emoji(ctx, "📋", EMOJI_WHITELIST);
 
-    api->c_fmt(ctx, (" В вайтлисте чата: " + std::to_string(wl.size()) + " чел.").c_str(), KOTO_ENT_BOLD);
+    api->c_fmt(ctx, ((en ? " In chat whitelist: " : " В вайтлисте чата: ") + std::to_string(wl.size()) + (en ? " users." : " чел.")).c_str(), KOTO_ENT_BOLD);
 
     send_result(ctx, api);
 
@@ -2177,6 +2225,8 @@ static void cmd_helps(koto_ctx* ctx, const koto_api* api) {
 static void cmd_nonick(koto_ctx* ctx, const koto_api* api) {
 
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
 
 
@@ -2192,7 +2242,7 @@ static void cmd_nonick(koto_ctx* ctx, const koto_api* api) {
 
         api->c_emoji(ctx, "ℹ️", EMOJI_SETTINGS);
 
-        api->c_fmt(ctx, " Использование: .nonick <add/del/list> [@user] [Name] [-g]", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " Usage: .nonick <add/del/list> [@user] [Name] [-g]" : " Использование: .nonick <add/del/list> [@user] [Name] [-g]", KOTO_ENT_BOLD);
 
         send_result(ctx, api);
 
@@ -2236,11 +2286,11 @@ static void cmd_nonick(koto_ctx* ctx, const koto_api* api) {
 
         api->c_emoji(ctx, "📋", EMOJI_WHITELIST);
 
-        api->c_fmt(ctx, is_global ? " Ники (Global):\n\n" : " Ники (Local):\n\n", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, is_global ? (en ? " Nicknames (Global):\n\n" : " Ники (Global):\n\n") : (en ? " Nicknames (Local):\n\n" : " Ники (Local):\n\n"), KOTO_ENT_BOLD);
 
         if (nicks.empty()) {
 
-            api->c_fmt(ctx, "Нет установленных ников.", KOTO_ENT_ITALIC);
+            api->c_fmt(ctx, en ? "No custom nicknames set." : "Нет установленных ников.", KOTO_ENT_ITALIC);
 
         } else {
 
@@ -2308,7 +2358,7 @@ static void cmd_nonick(koto_ctx* ctx, const koto_api* api) {
 
         api->c_emoji(ctx, "❌", EMOJI_ERROR);
 
-        api->c_fmt(ctx, " Пользователь не найден.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " User not found." : " Пользователь не найден.", KOTO_ENT_BOLD);
 
         send_result(ctx, api);
 
@@ -2326,7 +2376,7 @@ static void cmd_nonick(koto_ctx* ctx, const koto_api* api) {
 
         api->c_emoji(ctx, "✅", EMOJI_SUCCESS);
 
-        api->c_fmt(ctx, " Кастомный ник удален.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " Custom nickname deleted." : " Кастомный ник удален.", KOTO_ENT_BOLD);
 
         send_result(ctx, api);
 
@@ -2344,7 +2394,7 @@ static void cmd_nonick(koto_ctx* ctx, const koto_api* api) {
 
             api->c_emoji(ctx, "❌", EMOJI_ERROR);
 
-            api->c_fmt(ctx, " Укажите желаемый ник.", KOTO_ENT_BOLD);
+            api->c_fmt(ctx, en ? " Specify the desired nickname." : " Укажите желаемый ник.", KOTO_ENT_BOLD);
 
             send_result(ctx, api);
 
@@ -2358,7 +2408,7 @@ static void cmd_nonick(koto_ctx* ctx, const koto_api* api) {
 
         api->c_emoji(ctx, "✅", EMOJI_SUCCESS);
 
-        api->c_fmt(ctx, (" Ник для " + std::to_string(target) + " установлен: " + nick_name).c_str(), KOTO_ENT_BOLD);
+        api->c_fmt(ctx, ((en ? " Nickname for " : " Ник для ") + std::to_string(target) + (en ? " set to: " : " установлен: ") + nick_name).c_str(), KOTO_ENT_BOLD);
 
         send_result(ctx, api);
 
@@ -2372,7 +2422,7 @@ static void cmd_nonick(koto_ctx* ctx, const koto_api* api) {
 
     api->c_emoji(ctx, "❌", EMOJI_ERROR);
 
-    api->c_fmt(ctx, " Неизвестное действие. Используйте: add, del или list.", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? " Unknown action. Use: add, del, or list." : " Неизвестное действие. Используйте: add, del или list.", KOTO_ENT_BOLD);
 
     send_result(ctx, api);
 
@@ -2385,6 +2435,8 @@ static void cmd_nonick(koto_ctx* ctx, const koto_api* api) {
 static void cmd_tagbots(koto_ctx* ctx, const koto_api* api) {
 
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
 
 
@@ -2420,7 +2472,7 @@ static void cmd_tagbots(koto_ctx* ctx, const koto_api* api) {
 
             api->c_emoji(ctx, "❌", EMOJI_ERROR);
 
-            api->c_fmt(ctx, " Используйте: .tagbots <on/off/вкл/выкл>", KOTO_ENT_BOLD);
+            api->c_fmt(ctx, en ? " Use: .tagbots <on/off>" : " Используйте: .tagbots <on/off/вкл/выкл>", KOTO_ENT_BOLD);
 
             send_result(ctx, api);
 
@@ -2438,7 +2490,7 @@ static void cmd_tagbots(koto_ctx* ctx, const koto_api* api) {
 
     api->c_emoji(ctx, config.tag_bots ? "🤖" : "🚫", config.tag_bots ? EMOJI_TAG : EMOJI_STOP);
 
-    api->c_fmt(ctx, (" Тегирование ботов: " + std::string(config.tag_bots ? "ВКЛЮЧЕНО" : "ВЫКЛЮЧЕНО")).c_str(), KOTO_ENT_BOLD);
+    api->c_fmt(ctx, ((en ? " Tagging bots: " : " Тегирование ботов: ") + std::string(config.tag_bots ? (en ? "ENABLED" : "ВКЛЮЧЕНО") : (en ? "DISABLED" : "ВЫКЛЮЧЕНО"))).c_str(), KOTO_ENT_BOLD);
 
     send_result(ctx, api);
 
@@ -2451,6 +2503,8 @@ static void cmd_tagbots(koto_ctx* ctx, const koto_api* api) {
 static void cmd_tagadmins(koto_ctx* ctx, const koto_api* api) {
 
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
 
 
@@ -2486,7 +2540,7 @@ static void cmd_tagadmins(koto_ctx* ctx, const koto_api* api) {
 
             api->c_emoji(ctx, "❌", EMOJI_ERROR);
 
-            api->c_fmt(ctx, " Используйте: .tagadmins <on/off/вкл/выкл>", KOTO_ENT_BOLD);
+            api->c_fmt(ctx, en ? " Use: .tagadmins <on/off>" : " Используйте: .tagadmins <on/off/вкл/выкл>", KOTO_ENT_BOLD);
 
             send_result(ctx, api);
 
@@ -2504,7 +2558,7 @@ static void cmd_tagadmins(koto_ctx* ctx, const koto_api* api) {
 
     api->c_emoji(ctx, config.tag_admins ? "👮" : "🚫", config.tag_admins ? EMOJI_SUCCESS : EMOJI_STOP);
 
-    api->c_fmt(ctx, (" Тегирование админов: " + std::string(config.tag_admins ? "ВКЛЮЧЕНО" : "ВЫКЛЮЧЕНО")).c_str(), KOTO_ENT_BOLD);
+    api->c_fmt(ctx, ((en ? " Tagging admins: " : " Тегирование админов: ") + std::string(config.tag_admins ? (en ? "ENABLED" : "ВКЛЮЧЕНО") : (en ? "DISABLED" : "ВЫКЛЮЧЕНО"))).c_str(), KOTO_ENT_BOLD);
 
     send_result(ctx, api);
 
@@ -2534,6 +2588,8 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
 
     if (!raw_data || (strncmp(raw_data, "ts_", 3) != 0 && strcmp(raw_data, "close_panel") != 0)) return;
 
+    bool en = koto_is_lang_en(ctx, api) != 0;
+
 
 
     long long sender = api->sender_id ? api->sender_id(ctx) : 0;
@@ -2554,7 +2610,7 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
 
     if (!allowed) {
 
-        if (api->cb_answer) api->cb_answer(ctx, "⛔ Эта панель только для владельца!", 1);
+        if (api->cb_answer) api->cb_answer(ctx, en ? "⛔ This panel is for the owner only!" : "⛔ Эта панель только для владельца!", 1);
 
         return;
 
@@ -2568,11 +2624,11 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
 
         api->c_reset(ctx);
 
-        api->c_fmt(ctx, "Панель закрыта.", KOTO_ENT_ITALIC);
+        api->c_fmt(ctx, en ? "Panel closed." : "Панель закрыта.", KOTO_ENT_ITALIC);
 
         api->c_edit_message(ctx, api->chat_id(ctx), api->cb_message_id(ctx), 0);
 
-        if (api->cb_answer) api->cb_answer(ctx, "Панель закрыта.", 0);
+        if (api->cb_answer) api->cb_answer(ctx, en ? "Panel closed." : "Панель закрыта.", 0);
 
         return;
 
@@ -2594,7 +2650,7 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
 
         api->c_edit_message(ctx, api->chat_id(ctx), api->cb_message_id(ctx), 0);
 
-        if (api->cb_answer) api->cb_answer(ctx, ("Приоритет: " + config.priority).c_str(), 0);
+        if (api->cb_answer) api->cb_answer(ctx, ((en ? "Priority: " : "Приоритет: ") + config.priority).c_str(), 0);
 
         return;
 
@@ -2612,7 +2668,7 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
 
         api->c_edit_message(ctx, api->chat_id(ctx), api->cb_message_id(ctx), 0);
 
-        if (api->cb_answer) api->cb_answer(ctx, ("Позиция текста: " + std::string(config.position == "before" ? "Сверху" : "Снизу")).c_str(), 0);
+        if (api->cb_answer) api->cb_answer(ctx, ((en ? "Text position: " : "Позиция текста: ") + std::string(config.position == "before" ? (en ? "Top" : "Сверху") : (en ? "Bottom" : "Снизу"))).c_str(), 0);
 
         return;
 
@@ -2630,7 +2686,7 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
 
         api->c_edit_message(ctx, api->chat_id(ctx), api->cb_message_id(ctx), 0);
 
-        if (api->cb_answer) api->cb_answer(ctx, config.tag_admins ? "Админы: Вкл" : "Админы: Выкл", 0);
+        if (api->cb_answer) api->cb_answer(ctx, config.tag_admins ? (en ? "Admins: On" : "Админы: Вкл") : (en ? "Admins: Off" : "Админы: Выкл"), 0);
 
         return;
 
@@ -2648,7 +2704,7 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
 
         api->c_edit_message(ctx, api->chat_id(ctx), api->cb_message_id(ctx), 0);
 
-        if (api->cb_answer) api->cb_answer(ctx, config.tag_bots ? "Боты: Вкл" : "Боты: Выкл", 0);
+        if (api->cb_answer) api->cb_answer(ctx, config.tag_bots ? (en ? "Bots: On" : "Боты: Вкл") : (en ? "Bots: Off" : "Боты: Выкл"), 0);
 
         return;
 
@@ -2672,7 +2728,7 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
 
         api->c_edit_message(ctx, api->chat_id(ctx), api->cb_message_id(ctx), 0);
 
-        if (api->cb_answer) api->cb_answer(ctx, ("Режим: " + config.reply_mode).c_str(), 0);
+        if (api->cb_answer) api->cb_answer(ctx, ((en ? "Mode: " : "Режим: ") + config.reply_mode).c_str(), 0);
 
         return;
 
@@ -2686,7 +2742,7 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
 
         api->c_edit_message(ctx, api->chat_id(ctx), api->cb_message_id(ctx), 0);
 
-        if (api->cb_answer) api->cb_answer(ctx, "Панель обновлена", 0);
+        if (api->cb_answer) api->cb_answer(ctx, en ? "Panel refreshed" : "Панель обновлена", 0);
 
         return;
 
@@ -2696,7 +2752,7 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
 
     if (data == "ts_set_delay") {
 
-        if (api->cb_answer) api->cb_answer(ctx, "Используйте: .tagdelay <min> [max]", 1);
+        if (api->cb_answer) api->cb_answer(ctx, en ? "Use: .tagdelay <min> [max]" : "Используйте: .tagdelay <min> [max]", 1);
 
         return;
 
@@ -2706,7 +2762,7 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
 
     if (data == "ts_set_users") {
 
-        if (api->cb_answer) api->cb_answer(ctx, "Используйте: .tagusers <min> [max]", 1);
+        if (api->cb_answer) api->cb_answer(ctx, en ? "Use: .tagusers <min> [max]" : "Используйте: .tagusers <min> [max]", 1);
 
         return;
 
@@ -2722,11 +2778,13 @@ static void cmd_tagdebug(koto_ctx* ctx, const koto_api* api) {
 
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
 
+    bool en = koto_is_lang_en(ctx, api) != 0;
+
     api->c_reset(ctx);
 
     api->c_emoji(ctx, "ℹ️", EMOJI_SUCCESS);
 
-    api->c_fmt(ctx, " Диагностическое логирование отключено.", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? " Diagnostic logging is disabled." : " Диагностическое логирование отключено.", KOTO_ENT_BOLD);
 
     send_result(ctx, api);
 
@@ -2744,7 +2802,7 @@ static const koto_command COMMANDS[] = {
 
         KOTO_LEVEL_TRUSTED,
 
-        "Показать последние записи диагностического лога теггера.",
+        "[ru] Показать последние записи диагностического лога теггера. [en] Show recent tagger diagnostic log entries.",
 
         nullptr
 
@@ -2758,7 +2816,7 @@ static const koto_command COMMANDS[] = {
 
         KOTO_LEVEL_TRUSTED,
 
-        "Показать последние записи диагностического лога теггера.",
+        "[ru] Показать последние записи диагностического лога теггера. [en] Show recent tagger diagnostic log entries.",
 
         nullptr
 
@@ -2774,9 +2832,9 @@ static const koto_command COMMANDS[] = {
 
         KOTO_LEVEL_TRUSTED,
 
-        "Запустить тегирование (всех, админов или случайных участников).",
+        "[ru] Запустить тегирование (всех, админов или случайных участников). [en] Start tagging (all, admins, or random members).",
 
-        "[ID] [admins/random N] [-id] [текст]"
+        "[ID] [admins/random N] [-id] [text]"
 
     },
 
@@ -2788,9 +2846,9 @@ static const koto_command COMMANDS[] = {
 
         KOTO_LEVEL_TRUSTED,
 
-        "Принудительный include-тег (только упомянутые в реплае).",
+        "[ru] Принудительный include-тег (только упомянутые в реплае). [en] Forced include-tag (only users mentioned in reply).",
 
-        "[-id] [текст]"
+        "[-id] [text]"
 
     },
 
@@ -2802,9 +2860,9 @@ static const koto_command COMMANDS[] = {
 
         KOTO_LEVEL_TRUSTED,
 
-        "Принудительный exclude-тег (все кроме упомянутых в реплае).",
+        "[ru] Принудительный exclude-тег (все кроме упомянутых в реплае). [en] Forced exclude-tag (all except users mentioned in reply).",
 
-        "[-id] [текст]"
+        "[-id] [text]"
 
     },
 
@@ -2816,7 +2874,7 @@ static const koto_command COMMANDS[] = {
 
         KOTO_LEVEL_TRUSTED,
 
-        "Остановить процесс тегирования в чате.",
+        "[ru] Остановить процесс тегирования в чате. [en] Stop tagging process in the chat.",
 
         "[ID]"
 
@@ -2830,7 +2888,7 @@ static const koto_command COMMANDS[] = {
 
         KOTO_LEVEL_TRUSTED,
 
-        "Удалить недавние свои сообщения с тегами в чате.",
+        "[ru] Удалить недавние свои сообщения с тегами в чате. [en] Delete your recent tag messages in the chat.",
 
         nullptr
 
@@ -2844,7 +2902,7 @@ static const koto_command COMMANDS[] = {
 
         KOTO_LEVEL_TRUSTED,
 
-        "Установить диапазон задержки между тегами.",
+        "[ru] Установить диапазон задержки между тегами. [en] Set delay range between tag batches.",
 
         "<min> [max]"
 
@@ -2858,7 +2916,7 @@ static const koto_command COMMANDS[] = {
 
         KOTO_LEVEL_TRUSTED,
 
-        "Установить диапазон количества юзеров за раз.",
+        "[ru] Установить диапазон количества юзеров за раз. [en] Set user count range per batch.",
 
         "<min> [max]"
 
@@ -2872,7 +2930,7 @@ static const koto_command COMMANDS[] = {
 
         KOTO_LEVEL_TRUSTED,
 
-        "Добавить пользователя в вайтлист чата (не тегать).",
+        "[ru] Добавить пользователя в вайтлист чата (не тегать). [en] Add user to chat whitelist (exclude from tagging).",
 
         "[@user/ID]"
 
@@ -2886,7 +2944,7 @@ static const koto_command COMMANDS[] = {
 
         KOTO_LEVEL_TRUSTED,
 
-        "Убрать пользователя из вайтлиста чата.",
+        "[ru] Убрать пользователя из вайтлиста чата. [en] Remove user from chat whitelist.",
 
         "[@user/ID]"
 
@@ -2900,7 +2958,7 @@ static const koto_command COMMANDS[] = {
 
         KOTO_LEVEL_TRUSTED,
 
-        "Показать количество участников в вайтлисте чата.",
+        "[ru] Показать количество участников в вайтлисте чата. [en] Show number of users in chat whitelist.",
 
         nullptr
 
@@ -2914,7 +2972,7 @@ static const koto_command COMMANDS[] = {
 
         KOTO_LEVEL_TRUSTED,
 
-        "Управление кастомными никами теггера (add/del/list, -g).",
+        "[ru] Управление кастомными никами теггера (add/del/list, -g). [en] Manage custom tagger nicknames (add/del/list, -g).",
 
         "<add/del/list> [@user] [Name] [-g]"
 
@@ -2928,7 +2986,7 @@ static const koto_command COMMANDS[] = {
 
         KOTO_LEVEL_TRUSTED,
 
-        "Включить или выключить тегирование ботов чата.",
+        "[ru] Включить или выключить тегирование ботов чата. [en] Enable or disable tagging chat bots.",
 
         "[on/off]"
 
@@ -2942,7 +3000,7 @@ static const koto_command COMMANDS[] = {
 
         KOTO_LEVEL_TRUSTED,
 
-        "Включить или выключить тегирование администраторов чата.",
+        "[ru] Включить или выключить тегирование администраторов чата. [en] Enable or disable tagging chat admins.",
 
         "[on/off]"
 
@@ -2956,7 +3014,7 @@ static const koto_command COMMANDS[] = {
 
         KOTO_LEVEL_TRUSTED,
 
-        "Инлайн-панель настроек теггера.",
+        "[ru] Инлайн-панель настроек теггера. [en] Inline tagger settings panel.",
 
         nullptr
 
@@ -2972,7 +3030,7 @@ static const koto_setting_field SETTINGS[] = {
 
         "priority",
 
-        "Приоритет отображения тега",
+        "[ru] Приоритет отображения тега [en] Tag display priority",
 
         KOTO_FIELD_CHOICE,
 
@@ -2986,7 +3044,7 @@ static const koto_setting_field SETTINGS[] = {
 
         "position",
 
-        "Позиция текста сообщения (before - сверху/до тегов, after - снизу/после тегов)",
+        "[ru] Позиция текста сообщения (before - сверху/до тегов, after - снизу/после тегов) [en] Message text position (before - top/above tags, after - bottom/below tags)",
 
         KOTO_FIELD_CHOICE,
 
@@ -3000,7 +3058,7 @@ static const koto_setting_field SETTINGS[] = {
 
         "tag_admins",
 
-        "Тегать администраторов чата",
+        "[ru] Тегать администраторов чата [en] Tag chat admins",
 
         KOTO_FIELD_BOOL,
 
@@ -3014,7 +3072,7 @@ static const koto_setting_field SETTINGS[] = {
 
         "tag_bots",
 
-        "Тегать ботов чата",
+        "[ru] Тегать ботов чата [en] Tag chat bots",
 
         KOTO_FIELD_BOOL,
 
@@ -3028,7 +3086,7 @@ static const koto_setting_field SETTINGS[] = {
 
         "reply_mode",
 
-        "Режим обработки реплая",
+        "[ru] Режим обработки реплая [en] Reply handling mode",
 
         KOTO_FIELD_CHOICE,
 
@@ -3042,7 +3100,7 @@ static const koto_setting_field SETTINGS[] = {
 
         "chunk_min",
 
-        "Мин. участников в пачке",
+        "[ru] Мин. участников в пачке [en] Min users per batch",
 
         KOTO_FIELD_INT,
 
@@ -3056,7 +3114,7 @@ static const koto_setting_field SETTINGS[] = {
 
         "chunk_max",
 
-        "Макс. участников в пачке",
+        "[ru] Макс. участников в пачке [en] Max users per batch",
 
         KOTO_FIELD_INT,
 
@@ -3070,7 +3128,7 @@ static const koto_setting_field SETTINGS[] = {
 
         "delay_min",
 
-        "Мин. задержка (сек)",
+        "[ru] Мин. задержка (сек) [en] Min delay (sec)",
 
         KOTO_FIELD_INT,
 
@@ -3084,7 +3142,7 @@ static const koto_setting_field SETTINGS[] = {
 
         "delay_max",
 
-        "Макс. задержка (сек)",
+        "[ru] Макс. задержка (сек) [en] Max delay (sec)",
 
         KOTO_FIELD_INT,
 
@@ -3104,9 +3162,9 @@ static const koto_module MODULE = {
 
     "tagger",
 
-    "Продвинутый теггер участников чата с вайтлистами, кастомными никами и инлайн-панелью (C++ ABI 3).",
+    "[ru] Продвинутый теггер участников чата с вайтлистами, кастомными никами и инлайн-панелью (C++ ABI 3). [en] Advanced chat member tagger with whitelists, custom nicknames, and inline panel (C++ ABI 3).",
 
-    "3.5.0",
+    "3.5.1",
 
     26,
 

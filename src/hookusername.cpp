@@ -311,9 +311,9 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
 }
 
 static const koto_setting_field SETTINGS[] = {
-    {"channel_title", "Название канала при захвате", KOTO_FIELD_STR, DEFAULT_TITLE, nullptr},
-    {"channel_about", "Описание канала при захвате", KOTO_FIELD_STR, DEFAULT_ABOUT, nullptr},
-    {"channel_avatar_url", "Ссылка на аватарку канала", KOTO_FIELD_URL, DEFAULT_AVATAR, nullptr},
+    {"channel_title", "[ru] Название канала при захвате [en] Channel title on claim", KOTO_FIELD_STR, DEFAULT_TITLE, nullptr},
+    {"channel_about", "[ru] Описание канала при захвате [en] Channel description on claim", KOTO_FIELD_STR, DEFAULT_ABOUT, nullptr},
+    {"channel_avatar_url", "[ru] Ссылка на аватарку канала [en] Channel avatar URL", KOTO_FIELD_URL, DEFAULT_AVATAR, nullptr},
 };
 
 static const koto_command COMMANDS[] = {

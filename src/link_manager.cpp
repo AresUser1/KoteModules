@@ -177,6 +177,7 @@ static std::vector<std::string> split_words(const std::string& str) {
 
 // ── Интерактивное меню настроек категории .lset cfg ──────────────────────────
 static void render_cfg_panel(const koto_api* api, koto_ctx* ctx, const std::string& category, bool is_callback, long long msg_id = 0) {
+    bool en = koto_is_lang_en(ctx, api) != 0;
     json all_settings = get_db_json(api, ctx, "category_settings", json::object());
     json cat_cfg = all_settings.value(category, json::object());
 
@@ -184,41 +185,41 @@ static void render_cfg_panel(const koto_api* api, koto_ctx* ctx, const std::stri
     int time_h = cat_cfg.value("time", 0);
     bool approve = cat_cfg.value("approve", false);
 
-    std::string lim_str = (limit > 0) ? (std::to_string(limit) + " чел.") : "Без лимита (∞)";
-    std::string tim_str = (time_h > 0) ? (std::to_string(time_h) + " ч.") : "Бессрочно (∞)";
-    std::string app_str = approve ? "Включено ✅" : "Выключено ❌";
+    std::string lim_str = (limit > 0) ? (std::to_string(limit) + (en ? " users" : " чел.")) : (en ? "Unlimited (∞)" : "Без лимита (∞)");
+    std::string tim_str = (time_h > 0) ? (std::to_string(time_h) + (en ? " h" : " ч.")) : (en ? "Permanent (∞)" : "Бессрочно (∞)");
+    std::string app_str = approve ? (en ? "Enabled ✅" : "Включено ✅") : (en ? "Disabled ❌" : "Выключено ❌");
 
     api->c_reset(ctx);
     api->c_emoji(ctx, "⚙️", CONFIG_EMOJI_ID);
-    api->c_fmt(ctx, " Настройки категории чатов: «", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? " Chat category settings: «" : " Настройки категории чатов: «", KOTO_ENT_BOLD);
     api->c_fmt(ctx, category.c_str(), KOTO_ENT_CODE);
     api->c_fmt(ctx, "»\n\n", KOTO_ENT_BOLD);
 
     api->c_text(ctx, "👥 ");
-    api->c_fmt(ctx, "Лимит переходов: ", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? "Join limit: " : "Лимит переходов: ", KOTO_ENT_BOLD);
     api->c_fmt(ctx, lim_str.c_str(), KOTO_ENT_CODE);
-    api->c_text(ctx, " (макс. участников по ссылке)\n");
+    api->c_text(ctx, en ? " (max users per link)\n" : " (макс. участников по ссылке)\n");
 
     api->c_text(ctx, "⏳ ");
-    api->c_fmt(ctx, "Срок действия: ", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? "Expiration: " : "Срок действия: ", KOTO_ENT_BOLD);
     api->c_fmt(ctx, tim_str.c_str(), KOTO_ENT_CODE);
-    api->c_text(ctx, " (время жизни ссылки до сгорания)\n");
+    api->c_text(ctx, en ? " (link lifetime before expiring)\n" : " (время жизни ссылки до сгорания)\n");
 
     api->c_text(ctx, "🛡 ");
-    api->c_fmt(ctx, "Заявки на вход: ", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? "Join requests: " : "Заявки на вход: ", KOTO_ENT_BOLD);
     api->c_fmt(ctx, (app_str + "\n\n").c_str(), KOTO_ENT_CODE);
 
-    api->c_fmt(ctx, "💡 Нажимайте кнопки ниже для быстрого переключения параметров:", KOTO_ENT_ITALIC);
+    api->c_fmt(ctx, en ? "💡 Tap the buttons below to quickly toggle settings:" : "💡 Нажимайте кнопки ниже для быстрого переключения параметров:", KOTO_ENT_ITALIC);
 
     // Кнопки
-    std::string btn_lim = "👥 Лимит: " + ((limit > 0) ? (std::to_string(limit) + " чел") : "∞");
-    std::string btn_tim = "⏳ Срок: " + ((time_h > 0) ? (std::to_string(time_h) + "ч") : "∞");
-    std::string btn_app = "🛡 Заявки: " + std::string(approve ? "Вкл ✅" : "Выкл ❌");
+    std::string btn_lim = (en ? "👥 Limit: " : "👥 Лимит: ") + ((limit > 0) ? (std::to_string(limit) + (en ? " usr" : " чел")) : "∞");
+    std::string btn_tim = (en ? "⏳ Time: " : "⏳ Срок: ") + ((time_h > 0) ? (std::to_string(time_h) + (en ? "h" : "ч")) : "∞");
+    std::string btn_app = (en ? "🛡 Requests: " : "🛡 Заявки: ") + std::string(approve ? (en ? "On ✅" : "Вкл ✅") : (en ? "Off ❌" : "Выкл ❌"));
 
     api->c_button(ctx, btn_lim.c_str(), ("lset:lim:" + category).c_str(), 1);
     api->c_button(ctx, btn_tim.c_str(), ("lset:tim:" + category).c_str(), 0);
     api->c_button(ctx, btn_app.c_str(), ("lset:tapp:" + category).c_str(), 1);
-    api->c_button(ctx, "❌ Закрыть панель", "lset:close", 1);
+    api->c_button(ctx, en ? "❌ Close panel" : "❌ Закрыть панель", "lset:close", 1);
 
     if (is_callback && msg_id != 0) {
         api->c_edit_message(ctx, api->chat_id(ctx), msg_id, 0);
@@ -230,63 +231,64 @@ static void render_cfg_panel(const koto_api* api, koto_ctx* ctx, const std::stri
 // ── Подробная понятная справка .linkhelp / .lhelp ─────────────────────────────
 static void cmd_linkhelp(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
     std::string p = get_cmd_prefix(api, ctx);
 
     api->c_reset(ctx);
     api->c_emoji(ctx, "🔗", LINK_EMOJI_ID);
-    api->c_fmt(ctx, " Link Manager — Система выдачи ссылок\n\n", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? " Link Manager — Invite Link System\n\n" : " Link Manager — Система выдачи ссылок\n\n", KOTO_ENT_BOLD);
 
-    api->c_fmt(ctx, "📌 Основные понятия (без путаницы):\n", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? "📌 Key concepts:\n" : "📌 Основные понятия (без путаницы):\n", KOTO_ENT_BOLD);
     api->c_text(ctx, "• ");
-    api->c_fmt(ctx, "Категория", KOTO_ENT_BOLD);
-    api->c_text(ctx, " — это группа/набор чатов (например: «арены», «клан», «турнир»).\n• ");
-    api->c_fmt(ctx, "Шаблон", KOTO_ENT_BOLD);
-    api->c_text(ctx, " — заготовка текста сообщения с переменными.\n• ");
-    api->c_fmt(ctx, "Тег", KOTO_ENT_BOLD);
-    api->c_text(ctx, " — название команды или метка (например «NaVi»), чтобы позже сбросить ссылки именно для этой команды.\n\n");
+    api->c_fmt(ctx, en ? "Category" : "Категория", KOTO_ENT_BOLD);
+    api->c_text(ctx, en ? " — a group/set of chats (e.g., «arenas», «clan», «tournament»).\n• " : " — это группа/набор чатов (например: «арены», «клан», «турнир»).\n• ");
+    api->c_fmt(ctx, en ? "Template" : "Шаблон", KOTO_ENT_BOLD);
+    api->c_text(ctx, en ? " — a message template with variables.\n• " : " — заготовка текста сообщения с переменными.\n• ");
+    api->c_fmt(ctx, en ? "Tag" : "Тег", KOTO_ENT_BOLD);
+    api->c_text(ctx, en ? " — a team name or label (e.g., «NaVi») so you can revoke links specifically for that team later.\n\n" : " — название команды или метка (например «NaVi»), чтобы позже сбросить ссылки именно для этой команды.\n\n");
 
-    api->c_fmt(ctx, "🧩 Переменные в шаблонах:\n", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? "🧩 Template variables:\n" : "🧩 Переменные в шаблонах:\n", KOTO_ENT_BOLD);
     api->c_fmt(ctx, "{name}", KOTO_ENT_CODE);
-    api->c_text(ctx, " — кликабельное имя игрока/пользователя.\n");
+    api->c_text(ctx, en ? " — clickable user/player name.\n" : " — кликабельное имя игрока/пользователя.\n");
     api->c_fmt(ctx, "{links}", KOTO_ENT_CODE);
-    api->c_text(ctx, " — список сгенерированных ссылок на чаты категории.\n");
+    api->c_text(ctx, en ? " — list of generated invite links for the category.\n" : " — список сгенерированных ссылок на чаты категории.\n");
     api->c_fmt(ctx, "{text}", KOTO_ENT_CODE);
-    api->c_text(ctx, " — переданный текст/тег команды (сохраняет стили и эмодзи).\n\n");
+    api->c_text(ctx, en ? " — passed text/team tag (preserves formatting and emojis).\n\n" : " — переданный текст/тег команды (сохраняет стили и эмодзи).\n\n");
 
-    api->c_fmt(ctx, "🎮 Команды категорий чатов:\n", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? "🎮 Chat category commands:\n" : "🎮 Команды категорий чатов:\n", KOTO_ENT_BOLD);
     api->c_text(ctx, "• ");
-    api->c_fmt(ctx, (p + "lset add <категория> [id_чата]").c_str(), KOTO_ENT_CODE);
-    api->c_text(ctx, " — добавить чат в категорию (без ID добавит текущий чат).\n• ");
-    api->c_fmt(ctx, (p + "lset rm <категория> [id_чата]").c_str(), KOTO_ENT_CODE);
-    api->c_text(ctx, " — удалить чат (без ID удалит всю категорию).\n• ");
-    api->c_fmt(ctx, (p + "lset list [категория]").c_str(), KOTO_ENT_CODE);
-    api->c_text(ctx, " — показать список категорий и чатов в них.\n• ");
-    api->c_fmt(ctx, (p + "lset cfg <категория>").c_str(), KOTO_ENT_CODE);
-    api->c_text(ctx, " — меню настроек (кнопками задать лимит людей, время и заявки).\n\n");
+    api->c_fmt(ctx, (p + (en ? "lset add <category> [chat_id]" : "lset add <категория> [id_чата]")).c_str(), KOTO_ENT_CODE);
+    api->c_text(ctx, en ? " — add a chat to a category (defaults to current chat).\n• " : " — добавить чат в категорию (без ID добавит текущий чат).\n• ");
+    api->c_fmt(ctx, (p + (en ? "lset rm <category> [chat_id]" : "lset rm <категория> [id_чата]")).c_str(), KOTO_ENT_CODE);
+    api->c_text(ctx, en ? " — remove a chat (without ID removes the entire category).\n• " : " — удалить чат (без ID удалит всю категорию).\n• ");
+    api->c_fmt(ctx, (p + (en ? "lset list [category]" : "lset list [категория]")).c_str(), KOTO_ENT_CODE);
+    api->c_text(ctx, en ? " — show categories and their chats.\n• " : " — показать список категорий и чатов в них.\n• ");
+    api->c_fmt(ctx, (p + (en ? "lset cfg <category>" : "lset cfg <категория>")).c_str(), KOTO_ENT_CODE);
+    api->c_text(ctx, en ? " — settings panel (configure join limit, expiration, and requests).\n\n" : " — меню настроек (кнопками задать лимит людей, время и заявки).\n\n");
 
-    api->c_fmt(ctx, "📝 Команды шаблонов сообщений:\n", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? "📝 Message template commands:\n" : "📝 Команды шаблонов сообщений:\n", KOTO_ENT_BOLD);
     api->c_text(ctx, "• ");
-    api->c_fmt(ctx, (p + "ltpl save <имя> [текст]").c_str(), KOTO_ENT_CODE);
-    api->c_text(ctx, " — сохранить шаблон (текстом или реплаем на оформленное сообщение).\n• ");
-    api->c_fmt(ctx, (p + "ltpl view <имя>").c_str(), KOTO_ENT_CODE);
-    api->c_text(ctx, " — предпросмотр шаблона с оформлением.\n• ");
+    api->c_fmt(ctx, (p + (en ? "ltpl save <name> [text]" : "ltpl save <имя> [текст]")).c_str(), KOTO_ENT_CODE);
+    api->c_text(ctx, en ? " — save a template (inline text or reply to a formatted message).\n• " : " — сохранить шаблон (текстом или реплаем на оформленное сообщение).\n• ");
+    api->c_fmt(ctx, (p + (en ? "ltpl view <name>" : "ltpl view <имя>")).c_str(), KOTO_ENT_CODE);
+    api->c_text(ctx, en ? " — preview a template with formatting.\n• " : " — предпросмотр шаблона с оформлением.\n• ");
     api->c_fmt(ctx, (p + "ltpl list").c_str(), KOTO_ENT_CODE);
-    api->c_text(ctx, " — список сохранённых шаблонов.\n• ");
-    api->c_fmt(ctx, (p + "ltpl del <имя>").c_str(), KOTO_ENT_CODE);
-    api->c_text(ctx, " — удалить шаблон.\n\n");
+    api->c_text(ctx, en ? " — list saved templates.\n• " : " — список сохранённых шаблонов.\n• ");
+    api->c_fmt(ctx, (p + (en ? "ltpl del <name>" : "ltpl del <имя>")).c_str(), KOTO_ENT_CODE);
+    api->c_text(ctx, en ? " — delete a template.\n\n" : " — удалить шаблон.\n\n");
 
-    api->c_fmt(ctx, "🚀 Выдача и сброс ссылок:\n", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? "🚀 Issuing and revoking links:\n" : "🚀 Выдача и сброс ссылок:\n", KOTO_ENT_BOLD);
     api->c_text(ctx, "• ");
-    api->c_fmt(ctx, (p + "link [юзер] <категория> <шаблон> [название/тег]").c_str(), KOTO_ENT_CODE);
-    api->c_text(ctx, " — выдать ссылки.\n• ");
-    api->c_fmt(ctx, (p + "linkreset <категория> [тег]").c_str(), KOTO_ENT_CODE);
-    api->c_text(ctx, " — аннулировать ссылки (все в категории или только с указанным тегом).\n\n");
+    api->c_fmt(ctx, (p + (en ? "link [user] <category> <template> [name/tag]" : "link [юзер] <категория> <шаблон> [название/тег]")).c_str(), KOTO_ENT_CODE);
+    api->c_text(ctx, en ? " — issue invite links.\n• " : " — выдать ссылки.\n• ");
+    api->c_fmt(ctx, (p + (en ? "linkreset <category> [tag]" : "linkreset <категория> [тег]")).c_str(), KOTO_ENT_CODE);
+    api->c_text(ctx, en ? " — revoke links (all in category or only those with the given tag).\n\n" : " — аннулировать ссылки (все в категории или только с указанным тегом).\n\n");
 
-    api->c_fmt(ctx, "💡 Быстрый пример:\n", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? "💡 Quick example:\n" : "💡 Быстрый пример:\n", KOTO_ENT_BOLD);
     int mark = api->c_mark(ctx);
-    api->c_text(ctx, (p + "lset add арены\n").c_str());
-    api->c_text(ctx, (p + "ltpl save инвайт Привет, {name}! Ссылки для команды {text}:\n{links}\n").c_str());
-    api->c_text(ctx, (p + "link @player арены инвайт NaVi").c_str());
+    api->c_text(ctx, (p + (en ? "lset add arenas\n" : "lset add арены\n")).c_str());
+    api->c_text(ctx, (p + (en ? "ltpl save invite Hello, {name}! Links for team {text}:\n{links}\n" : "ltpl save инвайт Привет, {name}! Ссылки для команды {text}:\n{links}\n")).c_str());
+    api->c_text(ctx, (p + (en ? "link @player arenas invite NaVi" : "link @player арены инвайт NaVi")).c_str());
     api->c_wrap(ctx, mark, KOTO_ENT_BLOCKQUOTE, 1);
 
     api->c_edit(ctx, 0);
@@ -295,6 +297,7 @@ static void cmd_linkhelp(koto_ctx* ctx, const koto_api* api) {
 // ── Обработчик команды .lset ────────────────────────────────────────────────
 static void cmd_lset(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     std::string args_str = api->cmd_args(ctx) ? api->cmd_args(ctx) : "";
     std::vector<std::string> args = split_words(args_str);
@@ -303,11 +306,11 @@ static void cmd_lset(koto_ctx* ctx, const koto_api* api) {
     if (args.empty()) {
         api->c_reset(ctx);
         api->c_emoji(ctx, "❌", ERROR_EMOJI_ID);
-        api->c_fmt(ctx, " Использование: ", KOTO_ENT_BOLD);
-        api->c_fmt(ctx, (prefix + "lset <add/rm/list/cfg> [категория] [id_чата]").c_str(), KOTO_ENT_CODE);
-        api->c_text(ctx, "\n\n💡 Введите ");
+        api->c_fmt(ctx, en ? " Usage: " : " Использование: ", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, (prefix + (en ? "lset <add/rm/list/cfg> [category] [chat_id]" : "lset <add/rm/list/cfg> [категория] [id_чата]")).c_str(), KOTO_ENT_CODE);
+        api->c_text(ctx, en ? "\n\n💡 Run " : "\n\n💡 Введите ");
         api->c_fmt(ctx, (prefix + "linkhelp").c_str(), KOTO_ENT_CODE);
-        api->c_text(ctx, " для подробной инструкции.");
+        api->c_text(ctx, en ? " for detailed instructions." : " для подробной инструкции.");
         api->c_edit(ctx, 0);
         return;
     }
@@ -333,15 +336,15 @@ static void cmd_lset(koto_ctx* ctx, const koto_api* api) {
         if (category.empty()) {
             api->c_reset(ctx);
             api->c_emoji(ctx, "❌", ERROR_EMOJI_ID);
-            api->c_fmt(ctx, " Укажите название категории чатов.\nПример: ", KOTO_ENT_BOLD);
-            api->c_fmt(ctx, (prefix + "lset cfg арены").c_str(), KOTO_ENT_CODE);
+            api->c_fmt(ctx, en ? " Specify a chat category name.\nExample: " : " Укажите название категории чатов.\nПример: ", KOTO_ENT_BOLD);
+            api->c_fmt(ctx, (prefix + (en ? "lset cfg arenas" : "lset cfg арены")).c_str(), KOTO_ENT_CODE);
             api->c_edit(ctx, 0);
             return;
         }
         if (!sets.contains(category)) {
             api->c_reset(ctx);
             api->c_emoji(ctx, "❌", ERROR_EMOJI_ID);
-            api->c_fmt(ctx, (" Категория «" + category + "» не найдена. Сначала создайте её через: ").c_str(), KOTO_ENT_BOLD);
+            api->c_fmt(ctx, (en ? (" Category «" + category + "» not found. Create it first with: ") : (" Категория «" + category + "» не найдена. Сначала создайте её через: ")).c_str(), KOTO_ENT_BOLD);
             api->c_fmt(ctx, (prefix + "lset add " + category).c_str(), KOTO_ENT_CODE);
             api->c_edit(ctx, 0);
             return;
@@ -366,15 +369,15 @@ static void cmd_lset(koto_ctx* ctx, const koto_api* api) {
         if (sets.empty()) {
             api->c_reset(ctx);
             api->c_emoji(ctx, "📂", LIST_EMOJI_ID);
-            api->c_fmt(ctx, " Список категорий пуст.\nДобавьте чат командой: ", KOTO_ENT_BOLD);
-            api->c_fmt(ctx, (prefix + "lset add <категория>").c_str(), KOTO_ENT_CODE);
+            api->c_fmt(ctx, en ? " Category list is empty.\nAdd a chat with: " : " Список категорий пуст.\nДобавьте чат командой: ", KOTO_ENT_BOLD);
+            api->c_fmt(ctx, (prefix + (en ? "lset add <category>" : "lset add <категория>")).c_str(), KOTO_ENT_CODE);
             api->c_edit(ctx, 0);
             return;
         }
 
         api->c_reset(ctx);
         api->c_emoji(ctx, "📂", LIST_EMOJI_ID);
-        api->c_fmt(ctx, " Категории чатов и настройки:\n\n", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " Chat categories and settings:\n\n" : " Категории чатов и настройки:\n\n", KOTO_ENT_BOLD);
 
         json all_settings = get_db_json(api, ctx, "category_settings", json::object());
 
@@ -396,11 +399,11 @@ static void cmd_lset(koto_ctx* ctx, const koto_api* api) {
 
             std::string settings_str;
             std::vector<std::string> parts;
-            if (lim > 0) parts.push_back("👥 Лимит: " + std::to_string(lim));
-            else parts.push_back("👥 Без лимита");
-            if (hours > 0) parts.push_back("⏳ Срок: " + std::to_string(hours) + "ч");
-            else parts.push_back("⏳ Бессрочно");
-            if (approve) parts.push_back("🛡 Заявки: Вкл");
+            if (lim > 0) parts.push_back((en ? "👥 Limit: " : "👥 Лимит: ") + std::to_string(lim));
+            else parts.push_back(en ? "👥 Unlimited" : "👥 Без лимита");
+            if (hours > 0) parts.push_back((en ? "⏳ Time: " : "⏳ Срок: ") + std::to_string(hours) + (en ? "h" : "ч"));
+            else parts.push_back(en ? "⏳ Permanent" : "⏳ Бессрочно");
+            if (approve) parts.push_back(en ? "🛡 Requests: On" : "🛡 Заявки: Вкл");
 
             settings_str = " [";
             for (size_t p = 0; p < parts.size(); ++p) {
@@ -411,7 +414,7 @@ static void cmd_lset(koto_ctx* ctx, const koto_api* api) {
 
             api->c_emoji(ctx, "🔹", BULLET_EMOJI_ID);
             api->c_fmt(ctx, (" «" + cat + "» ").c_str(), KOTO_ENT_BOLD);
-            std::string cnt_str = "(" + std::to_string(chat_ids.size()) + " чатов)";
+            std::string cnt_str = "(" + std::to_string(chat_ids.size()) + (en ? " chats)" : " чатов)");
             api->c_fmt(ctx, cnt_str.c_str(), KOTO_ENT_CODE);
             api->c_fmt(ctx, settings_str.c_str(), KOTO_ENT_CODE);
             api->c_text(ctx, "\n");
@@ -419,7 +422,7 @@ static void cmd_lset(koto_ctx* ctx, const koto_api* api) {
             // Цитата со списком чатов
             int mark = api->c_mark(ctx);
             if (chat_ids.empty()) {
-                api->c_text(ctx, "В категории пока нет чатов.\n");
+                api->c_text(ctx, en ? "No chats in this category yet.\n" : "В категории пока нет чатов.\n");
             } else {
                 for (const auto& cid_val : chat_ids) {
                     long long cid = cid_val.get<long long>();
@@ -429,7 +432,7 @@ static void cmd_lset(koto_ctx* ctx, const koto_api* api) {
                         auto j_obj = json::parse(j);
                         title = j_obj.value("title", "");
                     } catch (...) {}
-                    if (title.empty()) title = "Чат " + std::to_string(cid);
+                    if (title.empty()) title = (en ? "Chat " : "Чат ") + std::to_string(cid);
                     std::string line = "• " + title + " (" + std::to_string(cid) + ")\n";
                     api->c_text(ctx, line.c_str());
                 }
@@ -445,8 +448,8 @@ static void cmd_lset(koto_ctx* ctx, const koto_api* api) {
     if (category.empty()) {
         api->c_reset(ctx);
         api->c_emoji(ctx, "❌", ERROR_EMOJI_ID);
-        api->c_fmt(ctx, " Укажите название категории чатов.\nПример: ", KOTO_ENT_BOLD);
-        api->c_fmt(ctx, (prefix + "lset " + action + " арены").c_str(), KOTO_ENT_CODE);
+        api->c_fmt(ctx, en ? " Specify a chat category name.\nExample: " : " Укажите название категории чатов.\nПример: ", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, (prefix + "lset " + action + (en ? " arenas" : " арены")).c_str(), KOTO_ENT_CODE);
         api->c_edit(ctx, 0);
         return;
     }
@@ -467,14 +470,14 @@ static void cmd_lset(koto_ctx* ctx, const koto_api* api) {
             arr.push_back(target_id);
             set_db_json(api, ctx, "sets", sets);
             api->c_emoji(ctx, "✅", SUCCESS_EMOJI_ID);
-            api->c_fmt(ctx, " Чат успешно добавлен в категорию «", KOTO_ENT_BOLD);
+            api->c_fmt(ctx, en ? " Chat added to category «" : " Чат успешно добавлен в категорию «", KOTO_ENT_BOLD);
             api->c_fmt(ctx, category.c_str(), KOTO_ENT_CODE);
             api->c_fmt(ctx, "» (ID: ", KOTO_ENT_BOLD);
             api->c_fmt(ctx, std::to_string(target_id).c_str(), KOTO_ENT_CODE);
             api->c_fmt(ctx, ").", KOTO_ENT_BOLD);
         } else {
             api->c_emoji(ctx, "ℹ️", LINK_EMOJI_ID);
-            api->c_text(ctx, (" Этот чат уже находится в категории «" + category + "».").c_str());
+            api->c_text(ctx, (en ? (" This chat is already in category «" + category + "».") : (" Этот чат уже находится в категории «" + category + "».")).c_str());
         }
         api->c_edit(ctx, 0);
         return;
@@ -485,7 +488,7 @@ static void cmd_lset(koto_ctx* ctx, const koto_api* api) {
         api->c_reset(ctx);
         if (!sets.contains(category)) {
             api->c_emoji(ctx, "❌", ERROR_EMOJI_ID);
-            api->c_fmt(ctx, (" Категория «" + category + "» не существует.").c_str(), KOTO_ENT_BOLD);
+            api->c_fmt(ctx, (en ? (" Category «" + category + "» does not exist.") : (" Категория «" + category + "» не существует.")).c_str(), KOTO_ENT_BOLD);
             api->c_edit(ctx, 0);
             return;
         }
@@ -499,12 +502,12 @@ static void cmd_lset(koto_ctx* ctx, const koto_api* api) {
                 if (arr.empty()) sets.erase(category);
                 set_db_json(api, ctx, "sets", sets);
                 api->c_emoji(ctx, "🗑️", TRASH_EMOJI_ID);
-                api->c_fmt(ctx, " Чат удалён из категории «", KOTO_ENT_BOLD);
+                api->c_fmt(ctx, en ? " Chat removed from category «" : " Чат удалён из категории «", KOTO_ENT_BOLD);
                 api->c_fmt(ctx, category.c_str(), KOTO_ENT_CODE);
                 api->c_fmt(ctx, "».", KOTO_ENT_BOLD);
             } else {
                 api->c_emoji(ctx, "❌", ERROR_EMOJI_ID);
-                api->c_fmt(ctx, (" Чата " + std::to_string(target_id) + " нет в категории «" + category + "».").c_str(), KOTO_ENT_BOLD);
+                api->c_fmt(ctx, (en ? (" Chat " + std::to_string(target_id) + " is not in category «" + category + "».") : (" Чата " + std::to_string(target_id) + " нет в категории «" + category + "».")).c_str(), KOTO_ENT_BOLD);
             }
         } else {
             sets.erase(category);
@@ -517,9 +520,9 @@ static void cmd_lset(koto_ctx* ctx, const koto_api* api) {
             }
 
             api->c_emoji(ctx, "🗑️", TRASH_EMOJI_ID);
-            api->c_fmt(ctx, " Категория «", KOTO_ENT_BOLD);
+            api->c_fmt(ctx, en ? " Category «" : " Категория «", KOTO_ENT_BOLD);
             api->c_fmt(ctx, category.c_str(), KOTO_ENT_CODE);
-            api->c_fmt(ctx, "» со всеми настройками удалена.", KOTO_ENT_BOLD);
+            api->c_fmt(ctx, en ? "» and all its settings deleted." : "» со всеми настройками удалена.", KOTO_ENT_BOLD);
         }
         api->c_edit(ctx, 0);
         return;
@@ -527,15 +530,16 @@ static void cmd_lset(koto_ctx* ctx, const koto_api* api) {
 
     api->c_reset(ctx);
     api->c_emoji(ctx, "❌", ERROR_EMOJI_ID);
-    api->c_fmt(ctx, " Неизвестное действие: ", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? " Unknown action: " : " Неизвестное действие: ", KOTO_ENT_BOLD);
     api->c_fmt(ctx, action.c_str(), KOTO_ENT_CODE);
-    api->c_text(ctx, ". Доступно: add, rm, list, cfg.");
+    api->c_text(ctx, en ? ". Available: add, rm, list, cfg." : ". Доступно: add, rm, list, cfg.");
     api->c_edit(ctx, 0);
 }
 
 // ── Обработчик команды .ltpl ────────────────────────────────────────────────
 static void cmd_ltpl(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     std::string args_str = api->cmd_args(ctx) ? api->cmd_args(ctx) : "";
     std::vector<std::string> args = split_words(args_str);
@@ -544,11 +548,11 @@ static void cmd_ltpl(koto_ctx* ctx, const koto_api* api) {
     if (args.empty()) {
         api->c_reset(ctx);
         api->c_emoji(ctx, "❌", ERROR_EMOJI_ID);
-        api->c_fmt(ctx, " Использование: ", KOTO_ENT_BOLD);
-        api->c_fmt(ctx, (prefix + "ltpl <save/del/list/view> [имя_шаблона] [текст]").c_str(), KOTO_ENT_CODE);
-        api->c_text(ctx, "\n\n💡 Введите ");
+        api->c_fmt(ctx, en ? " Usage: " : " Использование: ", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, (prefix + (en ? "ltpl <save/del/list/view> [template_name] [text]" : "ltpl <save/del/list/view> [имя_шаблона] [текст]")).c_str(), KOTO_ENT_CODE);
+        api->c_text(ctx, en ? "\n\n💡 Run " : "\n\n💡 Введите ");
         api->c_fmt(ctx, (prefix + "linkhelp").c_str(), KOTO_ENT_CODE);
-        api->c_text(ctx, " для примеров шаблонов.");
+        api->c_text(ctx, en ? " for template examples." : " для примеров шаблонов.");
         api->c_edit(ctx, 0);
         return;
     }
@@ -568,8 +572,8 @@ static void cmd_ltpl(koto_ctx* ctx, const koto_api* api) {
         if (args.size() < 2) {
             api->c_reset(ctx);
             api->c_emoji(ctx, "❌", ERROR_EMOJI_ID);
-            api->c_fmt(ctx, " Укажите имя шаблона.\nПример: ", KOTO_ENT_BOLD);
-            api->c_fmt(ctx, (prefix + "ltpl save инвайт Привет, {name}! Вот ваши ссылки:\n{links}").c_str(), KOTO_ENT_CODE);
+            api->c_fmt(ctx, en ? " Specify a template name.\nExample: " : " Укажите имя шаблона.\nПример: ", KOTO_ENT_BOLD);
+            api->c_fmt(ctx, (prefix + (en ? "ltpl save invite Hello, {name}! Here are your links:\n{links}" : "ltpl save инвайт Привет, {name}! Вот ваши ссылки:\n{links}")).c_str(), KOTO_ENT_CODE);
             api->c_edit(ctx, 0);
             return;
         }
@@ -624,7 +628,7 @@ static void cmd_ltpl(koto_ctx* ctx, const koto_api* api) {
         if (text_content.empty()) {
             api->c_reset(ctx);
             api->c_emoji(ctx, "❌", ERROR_EMOJI_ID);
-            api->c_fmt(ctx, " Укажите текст шаблона в команде или ответьте на оформленное сообщение.", KOTO_ENT_BOLD);
+            api->c_fmt(ctx, en ? " Provide the template text in the command or reply to a formatted message." : " Укажите текст шаблона в команде или ответьте на оформленное сообщение.", KOTO_ENT_BOLD);
             api->c_edit(ctx, 0);
             return;
         }
@@ -637,9 +641,9 @@ static void cmd_ltpl(koto_ctx* ctx, const koto_api* api) {
 
         api->c_reset(ctx);
         api->c_emoji(ctx, "💾", SAVE_EMOJI_ID);
-        api->c_fmt(ctx, " Шаблон «", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " Template «" : " Шаблон «", KOTO_ENT_BOLD);
         api->c_fmt(ctx, name.c_str(), KOTO_ENT_CODE);
-        api->c_fmt(ctx, "» успешно сохранён со всеми стилями и эмодзи!", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "» saved with all formatting and emojis!" : "» успешно сохранён со всеми стилями и эмодзи!", KOTO_ENT_BOLD);
         api->c_edit(ctx, 0);
         return;
     }
@@ -654,10 +658,10 @@ static void cmd_ltpl(koto_ctx* ctx, const koto_api* api) {
             templates.erase(name);
             set_db_json(api, ctx, "templates", templates);
             api->c_emoji(ctx, "🗑️", TRASH_EMOJI_ID);
-            api->c_fmt(ctx, (" Шаблон «" + name + "» удалён.").c_str(), KOTO_ENT_BOLD);
+            api->c_fmt(ctx, (en ? (" Template «" + name + "» deleted.") : (" Шаблон «" + name + "» удалён.")).c_str(), KOTO_ENT_BOLD);
         } else {
             api->c_emoji(ctx, "❌", ERROR_EMOJI_ID);
-            api->c_fmt(ctx, (" Шаблон «" + name + "» не найден.").c_str(), KOTO_ENT_BOLD);
+            api->c_fmt(ctx, (en ? (" Template «" + name + "» not found.") : (" Шаблон «" + name + "» не найден.")).c_str(), KOTO_ENT_BOLD);
         }
         api->c_edit(ctx, 0);
         return;
@@ -668,13 +672,13 @@ static void cmd_ltpl(koto_ctx* ctx, const koto_api* api) {
         api->c_reset(ctx);
         if (templates.empty()) {
             api->c_emoji(ctx, "📝", TPL_EMOJI_ID);
-            api->c_fmt(ctx, " Список сохранённых шаблонов пуст.\nСоздайте шаблон: ", KOTO_ENT_BOLD);
-            api->c_fmt(ctx, (prefix + "ltpl save <имя> <текст>").c_str(), KOTO_ENT_CODE);
+            api->c_fmt(ctx, en ? " Saved templates list is empty.\nCreate a template: " : " Список сохранённых шаблонов пуст.\nСоздайте шаблон: ", KOTO_ENT_BOLD);
+            api->c_fmt(ctx, (prefix + (en ? "ltpl save <name> <text>" : "ltpl save <имя> <текст>")).c_str(), KOTO_ENT_CODE);
             api->c_edit(ctx, 0);
             return;
         }
         api->c_emoji(ctx, "📝", TPL_EMOJI_ID);
-        api->c_fmt(ctx, " Сохранённые шаблоны текстов:\n\n", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " Saved message templates:\n\n" : " Сохранённые шаблоны текстов:\n\n", KOTO_ENT_BOLD);
         for (auto it = templates.begin(); it != templates.end(); ++it) {
             api->c_text(ctx, "• ");
             api->c_fmt(ctx, it.key().c_str(), KOTO_ENT_CODE);
@@ -692,7 +696,7 @@ static void cmd_ltpl(koto_ctx* ctx, const koto_api* api) {
         if (!templates.contains(name)) {
             api->c_reset(ctx);
             api->c_emoji(ctx, "❌", ERROR_EMOJI_ID);
-            api->c_fmt(ctx, (" Шаблон «" + name + "» не найден.").c_str(), KOTO_ENT_BOLD);
+            api->c_fmt(ctx, (en ? (" Template «" + name + "» not found.") : (" Шаблон «" + name + "» не найден.")).c_str(), KOTO_ENT_BOLD);
             api->c_edit(ctx, 0);
             return;
         }
@@ -705,7 +709,7 @@ static void cmd_ltpl(koto_ctx* ctx, const koto_api* api) {
         }
 
         api->c_reset(ctx);
-        api->c_fmt(ctx, ("Предпросмотр шаблона «" + name + "»:\n\n").c_str(), KOTO_ENT_BOLD);
+        api->c_fmt(ctx, (en ? ("Preview of template «" + name + "»:\n\n") : ("Предпросмотр шаблона «" + name + "»:\n\n")).c_str(), KOTO_ENT_BOLD);
         int base_mark = api->c_mark(ctx);
         api->c_text(ctx, t_str.c_str());
         for (const auto& e : ents) {
@@ -717,15 +721,16 @@ static void cmd_ltpl(koto_ctx* ctx, const koto_api* api) {
 
     api->c_reset(ctx);
     api->c_emoji(ctx, "❌", ERROR_EMOJI_ID);
-    api->c_fmt(ctx, " Неизвестное действие: ", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? " Unknown action: " : " Неизвестное действие: ", KOTO_ENT_BOLD);
     api->c_fmt(ctx, action.c_str(), KOTO_ENT_CODE);
-    api->c_text(ctx, ". Доступно: save, del, list, view.");
+    api->c_text(ctx, en ? ". Available: save, del, list, view." : ". Доступно: save, del, list, view.");
     api->c_edit(ctx, 0);
 }
 
 // ── Обработчик команды .link ────────────────────────────────────────────────
 static void cmd_link(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     std::string args_str = api->cmd_args(ctx) ? api->cmd_args(ctx) : "";
     std::vector<std::string> args = split_words(args_str);
@@ -734,11 +739,11 @@ static void cmd_link(koto_ctx* ctx, const koto_api* api) {
     if (args.size() < 2) {
         api->c_reset(ctx);
         api->c_emoji(ctx, "❌", ERROR_EMOJI_ID);
-        api->c_fmt(ctx, " Использование: ", KOTO_ENT_BOLD);
-        api->c_fmt(ctx, (prefix + "link [юзер] <категория> <шаблон> [текст/тег]").c_str(), KOTO_ENT_CODE);
-        api->c_text(ctx, "\n\n💡 Пример: ");
-        api->c_fmt(ctx, (prefix + "link @player арены инвайт NaVi").c_str(), KOTO_ENT_CODE);
-        api->c_text(ctx, "\nГде «арены» — категория чатов, «инвайт» — имя шаблона, «NaVi» — название команды.");
+        api->c_fmt(ctx, en ? " Usage: " : " Использование: ", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, (prefix + (en ? "link [user] <category> <template> [text/tag]" : "link [юзер] <категория> <шаблон> [текст/тег]")).c_str(), KOTO_ENT_CODE);
+        api->c_text(ctx, en ? "\n\n💡 Example: " : "\n\n💡 Пример: ");
+        api->c_fmt(ctx, (prefix + (en ? "link @player arenas invite NaVi" : "link @player арены инвайт NaVi")).c_str(), KOTO_ENT_CODE);
+        api->c_text(ctx, en ? "\nWhere «arenas» is the chat category, «invite» is the template name, «NaVi» is the team name." : "\nГде «арены» — категория чатов, «инвайт» — имя шаблона, «NaVi» — название команды.");
         api->c_edit(ctx, 0);
         return;
     }
@@ -767,8 +772,8 @@ static void cmd_link(koto_ctx* ctx, const koto_api* api) {
         if (args.size() < 3) {
             api->c_reset(ctx);
             api->c_emoji(ctx, "❌", ERROR_EMOJI_ID);
-            api->c_fmt(ctx, " Укажите категорию чатов и шаблон текста.\nПример: ", KOTO_ENT_BOLD);
-            api->c_fmt(ctx, (prefix + "link " + first_arg + " арены инвайт NaVi").c_str(), KOTO_ENT_CODE);
+            api->c_fmt(ctx, en ? " Specify a chat category and message template.\nExample: " : " Укажите категорию чатов и шаблон текста.\nПример: ", KOTO_ENT_BOLD);
+            api->c_fmt(ctx, (prefix + "link " + first_arg + (en ? " arenas invite NaVi" : " арены инвайт NaVi")).c_str(), KOTO_ENT_CODE);
             api->c_edit(ctx, 0);
             return;
         }
@@ -788,7 +793,7 @@ static void cmd_link(koto_ctx* ctx, const koto_api* api) {
         } else {
             api->c_reset(ctx);
             api->c_emoji(ctx, "❌", ERROR_EMOJI_ID);
-            api->c_fmt(ctx, " Укажите получателя (@username, ID или ответом на сообщение).", KOTO_ENT_BOLD);
+            api->c_fmt(ctx, en ? " Specify a recipient (@username, ID, or reply to a message)." : " Укажите получателя (@username, ID или ответом на сообщение).", KOTO_ENT_BOLD);
             api->c_edit(ctx, 0);
             return;
         }
@@ -835,15 +840,15 @@ static void cmd_link(koto_ctx* ctx, const koto_api* api) {
     api->c_reset(ctx);
     if (!sets.contains(category_name)) {
         api->c_emoji(ctx, "❌", ERROR_EMOJI_ID);
-        api->c_fmt(ctx, (" Категория чатов «" + category_name + "» не найдена.\nСоздайте её: ").c_str(), KOTO_ENT_BOLD);
+        api->c_fmt(ctx, (en ? (" Chat category «" + category_name + "» not found.\nCreate it: ") : (" Категория чатов «" + category_name + "» не найдена.\nСоздайте её: ")).c_str(), KOTO_ENT_BOLD);
         api->c_fmt(ctx, (prefix + "lset add " + category_name).c_str(), KOTO_ENT_CODE);
         api->c_edit(ctx, 0);
         return;
     }
     if (!templates.contains(template_name)) {
         api->c_emoji(ctx, "❌", ERROR_EMOJI_ID);
-        api->c_fmt(ctx, (" Шаблон «" + template_name + "» не найден.\nСоздайте его: ").c_str(), KOTO_ENT_BOLD);
-        api->c_fmt(ctx, (prefix + "ltpl save " + template_name + " <текст>").c_str(), KOTO_ENT_CODE);
+        api->c_fmt(ctx, (en ? (" Template «" + template_name + "» not found.\nCreate it: ") : (" Шаблон «" + template_name + "» не найден.\nСоздайте его: ")).c_str(), KOTO_ENT_BOLD);
+        api->c_fmt(ctx, (prefix + "ltpl save " + template_name + (en ? " <text>" : " <текст>")).c_str(), KOTO_ENT_CODE);
         api->c_edit(ctx, 0);
         return;
     }
@@ -851,14 +856,14 @@ static void cmd_link(koto_ctx* ctx, const koto_api* api) {
     auto chat_ids = sets[category_name];
     if (chat_ids.empty()) {
         api->c_emoji(ctx, "❌", ERROR_EMOJI_ID);
-        api->c_fmt(ctx, (" В категории «" + category_name + "» пока нет добавленных чатов.").c_str(), KOTO_ENT_BOLD);
+        api->c_fmt(ctx, (en ? (" Category «" + category_name + "» has no chats yet.") : (" В категории «" + category_name + "» пока нет добавленных чатов.")).c_str(), KOTO_ENT_BOLD);
         api->c_edit(ctx, 0);
         return;
     }
 
     // Сообщение ожидания
     api->c_emoji(ctx, "⏳", WAIT_EMOJI_ID);
-    api->c_fmt(ctx, " Генерирую ссылки...", KOTO_ENT_ITALIC);
+    api->c_fmt(ctx, en ? " Generating links..." : " Генерирую ссылки...", KOTO_ENT_ITALIC);
     api->c_edit(ctx, 0);
 
     json active_links = get_db_json(api, ctx, "active_links", json::object());
@@ -875,7 +880,7 @@ static void cmd_link(koto_ctx* ctx, const koto_api* api) {
         long long cid = cid_val.get<long long>();
 
         std::string j_chat = koto_utils::get_chat_full_json(api, ctx, cid);
-        std::string title = "Чат " + std::to_string(cid);
+        std::string title = (en ? "Chat " : "Чат ") + std::to_string(cid);
         std::string username;
         try {
             auto j_obj = json::parse(j_chat);
@@ -965,9 +970,9 @@ static void cmd_link(koto_ctx* ctx, const koto_api* api) {
                 link
             });
         } else {
-            std::string reason = "ошибка создания";
-            if (err_desc.find("INVITES_TOO_MUCH") != std::string::npos) reason = "превышен лимит 100 ссылок в чате";
-            else if (err_desc.find("CHAT_ADMIN_REQUIRED") != std::string::npos) reason = "нет прав администратора";
+            std::string reason = en ? "creation failed" : "ошибка создания";
+            if (err_desc.find("INVITES_TOO_MUCH") != std::string::npos) reason = en ? "chat invite link limit (100) exceeded" : "превышен лимит 100 ссылок в чате";
+            else if (err_desc.find("CHAT_ADMIN_REQUIRED") != std::string::npos) reason = en ? "admin rights required" : "нет прав администратора";
             else if (!err_desc.empty()) reason = err_desc;
             failed_chats.push_back(title + " — " + reason);
         }
@@ -981,7 +986,7 @@ static void cmd_link(koto_ctx* ctx, const koto_api* api) {
     // Имя целевого пользователя
     char name_buf[256] = {0};
     int nn = api->user_name(ctx, target_user_id, name_buf, sizeof(name_buf));
-    std::string target_name = (nn > 0 && name_buf[0]) ? std::string(name_buf) : ("Пользователь " + std::to_string(target_user_id));
+    std::string target_name = (nn > 0 && name_buf[0]) ? std::string(name_buf) : ((en ? "User " : "Пользователь ") + std::to_string(target_user_id));
 
     json tpl_data = templates[template_name];
     std::string tpl_text = tpl_data.value("text", "");
@@ -1020,20 +1025,21 @@ static void cmd_link(koto_ctx* ctx, const koto_api* api) {
     if (!failed_chats.empty()) {
         api->c_reset(ctx);
         api->c_emoji(ctx, "⚠️", ERROR_EMOJI_ID);
-        api->c_fmt(ctx, " Внимание: не удалось создать ссылки для некоторых чатов:\n\n", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " Warning: failed to create invite links for some chats:\n\n" : " Внимание: не удалось создать ссылки для некоторых чатов:\n\n", KOTO_ENT_BOLD);
         for (const auto& w : failed_chats) {
             api->c_text(ctx, ("• " + w + "\n").c_str());
         }
-        api->c_text(ctx, "\n💡 Если исчерпан лимит ссылок (макс. 100 на чат), используйте команду ");
+        api->c_text(ctx, en ? "\n💡 If the link limit (max 100 per chat) is reached, run " : "\n💡 Если исчерпан лимит ссылок (макс. 100 на чат), используйте команду ");
         std::string p = get_cmd_prefix(api, ctx);
         api->c_fmt(ctx, (p + "linkreset " + category_name).c_str(), KOTO_ENT_CODE);
-        api->c_text(ctx, " чтобы аннулировать старые ссылки.");
+        api->c_text(ctx, en ? " to revoke old links." : " чтобы аннулировать старые ссылки.");
         api->c_send(ctx, api->chat_id(ctx), KOTO_NO_LINK_PREVIEW);
     }
 }
 
 static void cmd_linkreset(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     std::string args_str = api->cmd_args(ctx) ? api->cmd_args(ctx) : "";
     std::vector<std::string> args = split_words(args_str);
@@ -1042,9 +1048,9 @@ static void cmd_linkreset(koto_ctx* ctx, const koto_api* api) {
     if (args.empty()) {
         api->c_reset(ctx);
         api->c_emoji(ctx, "❌", ERROR_EMOJI_ID);
-        api->c_fmt(ctx, " Использование: ", KOTO_ENT_BOLD);
-        api->c_fmt(ctx, (prefix + "linkreset <категория> [тег/команда]").c_str(), KOTO_ENT_CODE);
-        api->c_text(ctx, "\n\n• Без тега — аннулирует ВСЕ ссылки в выбранной категории.\n• С тегом — аннулирует только выданные для конкретного тега (названия команды).");
+        api->c_fmt(ctx, en ? " Usage: " : " Использование: ", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, (prefix + (en ? "linkreset <category> [tag/team]" : "linkreset <категория> [тег/команда]")).c_str(), KOTO_ENT_CODE);
+        api->c_text(ctx, en ? "\n\n• Without a tag — revokes ALL links in the selected category.\n• With a tag — revokes only links issued for that tag (team name)." : "\n\n• Без тега — аннулирует ВСЕ ссылки в выбранной категории.\n• С тегом — аннулирует только выданные для конкретного тега (названия команды).");
         api->c_edit(ctx, 0);
         return;
     }
@@ -1058,7 +1064,7 @@ static void cmd_linkreset(koto_ctx* ctx, const koto_api* api) {
     if (!active_links.contains(category) || active_links[category].empty()) {
         api->c_reset(ctx);
         api->c_emoji(ctx, "ℹ️", LINK_EMOJI_ID);
-        api->c_fmt(ctx, (" Нет активных ссылок для категории «" + category + "».").c_str(), KOTO_ENT_BOLD);
+        api->c_fmt(ctx, (en ? (" No active links for category «" + category + "».") : (" Нет активных ссылок для категории «" + category + "».")).c_str(), KOTO_ENT_BOLD);
         api->c_edit(ctx, 0);
         return;
     }
@@ -1079,14 +1085,14 @@ static void cmd_linkreset(koto_ctx* ctx, const koto_api* api) {
     if (to_revoke.empty()) {
         api->c_reset(ctx);
         api->c_emoji(ctx, "ℹ️", LINK_EMOJI_ID);
-        api->c_fmt(ctx, (" Не найдено ссылок с тегом «" + target_tag + "» в категории «" + category + "».").c_str(), KOTO_ENT_BOLD);
+        api->c_fmt(ctx, (en ? (" No links found with tag «" + target_tag + "» in category «" + category + "».") : (" Не найдено ссылок с тегом «" + target_tag + "» в категории «" + category + "».")).c_str(), KOTO_ENT_BOLD);
         api->c_edit(ctx, 0);
         return;
     }
 
     api->c_reset(ctx);
     api->c_emoji(ctx, "⏳", WAIT_EMOJI_ID);
-    api->c_fmt(ctx, (" Аннулирую " + std::to_string(to_revoke.size()) + " ссылок...").c_str(), KOTO_ENT_ITALIC);
+    api->c_fmt(ctx, (en ? (" Revoking " + std::to_string(to_revoke.size()) + " links...") : (" Аннулирую " + std::to_string(to_revoke.size()) + " ссылок...")).c_str(), KOTO_ENT_ITALIC);
     api->c_edit(ctx, 0);
 
     int count = 0;
@@ -1108,10 +1114,10 @@ static void cmd_linkreset(koto_ctx* ctx, const koto_api* api) {
     active_links[category] = to_keep;
     set_db_json(api, ctx, "active_links", active_links);
 
-    std::string tag_info = !target_tag.empty() ? (" для команды «" + target_tag + "»") : " (все в категории)";
+    std::string tag_info = !target_tag.empty() ? (en ? (" for team «" + target_tag + "»") : (" для команды «" + target_tag + "»")) : (en ? " (all in category)" : " (все в категории)");
     api->c_reset(ctx);
     api->c_emoji(ctx, "🔄", RESET_EMOJI_ID);
-    api->c_fmt(ctx, (" Успешно аннулировано: " + std::to_string(count) + " ссылок" + tag_info + ".").c_str(), KOTO_ENT_BOLD);
+    api->c_fmt(ctx, (en ? (" Successfully revoked: " + std::to_string(count) + " links" + tag_info + ".") : (" Успешно аннулировано: " + std::to_string(count) + " ссылок" + tag_info + ".")).c_str(), KOTO_ENT_BOLD);
     api->c_edit(ctx, 0);
 }
 
@@ -1185,56 +1191,56 @@ static const koto_command COMMANDS[] = {
         "lset",
         &cmd_lset,
         KOTO_LEVEL_TRUSTED,
-        "Управление категориями чатов для выдачи ссылок.",
-        "<add/rm/list/cfg> [категория] [id_чата]"
+        "[ru] Управление категориями чатов для выдачи ссылок. [en] Manage chat categories for invite link distribution.",
+        "<add/rm/list/cfg> [category] [chat_id]"
     },
     {
         "linkset",
         &cmd_lset,
         KOTO_LEVEL_TRUSTED,
-        "Синоним команды .lset (управление категориями чатов).",
-        "<add/rm/list/cfg> [категория] [id_чата]"
+        "[ru] Синоним команды .lset (управление категориями чатов). [en] Alias for .lset (manage chat categories).",
+        "<add/rm/list/cfg> [category] [chat_id]"
     },
     {
         "ltpl",
         &cmd_ltpl,
         KOTO_LEVEL_TRUSTED,
-        "Управление шаблонами сообщений с ссылками.",
-        "<save/del/list/view> [имя_шаблона] [текст]"
+        "[ru] Управление шаблонами сообщений с ссылками. [en] Manage invite link message templates.",
+        "<save/del/list/view> [name] [text]"
     },
     {
         "linktpl",
         &cmd_ltpl,
         KOTO_LEVEL_TRUSTED,
-        "Синоним команды .ltpl (управление шаблонами).",
-        "<save/del/list/view> [имя_шаблона] [текст]"
+        "[ru] Синоним команды .ltpl (управление шаблонами). [en] Alias for .ltpl (manage templates).",
+        "<save/del/list/view> [name] [text]"
     },
     {
         "link",
         &cmd_link,
         KOTO_LEVEL_TRUSTED,
-        "Сгенерировать и отправить ссылки на чаты.",
-        "[юзер] <категория> <шаблон> [текст/тег]"
+        "[ru] Сгенерировать и отправить ссылки на чаты. [en] Generate and send chat invite links.",
+        "[user] <category> <template> [text/tag]"
     },
     {
         "linkreset",
         &cmd_linkreset,
         KOTO_LEVEL_TRUSTED,
-        "Аннулировать активные ссылки по категории и тегу.",
-        "<категория> [тег/команда]"
+        "[ru] Аннулировать активные ссылки по категории и тегу. [en] Revoke active invite links by category and tag.",
+        "<category> [tag/team]"
     },
     {
         "linkhelp",
         &cmd_linkhelp,
         KOTO_LEVEL_TRUSTED,
-        "Подробная инструкция по выдаче ссылок, категориям и шаблонам.",
+        "[ru] Подробная инструкция по выдаче ссылок, категориям и шаблонам. [en] Detailed guide on invite links, categories, and templates.",
         ""
     },
     {
         "lhelp",
         &cmd_linkhelp,
         KOTO_LEVEL_TRUSTED,
-        "Синоним .linkhelp (быстрая справка по модулю).",
+        "[ru] Синоним .linkhelp (быстрая справка по модулю). [en] Alias for .linkhelp (quick module help).",
         ""
     }
 };
@@ -1242,7 +1248,7 @@ static const koto_command COMMANDS[] = {
 static const koto_module MODULE = {
     KOTO_MODULE_ABI,
     "link_manager",
-    "Модуль для выдачи ссылок на чаты. Управление категориями, шаблонами сообщений, лимитами переходов и сроками ссылок.",
+    "[ru] Модуль для выдачи ссылок на чаты. Управление категориями, шаблонами сообщений, лимитами переходов и сроками ссылок. [en] Chat invite link manager. Manage categories, message templates, join limits, and link expiration.",
     "2.6.0",
     60,
     0,

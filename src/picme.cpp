@@ -40,6 +40,7 @@ static void set_picme_enabled(koto_ctx* ctx, const koto_api* api, bool enabled) 
 // ── Command: .picme ───────────────────────────────────────────────────────────
 void cmd_picme(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    const bool en = koto_is_lang_en(ctx, api) != 0;
 
     bool current = is_picme_enabled(ctx, api);
     bool next = !current;
@@ -47,9 +48,9 @@ void cmd_picme(koto_ctx* ctx, const koto_api* api) {
 
     api->c_reset(ctx);
     if (next) {
-        api->c_fmt(ctx, "😘 Режим пикми включен! ✨", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "😘 PicMe mode enabled! ✨" : "😘 Режим пикми включен! ✨", KOTO_ENT_BOLD);
     } else {
-        api->c_fmt(ctx, "😢 Режим пикми выключен!", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "😢 PicMe mode disabled!" : "😢 Режим пикми выключен!", KOTO_ENT_BOLD);
     }
 
     if (api->is_outgoing(ctx)) {

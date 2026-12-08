@@ -77,10 +77,11 @@ std::string transcribe_audio(koto_ctx* ctx, const koto_api* api, const unsigned 
 // ── Command: .v2t ────────────────────────────────────────────────────────────
 void cmd_v2t(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     if (api->is_outgoing(ctx)) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "🎙️ Распознаю речь…", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "🎙️ Transcribing speech…" : "🎙️ Распознаю речь…", KOTO_ENT_BOLD);
         api->c_edit(ctx, 0);
     }
 
@@ -94,7 +95,8 @@ void cmd_v2t(koto_ctx* ctx, const koto_api* api) {
 
     if (data.empty()) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "❌ Ответьте на голосовое сообщение или видео-кружок: .v2t", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "❌ Reply to a voice message or video note: .v2t"
+                           : "❌ Ответьте на голосовое сообщение или видео-кружок: .v2t", KOTO_ENT_BOLD);
         if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
         else api->c_reply(ctx, 0);
         return;
@@ -118,9 +120,9 @@ void cmd_v2t(koto_ctx* ctx, const koto_api* api) {
 
     api->c_reset(ctx);
     if (result.empty()) {
-        api->c_fmt(ctx, "🫥 Не удалось распознать речь в сообщении.", KOTO_ENT_ITALIC);
+        api->c_fmt(ctx, en ? "🫥 Could not recognize speech in the message." : "🫥 Не удалось распознать речь в сообщении.", KOTO_ENT_ITALIC);
     } else {
-        api->c_fmt(ctx, "🎙️ Распознанный текст (by kote):\n\n", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "🎙️ Transcribed text (by kote):\n\n" : "🎙️ Распознанный текст (by kote):\n\n", KOTO_ENT_BOLD);
         api->c_fmt(ctx, result.c_str(), KOTO_ENT_BLOCKQUOTE);
     }
 
@@ -131,6 +133,7 @@ void cmd_v2t(koto_ctx* ctx, const koto_api* api) {
 // ── Command: .v2tauto ────────────────────────────────────────────────────────
 void cmd_v2tauto(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     long long cid = api->chat_id(ctx);
     std::string key = "v2t_auto:" + std::to_string(cid);
@@ -148,11 +151,13 @@ void cmd_v2tauto(koto_ctx* ctx, const koto_api* api) {
     if (is_on) {
         api->db_del(ctx, key.c_str());
         api->c_reset(ctx);
-        api->c_fmt(ctx, "🔕 Авто-транскрибация голосовых в этом чате выключена.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "🔕 Auto-transcription of voice messages in this chat is disabled."
+                           : "🔕 Авто-транскрибация голосовых в этом чате выключена.", KOTO_ENT_BOLD);
     } else {
         api->db_set(ctx, key.c_str(), "1");
         api->c_reset(ctx);
-        api->c_fmt(ctx, "🔔 Авто-транскрибация голосовых в этом чате включена! (by kote)", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "🔔 Auto-transcription of voice messages in this chat is enabled! (by kote)"
+                           : "🔔 Авто-транскрибация голосовых в этом чате включена! (by kote)", KOTO_ENT_BOLD);
     }
 
     if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
@@ -193,7 +198,7 @@ int on_watch(koto_ctx* ctx, const koto_api* api) {
 }
 
 const koto_setting_field SETTINGS[] = {
-    {"lang", "Язык распознавания (ru-RU / en-US)", KOTO_FIELD_CHOICE, "ru-RU", "ru-RU,en-US"}
+    {"lang", "[ru] Язык распознавания (ru-RU / en-US) [en] Recognition language (ru-RU / en-US)", KOTO_FIELD_CHOICE, "ru-RU", "ru-RU,en-US"}
 };
 
 const koto_command COMMANDS[] = {

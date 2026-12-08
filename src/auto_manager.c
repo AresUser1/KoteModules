@@ -290,19 +290,23 @@ static void cmd_autread(koto_ctx* ctx, const koto_api* api) {
             if (target==canonical_chat(ctx,api)) chat_set_toggle(ctx,api,"autoread_chats",api->chat_id(ctx),0);
         }
     }
+    int en = koto_is_lang_en(ctx, api);
     api->c_reset(ctx);
-    if (!ok) api->c_text(ctx,"❌ Список чатов заполнен. Настройка не применена.");
-    else if (!local) api->c_text(ctx,on ? "✅ Авточтение включено во всех чатах, кроме сохранённых исключений." : "✅ Авточтение выключено во всех чатах.");
+    if (!ok) api->c_text(ctx, en ? "❌ Chat list is full. Setting was not applied." : "❌ Список чатов заполнен. Настройка не применена.");
+    else if (!local) api->c_text(ctx, on ? (en ? "✅ Auto-read enabled in all chats except saved exclusions." : "✅ Авточтение включено во всех чатах, кроме сохранённых исключений.") : (en ? "✅ Auto-read disabled in all chats." : "✅ Авточтение выключено во всех чатах."));
     else {
-        char text[256];snprintf(text,sizeof(text),"✅ Авточтение %s в чате %lld.%s",on?"включено":"выключено",target,on?"":" Исключение действует и при включённом режиме для всех чатов.");
-        api->c_text(ctx,text);
+        char text[256];
+        if (en) snprintf(text, sizeof(text), "✅ Auto-read %s in chat %lld.%s", on ? "enabled" : "disabled", target, on ? "" : " Exclusion also applies when enabled globally.");
+        else snprintf(text, sizeof(text), "✅ Авточтение %s в чате %lld.%s", on ? "включено" : "выключено", target, on ? "" : " Исключение действует и при включённом режиме для всех чатов.");
+        api->c_text(ctx, text);
     }
     send_result(ctx,api);return;
 usage:
-    api->c_reset(ctx);api->c_text(ctx,"❌ Использование: .autread on|off [this|ID чата]. Неизвестные аргументы не меняют настройки.");
+    api->c_reset(ctx);api->c_text(ctx, koto_is_lang_en(ctx, api) ? "❌ Usage: .autread on|off [this|chat ID]. Unknown arguments do not change settings." : "❌ Использование: .autread on|off [this|ID чата]. Неизвестные аргументы не меняют настройки.");
     send_result(ctx,api);
 }
 static void print_chat_set(koto_ctx* ctx,const koto_api* api,const char* key) {
+    int en = koto_is_lang_en(ctx, api);
     char buf[8192]={0};int n=api->db_get(ctx,key,buf,sizeof(buf)-1);
     if (n<0) n=0;
     buf[n<(int)sizeof(buf)?n:(int)sizeof(buf)-1]=0;
@@ -315,33 +319,35 @@ static void print_chat_set(koto_ctx* ctx,const koto_api* api,const char* key) {
         }
         line=strtok_r(NULL,"\r\n",&save);
     }
-    if (!count) api->c_text(ctx,"нет\n");
-    if (count>25) {char text[64];snprintf(text,sizeof(text),"… ещё %d\n",count-25);api->c_text(ctx,text);}
+    if (!count) api->c_text(ctx, en ? "none\n" : "нет\n");
+    if (count>25) {char text[64];snprintf(text,sizeof(text), en ? "… and %d more\n" : "… ещё %d\n",count-25);api->c_text(ctx,text);}
 }
 static void cmd_autreadlist(koto_ctx* ctx,const koto_api* api) {
     if (is_twin_account(ctx, api)) return;
     if (!api->check_permission(ctx,KOTO_LEVEL_TRUSTED)) return;
+    int en = koto_is_lang_en(ctx, api);
     api->c_reset(ctx);
-    api->c_text(ctx,chat_set_has(ctx,api,"autoread_chats",0)?"Авточтение: все чаты, кроме исключений.\n":"Авточтение по умолчанию выключено.\n");
-    api->c_text(ctx,"\nИсключения (не читать):\n");print_chat_set(ctx,api,"autoread_excluded");
-    api->c_text(ctx,"\nЯвно включённые чаты:\n");print_chat_set(ctx,api,"autoread_chats");
+    api->c_text(ctx, chat_set_has(ctx,api,"autoread_chats",0) ? (en ? "Auto-read: all chats except exclusions.\n" : "Авточтение: все чаты, кроме исключений.\n") : (en ? "Auto-read is disabled by default.\n" : "Авточтение по умолчанию выключено.\n"));
+    api->c_text(ctx, en ? "\nExclusions (do not read):\n" : "\nИсключения (не читать):\n");print_chat_set(ctx,api,"autoread_excluded");
+    api->c_text(ctx, en ? "\nExplicitly enabled chats:\n" : "\nЯвно включённые чаты:\n");print_chat_set(ctx,api,"autoread_chats");
     send_result(ctx,api);
 }
 
 static void cmd_autreadnow(koto_ctx* ctx, const koto_api* api) {
     if (is_twin_account(ctx, api)) return;
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    int en = koto_is_lang_en(ctx, api);
 
     long long cid = api->chat_id(ctx);
     long long mid = api->msg_id ? api->msg_id(ctx) : 0;
 
     if (!api->read_history || !api->read_mentions || !cid) {
-        api->c_reset(ctx);api->c_text(ctx,"❌ Ядро не предоставляет чтение истории и упоминаний.");send_result(ctx,api);return;
+        api->c_reset(ctx);api->c_text(ctx, en ? "❌ Core does not support reading history and mentions." : "❌ Ядро не предоставляет чтение истории и упоминаний.");send_result(ctx,api);return;
     }
     api->read_history(ctx,cid,mid);
     api->read_mentions(ctx,cid);
     api->c_reset(ctx);
-    api->c_text(ctx,"✅ История и упоминания прочитаны.");
+    api->c_text(ctx, en ? "✅ History and mentions marked as read." : "✅ История и упоминания прочитаны.");
     send_result(ctx,api);
 }
 
@@ -402,18 +408,21 @@ static void cmd_autoapprove(koto_ctx* ctx, const koto_api* api) {
         }
     }
 
+    int en = koto_is_lang_en(ctx, api);
     api->c_reset(ctx);
     if (!ok) {
-        api->c_text(ctx, "❌ Список чатов заполнен. Настройка не применена.");
+        api->c_text(ctx, en ? "❌ Chat list is full. Setting was not applied." : "❌ Список чатов заполнен. Настройка не применена.");
     } else {
         api->c_emoji(ctx, "✅", EMO_SUCCESS);
-        api->c_fmt(ctx, " Автоодобрение заявок ", KOTO_ENT_BOLD);
-        api->c_fmt(ctx, on ? "включено" : "выключено", KOTO_ENT_CODE);
+        api->c_fmt(ctx, en ? " Auto-approve join requests " : " Автоодобрение заявок ", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, on ? (en ? "enabled" : "включено") : (en ? "disabled" : "выключено"), KOTO_ENT_CODE);
         char desc[128];
         if (!local) {
-            snprintf(desc, sizeof(desc), " во %s.", on ? "всех чатах, кроме сохранённых исключений" : "всех чатах");
+            if (en) snprintf(desc, sizeof(desc), " in %s.", on ? "all chats except saved exclusions" : "all chats");
+            else snprintf(desc, sizeof(desc), " во %s.", on ? "всех чатах, кроме сохранённых исключений" : "всех чатах");
         } else {
-            snprintf(desc, sizeof(desc), " в чате %lld.%s", target, on ? "" : " Исключение сохранено.");
+            if (en) snprintf(desc, sizeof(desc), " in chat %lld.%s", target, on ? "" : " Exclusion saved.");
+            else snprintf(desc, sizeof(desc), " в чате %lld.%s", target, on ? "" : " Исключение сохранено.");
         }
         api->c_fmt(ctx, desc, KOTO_ENT_BOLD);
     }
@@ -423,7 +432,7 @@ static void cmd_autoapprove(koto_ctx* ctx, const koto_api* api) {
 usage:
     api->c_reset(ctx);
     api->c_emoji(ctx, "❌", EMO_ERROR);
-    api->c_fmt(ctx, " Использование: ", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, koto_is_lang_en(ctx, api) ? " Usage: " : " Использование: ", KOTO_ENT_BOLD);
     char u[128];
     snprintf(u, sizeof(u), "%sautoapprove on|off [this|ID]", pfx);
     api->c_fmt(ctx, u, KOTO_ENT_CODE);
@@ -433,21 +442,22 @@ usage:
 static void cmd_autoapprovelist(koto_ctx* ctx, const koto_api* api) {
     if (is_twin_account(ctx, api)) return;
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    int en = koto_is_lang_en(ctx, api);
 
     api->c_reset(ctx);
     api->c_emoji(ctx, "📋", EMO_LIST);
-    api->c_fmt(ctx, " Автоодобрение заявок:\n\n", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? " Auto-approve join requests:\n\n" : " Автоодобрение заявок:\n\n", KOTO_ENT_BOLD);
 
     if (chat_set_has(ctx, api, "autoapprove_chats", 0)) {
-        api->c_text(ctx, "Статус: включено во всех чатах, кроме исключений.\n\n");
+        api->c_text(ctx, en ? "Status: enabled in all chats except exclusions.\n\n" : "Статус: включено во всех чатах, кроме исключений.\n\n");
     } else {
-        api->c_text(ctx, "Статус: выключено по умолчанию.\n\n");
+        api->c_text(ctx, en ? "Status: disabled by default.\n\n" : "Статус: выключено по умолчанию.\n\n");
     }
 
-    api->c_text(ctx, "Исключения (не одобрять):\n");
+    api->c_text(ctx, en ? "Exclusions (do not approve):\n" : "Исключения (не одобрять):\n");
     print_chat_set(ctx, api, "autoapprove_excluded");
 
-    api->c_text(ctx, "\nЯвно включённые чаты:\n");
+    api->c_text(ctx, en ? "\nExplicitly enabled chats:\n" : "\nЯвно включённые чаты:\n");
     print_chat_set(ctx, api, "autoapprove_chats");
 
     send_result(ctx, api);
@@ -458,18 +468,19 @@ static void cmd_autoapprovelist(koto_ctx* ctx, const koto_api* api) {
 // ══════════════════════════════════════════════════════════════════════════════
 
 static void render_amtwins_panel(koto_ctx* ctx, const koto_api* api) {
+    int en = koto_is_lang_en(ctx, api);
     api->c_reset(ctx);
-    api->c_fmt(ctx, "⚙️ AutoManager — Твинки (авточтение)\n\n", KOTO_ENT_BOLD);
-    api->c_text(ctx, "• ❌ Выкл — твин не читает сообщения\n");
-    api->c_text(ctx, "• ✅ Вкл — твин читает новые входящие сообщения\n");
-    api->c_text(ctx, "Управление: .amtwins on ID или .amtwins off ID\nИсключения .autread off this действуют и для твинков.\n\n");
+    api->c_fmt(ctx, en ? "⚙️ AutoManager — Twins (auto-read)\n\n" : "⚙️ AutoManager — Твинки (авточтение)\n\n", KOTO_ENT_BOLD);
+    api->c_text(ctx, en ? "• ❌ Off — twin does not read messages\n" : "• ❌ Выкл — твин не читает сообщения\n");
+    api->c_text(ctx, en ? "• ✅ On — twin reads new incoming messages\n" : "• ✅ Вкл — твин читает новые входящие сообщения\n");
+    api->c_text(ctx, en ? "Control: .amtwins on ID or .amtwins off ID\nExclusions via .autread off this also apply to twins.\n\n" : "Управление: .amtwins on ID или .amtwins off ID\nИсключения .autread off this действуют и для твинков.\n\n");
 
     TwinItem twins[32];
     int count = get_all_twins(ctx, api, twins, 32);
 
     if (count == 0) {
-        api->c_text(ctx, "Нет добавленных твинков.");
-        api->c_button(ctx, "❌ Закрыть", "am_close", 1);
+        api->c_text(ctx, en ? "No twins added." : "Нет добавленных твинков.");
+        api->c_button(ctx, en ? "❌ Close" : "❌ Закрыть", "am_close", 1);
         return;
     }
 
@@ -485,20 +496,21 @@ static void render_amtwins_panel(koto_ctx* ctx, const koto_api* api) {
         api->c_text(ctx, status);
 
         char btn_label[128];
-        snprintf(btn_label, sizeof(btn_label), "👤 %s [%s]", twins[i].name, mode ? "✅ Вкл" : "❌ Выкл");
+        snprintf(btn_label, sizeof(btn_label), "👤 %s [%s]", twins[i].name, mode ? (en ? "✅ On" : "✅ Вкл") : (en ? "❌ Off" : "❌ Выкл"));
         api->c_button(ctx, btn_label, "am_noop", 1);
 
         char toggle_cb[64];
         snprintf(toggle_cb, sizeof(toggle_cb), "amtwins_toggle:%lld", twins[i].uid);
-        api->c_button(ctx, mode ? "Отключить ❌" : "Включить ✅", toggle_cb, 1);
+        api->c_button(ctx, mode ? (en ? "Disable ❌" : "Отключить ❌") : (en ? "Enable ✅" : "Включить ✅"), toggle_cb, 1);
     }
 
-    api->c_button(ctx, "❌ Закрыть", "am_close", 1);
+    api->c_button(ctx, en ? "❌ Close" : "❌ Закрыть", "am_close", 1);
 }
 
 static void cmd_amtwins(koto_ctx* ctx, const koto_api* api) {
     if (is_twin_account(ctx, api)) return;
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    int en = koto_is_lang_en(ctx, api);
     const char* args = api->cmd_args(ctx);
     while (args && isspace((unsigned char)*args)) ++args;
     if (args && *args && strcmp(args, "list") != 0) {
@@ -506,12 +518,12 @@ static void cmd_amtwins(koto_ctx* ctx, const koto_api* api) {
         long long uid=0;
         if (sscanf(args, "%7s %31s %1s", mode, id_text, extra) != 2 ||
             (strcmp(mode,"on") && strcmp(mode,"off")) || !parse_id(id_text,&uid) || uid<=0) {
-            api->c_reset(ctx);api->c_text(ctx,"❌ Использование: .amtwins [list|on ID|off ID]");send_result(ctx,api);return;
+            api->c_reset(ctx);api->c_text(ctx, en ? "❌ Usage: .amtwins [list|on ID|off ID]" : "❌ Использование: .amtwins [list|on ID|off ID]");send_result(ctx,api);return;
         }
         TwinItem twins[32];int count=get_all_twins(ctx,api,twins,32), found=0;
         for(int i=0;i<count;++i) if(twins[i].uid==uid) found=1;
         if(!found) {
-            api->c_reset(ctx);api->c_text(ctx,"❌ Такой твин не добавлен. Список: .amtwins");send_result(ctx,api);return;
+            api->c_reset(ctx);api->c_text(ctx, en ? "❌ Twin not found. List: .amtwins" : "❌ Такой твин не добавлен. Список: .amtwins");send_result(ctx,api);return;
         }
         char key[64];snprintf(key,sizeof(key),"twin_mode:%lld",uid);
         api->db_set(ctx,key,strcmp(mode,"on")==0?"1":"0");
@@ -576,9 +588,10 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
     if (is_twin_account(ctx, api)) return;
     const char* data = api->cb_data ? api->cb_data(ctx) : NULL;
     if (!data || (strncmp(data, "am_", 3) != 0 && strncmp(data, "amtwins_", 8) != 0)) return;
+    int en = koto_is_lang_en(ctx, api);
 
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) {
-        if (api->cb_answer) api->cb_answer(ctx, "❌ Нет доступа", 1);
+        if (api->cb_answer) api->cb_answer(ctx, en ? "❌ No access" : "❌ Нет доступа", 1);
         return;
     }
 
@@ -588,7 +601,7 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
     }
 
     if (strcmp(data, "am_close") == 0) {
-        if (api->cb_answer) api->cb_answer(ctx, "Закрыто", 0);
+        if (api->cb_answer) api->cb_answer(ctx, en ? "Closed" : "Закрыто", 0);
         if (api->delete_msg) api->delete_msg(ctx);
         return;
     }
@@ -610,7 +623,7 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
             api->db_set(ctx, mode_key, next_str);
 
             if (api->cb_answer) {
-                api->cb_answer(ctx, next ? "Твинк включен ✅" : "Твинк выключен ❌", 0);
+                api->cb_answer(ctx, next ? (en ? "Twin enabled ✅" : "Твинк включен ✅") : (en ? "Twin disabled ❌" : "Твинк выключен ❌"), 0);
             }
             render_amtwins_panel(ctx, api);
             api->c_edit(ctx, 0);
@@ -624,42 +637,42 @@ static const koto_command COMMANDS[] = {
         "autread",
         &cmd_autread,
         KOTO_LEVEL_TRUSTED,
-        "Управление авточтением чатов. Без 'this' — все чаты, с 'this' — текущий.",
+        "[ru] Управление авточтением чатов. Без 'this' — все чаты, с 'this' — текущий. [en] Manage auto-reading chats. Without 'this' — all chats, with 'this' — current chat.",
         "<on|off> [this|ID]"
     },
     {
         "autreadlist",
         &cmd_autreadlist,
         KOTO_LEVEL_TRUSTED,
-        "Список чатов с включённым авточтением.",
+        "[ru] Список чатов с включённым авточтением. [en] List chats with auto-read enabled.",
         ""
     },
     {
         "autreadnow",
         &cmd_autreadnow,
         KOTO_LEVEL_TRUSTED,
-        "Прочитать историю и упоминания в текущем чате прямо сейчас.",
+        "[ru] Прочитать историю и упоминания в текущем чате прямо сейчас. [en] Mark history and mentions as read in the current chat now.",
         ""
     },
     {
         "autoapprove",
         &cmd_autoapprove,
         KOTO_LEVEL_TRUSTED,
-        "Управление автоодобрением заявок на вступление.",
+        "[ru] Управление автоодобрением заявок на вступление. [en] Manage auto-approval of join requests.",
         "<on|off> [this|ID]"
     },
     {
         "autoapprovelist",
         &cmd_autoapprovelist,
         KOTO_LEVEL_TRUSTED,
-        "Список чатов с автоодобрением заявок.",
+        "[ru] Список чатов с автоодобрением заявок. [en] List chats with auto-approve enabled.",
         ""
     },
     {
         "amtwins",
         &cmd_amtwins,
         KOTO_LEVEL_TRUSTED,
-        "Список и управление авточтением твинков.",
+        "[ru] Список и управление авточтением твинков. [en] List and manage twin accounts auto-read.",
         "[list|on ID|off ID]"
     }
 };
@@ -667,7 +680,7 @@ static const koto_command COMMANDS[] = {
 static const koto_module MODULE = {
     .abi_version      = KOTO_MODULE_ABI,
     .name             = "auto_manager",
-    .description      = "Автоматизация: авточтение сообщений, твинки и управление заявками.",
+    .description      = "[ru] Автоматизация: авточтение сообщений, твинки и управление заявками. [en] Automation: auto-read messages, twins, and join request auto-approval.",
     .version          = "1.3.2",
     .min_host_version = 64,
     .update_url       = "https://raw.githubusercontent.com/AresUser1/KoteModules/main/modules/auto_manager.so",

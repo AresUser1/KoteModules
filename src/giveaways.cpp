@@ -92,37 +92,37 @@ static void save_skips(koto_ctx* ctx, const koto_api* api, const std::set<std::s
 }
 
 // ── Форматирование времени ───────────────────────────────────────────────────
-static std::string format_remaining(long long until_ts) {
+static std::string format_remaining(long long until_ts, bool en) {
     time_t now = time(nullptr);
     long long diff = until_ts - now;
-    if (diff <= 0) return "завершён";
+    if (diff <= 0) return en ? "finished" : "завершён";
     long long days = diff / 86400;
     long long hours = (diff % 86400) / 3600;
     long long mins = (diff % 3600) / 60;
     if (days > 0) {
-        return std::to_string(days) + " д. " + std::to_string(hours) + " ч.";
+        return std::to_string(days) + (en ? "d " : " д. ") + std::to_string(hours) + (en ? "h" : " ч.");
     }
     if (hours > 0) {
-        return std::to_string(hours) + " ч. " + std::to_string(mins) + " мин.";
+        return std::to_string(hours) + (en ? "h " : " ч. ") + std::to_string(mins) + (en ? "m" : " мин.");
     }
-    return std::to_string(mins) + " мин.";
+    return std::to_string(mins) + (en ? "m" : " мин.");
 }
 
-static std::string format_prize(const json& gw) {
+static std::string format_prize(const json& gw, bool en) {
     int months = gw.value("months", 0);
     long long stars = gw.value("stars", 0LL);
     std::string desc = gw.value("desc", "");
     if (!desc.empty()) return desc;
     if (months > 0 && stars > 0) {
-        return "Premium (" + std::to_string(months) + " мес.) + " + std::to_string(stars) + " Stars";
+        return "Premium (" + std::to_string(months) + (en ? " mo.) + " : " мес.) + ") + std::to_string(stars) + " Stars";
     }
     if (months > 0) {
-        return "Premium на " + std::to_string(months) + " мес.";
+        return (en ? "Premium for " : "Premium на ") + std::to_string(months) + (en ? " mo." : " мес.");
     }
     if (stars > 0) {
         return std::to_string(stars) + " Stars";
     }
-    return "Приз";
+    return en ? "Prize" : "Приз";
 }
 
 // ── Фоновое обслуживание: проверка результатов и отписка ─────────────────────
@@ -355,6 +355,7 @@ static bool process_giveaway(koto_ctx* ctx, const koto_api* api, long long chat_
 // ── Команда .gw — Включение / отключение авто-участия ─────────────────────────
 static void cmd_gw(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     char en_buf[32] = {0};
     int en_len = api->db_get(ctx, "enabled", en_buf, sizeof(en_buf) - 1);
@@ -366,12 +367,12 @@ static void cmd_gw(koto_ctx* ctx, const koto_api* api) {
     api->c_reset(ctx);
     if (next) {
         api->c_emoji(ctx, "✅", ICON_ON);
-        api->c_fmt(ctx, " Авто-участие в розыгрышах включено\n", KOTO_ENT_BOLD);
-        api->c_fmt(ctx, "Бот будет автоматически вступать в каналы спонсоров и отслеживать призы.", KOTO_ENT_ITALIC);
+        api->c_fmt(ctx, en ? " Auto-join for giveaways enabled\n" : " Авто-участие в розыгрышах включено\n", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "The bot will automatically join sponsor channels and track prizes." : "Бот будет автоматически вступать в каналы спонсоров и отслеживать призы.", KOTO_ENT_ITALIC);
     } else {
         api->c_emoji(ctx, "❌", ICON_OFF);
-        api->c_fmt(ctx, " Авто-участие в розыгрышах отключено\n", KOTO_ENT_BOLD);
-        api->c_fmt(ctx, "Новые розыгрыши не будут отслеживаться.", KOTO_ENT_ITALIC);
+        api->c_fmt(ctx, en ? " Auto-join for giveaways disabled\n" : " Авто-участие в розыгрышах отключено\n", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "New giveaways will not be tracked." : "Новые розыгрыши не будут отслеживаться.", KOTO_ENT_ITALIC);
     }
     send_result(ctx, api);
 }
@@ -379,6 +380,7 @@ static void cmd_gw(koto_ctx* ctx, const koto_api* api) {
 // ── Команда .gwst — Список активных розыгрышей ────────────────────────────────
 static void cmd_gwst(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     run_maintenance(ctx, api);
 
@@ -398,14 +400,14 @@ static void cmd_gwst(koto_ctx* ctx, const koto_api* api) {
 
     api->c_reset(ctx);
     api->c_emoji(ctx, "🎁", ICON_GIFT);
-    api->c_fmt(ctx, " Активные розыгрыши", KOTO_ENT_BOLD);
-    std::string header_cnt = " (всего: " + std::to_string(active.size()) + ")\n\n";
+    api->c_fmt(ctx, en ? " Active giveaways" : " Активные розыгрыши", KOTO_ENT_BOLD);
+    std::string header_cnt = (en ? " (total: " : " (всего: ") + std::to_string(active.size()) + ")\n\n";
     api->c_fmt(ctx, header_cnt.c_str(), KOTO_ENT_NONE);
 
     if (active.empty()) {
-        api->c_fmt(ctx, "Нет активных розыгрышей.\nИспользуйте ", KOTO_ENT_ITALIC);
+        api->c_fmt(ctx, en ? "No active giveaways.\nUse " : "Нет активных розыгрышей.\nИспользуйте ", KOTO_ENT_ITALIC);
         api->c_fmt(ctx, ".gwscan", KOTO_ENT_CODE);
-        api->c_fmt(ctx, " для сканирования истории чатов.", KOTO_ENT_ITALIC);
+        api->c_fmt(ctx, en ? " to scan chat history." : " для сканирования истории чатов.", KOTO_ENT_ITALIC);
         send_result(ctx, api);
         return;
     }
@@ -413,7 +415,7 @@ static void cmd_gwst(koto_ctx* ctx, const koto_api* api) {
     int count = 0;
     for (const auto& gw : active) {
         if (++count > 25) {
-            std::string more = "...\nи ещё " + std::to_string(active.size() - 25) + " розыгрышей.";
+            std::string more = (en ? "...\nand " : "...\nи ещё ") + std::to_string(active.size() - 25) + (en ? " more giveaways." : " розыгрышей.");
             api->c_fmt(ctx, more.c_str(), KOTO_ENT_ITALIC);
             break;
         }
@@ -424,15 +426,15 @@ static void cmd_gwst(koto_ctx* ctx, const koto_api* api) {
         int ch_count = gw.contains("channels") && gw["channels"].is_array() ? (int)gw["channels"].size() : 0;
 
         api->c_emoji(ctx, "⭐", ICON_STAR);
-        std::string prize_line = " " + format_prize(gw) + "\n";
+        std::string prize_line = " " + format_prize(gw, en) + "\n";
         api->c_fmt(ctx, prize_line.c_str(), KOTO_ENT_BOLD);
 
-        api->c_fmt(ctx, "  ⏳ До завершения: ", KOTO_ENT_NONE);
-        std::string rem_line = format_remaining(until) + "\n";
+        api->c_fmt(ctx, en ? "  ⏳ Ends in: " : "  ⏳ До завершения: ", KOTO_ENT_NONE);
+        std::string rem_line = format_remaining(until, en) + "\n";
         api->c_fmt(ctx, rem_line.c_str(), KOTO_ENT_CODE);
 
-        api->c_fmt(ctx, "  📢 Спонсоров: ", KOTO_ENT_NONE);
-        std::string ch_line = std::to_string(ch_count) + " каналов\n";
+        api->c_fmt(ctx, en ? "  📢 Sponsors: " : "  📢 Спонсоров: ", KOTO_ENT_NONE);
+        std::string ch_line = std::to_string(ch_count) + (en ? " channels\n" : " каналов\n");
         api->c_fmt(ctx, ch_line.c_str(), KOTO_ENT_NONE);
 
         std::string link;
@@ -444,7 +446,7 @@ static void cmd_gwst(koto_ctx* ctx, const koto_api* api) {
             link = "https://t.me/c/" + std::to_string(cid) + "/" + std::to_string(mid);
         }
         api->c_fmt(ctx, "  🔗 ", KOTO_ENT_NONE);
-        api->c_url(ctx, "Перейти к розыгрышу", link.c_str());
+        api->c_url(ctx, en ? "Open giveaway" : "Перейти к розыгрышу", link.c_str());
         api->c_fmt(ctx, "\n\n", KOTO_ENT_NONE);
     }
 
@@ -454,6 +456,7 @@ static void cmd_gwst(koto_ctx* ctx, const koto_api* api) {
 // ── Команда .gwstats — Полная статистика ──────────────────────────────────────
 static void cmd_gwstats(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     run_maintenance(ctx, api);
 
@@ -486,33 +489,33 @@ static void cmd_gwstats(koto_ctx* ctx, const koto_api* api) {
 
     api->c_reset(ctx);
     api->c_emoji(ctx, "📊", ICON_STATS);
-    api->c_fmt(ctx, " Статистика розыгрышей\n\n", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? " Giveaway statistics\n\n" : " Статистика розыгрышей\n\n", KOTO_ENT_BOLD);
 
-    api->c_fmt(ctx, "🎁 Участвовал всего: ", KOTO_ENT_NONE);
+    api->c_fmt(ctx, en ? "🎁 Total joined: " : "🎁 Участвовал всего: ", KOTO_ENT_NONE);
     std::string s_total = std::to_string(total_joined) + "\n";
     api->c_fmt(ctx, s_total.c_str(), KOTO_ENT_CODE);
 
-    api->c_fmt(ctx, "🏆 Побед: ", KOTO_ENT_NONE);
+    api->c_fmt(ctx, en ? "🏆 Wins: " : "🏆 Побед: ", KOTO_ENT_NONE);
     std::string s_wins = std::to_string(wins) + "\n";
     api->c_fmt(ctx, s_wins.c_str(), KOTO_ENT_CODE);
 
-    api->c_fmt(ctx, "⏳ Активных сейчас: ", KOTO_ENT_NONE);
+    api->c_fmt(ctx, en ? "⏳ Active now: " : "⏳ Активных сейчас: ", KOTO_ENT_NONE);
     std::string s_active = std::to_string(active) + "\n";
     api->c_fmt(ctx, s_active.c_str(), KOTO_ENT_CODE);
 
-    api->c_fmt(ctx, "🕒 Ожидают итогов: ", KOTO_ENT_NONE);
+    api->c_fmt(ctx, en ? "🕒 Awaiting results: " : "🕒 Ожидают итогов: ", KOTO_ENT_NONE);
     std::string s_waiting = std::to_string(waiting) + "\n\n";
     api->c_fmt(ctx, s_waiting.c_str(), KOTO_ENT_CODE);
 
-    api->c_fmt(ctx, "📢 Спонсорских каналов всего: ", KOTO_ENT_NONE);
+    api->c_fmt(ctx, en ? "📢 Total sponsor channels: " : "📢 Спонсорских каналов всего: ", KOTO_ENT_NONE);
     std::string s_ch_tot = std::to_string(total_channels) + "\n";
     api->c_fmt(ctx, s_ch_tot.c_str(), KOTO_ENT_CODE);
 
-    api->c_fmt(ctx, "✅ Сейчас в подписках: ", KOTO_ENT_NONE);
+    api->c_fmt(ctx, en ? "✅ Currently subscribed: " : "✅ Сейчас в подписках: ", KOTO_ENT_NONE);
     std::string s_sub = std::to_string(subscribed_now) + "\n";
     api->c_fmt(ctx, s_sub.c_str(), KOTO_ENT_CODE);
 
-    api->c_fmt(ctx, "🚪 Покинул каналов: ", KOTO_ENT_NONE);
+    api->c_fmt(ctx, en ? "🚪 Left channels: " : "🚪 Покинул каналов: ", KOTO_ENT_NONE);
     std::string s_left = std::to_string(left_channels) + "\n";
     api->c_fmt(ctx, s_left.c_str(), KOTO_ENT_CODE);
 
@@ -522,9 +525,10 @@ static void cmd_gwstats(koto_ctx* ctx, const koto_api* api) {
 // ── Команда .gwscan — Сканирование чатов на пропущенные розыгрыши ────────────
 static void cmd_gwscan(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
     if (!api->host_call_json) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "Хост не поддерживает сканирование.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "Host does not support scanning." : "Хост не поддерживает сканирование.", KOTO_ENT_BOLD);
         send_result(ctx, api);
         return;
     }
@@ -538,8 +542,8 @@ static void cmd_gwscan(koto_ctx* ctx, const koto_api* api) {
 
     api->c_reset(ctx);
     api->c_emoji(ctx, "⏳", ICON_TIME);
-    api->c_fmt(ctx, " Сканирование чатов...\n", KOTO_ENT_BOLD);
-    api->c_fmt(ctx, "Поиск пропущенных розыгрышей в диалогах.", KOTO_ENT_ITALIC);
+    api->c_fmt(ctx, en ? " Scanning chats...\n" : " Сканирование чатов...\n", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? "Searching for missed giveaways in dialogs." : "Поиск пропущенных розыгрышей в диалогах.", KOTO_ENT_ITALIC);
     send_result(ctx, api);
 
     // 1. Получаем список диалогов
@@ -600,20 +604,20 @@ static void cmd_gwscan(koto_ctx* ctx, const koto_api* api) {
 
     api->c_reset(ctx);
     api->c_emoji(ctx, "✅", ICON_ON);
-    api->c_fmt(ctx, " Сканирование завершено!\n\n", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? " Scan complete!\n\n" : " Сканирование завершено!\n\n", KOTO_ENT_BOLD);
 
-    api->c_fmt(ctx, "Проверено диалогов: ", KOTO_ENT_NONE);
+    api->c_fmt(ctx, en ? "Dialogs checked: " : "Проверено диалогов: ", KOTO_ENT_NONE);
     std::string s_scanned = std::to_string(scanned_chats) + "\n";
     api->c_fmt(ctx, s_scanned.c_str(), KOTO_ENT_CODE);
 
-    api->c_fmt(ctx, "Найдено новых розыгрышей: ", KOTO_ENT_NONE);
+    api->c_fmt(ctx, en ? "New giveaways found: " : "Найдено новых розыгрышей: ", KOTO_ENT_NONE);
     std::string s_found = std::to_string(found_giveaways) + "\n";
     api->c_fmt(ctx, s_found.c_str(), KOTO_ENT_CODE);
 
     if (found_giveaways > 0) {
-        api->c_fmt(ctx, "\nИспользуйте ", KOTO_ENT_NONE);
+        api->c_fmt(ctx, en ? "\nUse " : "\nИспользуйте ", KOTO_ENT_NONE);
         api->c_fmt(ctx, ".gwst", KOTO_ENT_CODE);
-        api->c_fmt(ctx, " для просмотра активных розыгрышей.", KOTO_ENT_NONE);
+        api->c_fmt(ctx, en ? " to view active giveaways." : " для просмотра активных розыгрышей.", KOTO_ENT_NONE);
     }
     send_result(ctx, api);
 }
@@ -650,49 +654,49 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
 static const koto_setting_field SETTINGS[] = {
     {
         "enabled",
-        "Включить авто-участие в розыгрышах",
+        "[ru] Включить авто-участие в розыгрышах [en] Enable auto-join for giveaways",
         KOTO_FIELD_BOOL,
         "true",
         nullptr
     },
     {
         "target",
-        "Какие розыгрыши отслеживать (All, Premium, Stars)",
+        "[ru] Какие розыгрыши отслеживать (All, Premium, Stars) [en] Which giveaways to track (All, Premium, Stars)",
         KOTO_FIELD_STR,
         "All",
         nullptr
     },
     {
         "mute_channels",
-        "Заглушать уведомления спонсорских каналов",
+        "[ru] Заглушать уведомления спонсорских каналов [en] Mute sponsor channel notifications",
         KOTO_FIELD_BOOL,
         "true",
         nullptr
     },
     {
         "archive_channels",
-        "Отправлять спонсорские каналы в архив",
+        "[ru] Отправлять спонсорские каналы в архив [en] Archive sponsor channels",
         KOTO_FIELD_BOOL,
         "true",
         nullptr
     },
     {
         "auto_leave",
-        "Автоматически выходить из каналов после розыгрыша",
+        "[ru] Автоматически выходить из каналов после розыгрыша [en] Automatically leave channels after giveaway ends",
         KOTO_FIELD_BOOL,
         "true",
         nullptr
     },
     {
         "leave_after_hours",
-        "Через сколько часов после окончания выходить из каналов",
+        "[ru] Через сколько часов после окончания выходить из каналов [en] Hours after giveaway ends before leaving channels",
         KOTO_FIELD_INT,
         "24",
         nullptr
     },
     {
         "scan_history_limit",
-        "Лимит сообщений на чат при сканировании (.gwscan)",
+        "[ru] Лимит сообщений на чат при сканировании (.gwscan) [en] Message limit per chat when scanning (.gwscan)",
         KOTO_FIELD_INT,
         "50",
         nullptr
@@ -704,36 +708,36 @@ static const koto_command COMMANDS[] = {
         "gw",
         &cmd_gw,
         KOTO_LEVEL_TRUSTED,
-        "Включить или выключить авто-участие в розыгрышах.",
+        "[ru] Включить или выключить авто-участие в розыгрышах. [en] Enable or disable giveaway auto-join.",
         nullptr
     },
     {
         "gwst",
         &cmd_gwst,
         KOTO_LEVEL_TRUSTED,
-        "Показать список всех активных розыгрышей и оставшееся время.",
+        "[ru] Показать список всех активных розыгрышей и оставшееся время. [en] Show all active giveaways and remaining time.",
         nullptr
     },
     {
         "gwstats",
         &cmd_gwstats,
         KOTO_LEVEL_TRUSTED,
-        "Подробная статистика участий, побед и спонсорских каналов.",
+        "[ru] Подробная статистика участий, побед и спонсорских каналов. [en] Detailed statistics of entries, wins, and sponsor channels.",
         nullptr
     },
     {
         "gwscan",
         &cmd_gwscan,
         KOTO_LEVEL_TRUSTED,
-        "Просканировать историю чатов и диалогов на пропущенные розыгрыши.",
-        "[лимит_сообщений_на_чат]"
+        "[ru] Просканировать историю чатов и диалогов на пропущенные розыгрыши. [en] Scan chat history for missed giveaways.",
+        "[limit_per_chat]"
     }
 };
 
 static const koto_module MODULE = {
     KOTO_MODULE_ABI,
     "giveaways",
-    "Автоматическое участие в Telegram-розыгрышах (Premium & Stars) с отпиской от спонсоров.",
+    "[ru] Автоматическое участие в Telegram-розыгрышах (Premium & Stars) с отпиской от спонсоров. [en] Automatic participation in Telegram giveaways (Premium & Stars) with auto-leave from sponsor channels.",
     "2.0.0", 87,
     0,
     COMMANDS,

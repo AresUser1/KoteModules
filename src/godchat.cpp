@@ -99,12 +99,12 @@ static bool parse_duration_sec(const std::string& raw, int& out_sec) {
     return true;
 }
 
-static std::string fmt_duration(int sec) {
-    if (sec <= 0) return "навсегда";
-    if (sec % 86400 == 0) return std::to_string(sec / 86400) + " дн.";
-    if (sec % 3600 == 0) return std::to_string(sec / 3600) + " ч.";
-    if (sec % 60 == 0) return std::to_string(sec / 60) + " мин.";
-    return std::to_string(sec) + " сек.";
+static std::string fmt_duration(int sec, bool en = false) {
+    if (sec <= 0) return en ? "forever" : "навсегда";
+    if (sec % 86400 == 0) return std::to_string(sec / 86400) + (en ? " d." : " дн.");
+    if (sec % 3600 == 0) return std::to_string(sec / 3600) + (en ? " h." : " ч.");
+    if (sec % 60 == 0) return std::to_string(sec / 60) + (en ? " min." : " мин.");
+    return std::to_string(sec) + (en ? " sec." : " сек.");
 }
 
 static bool is_int_str(const std::string& s) {
@@ -153,11 +153,13 @@ static long long resolve_target(koto_ctx* ctx, const koto_api* api, std::vector<
 
 // ── Баны / Кики / Муты ───────────────────────────────────────────────────────
 static void cmd_ban(koto_ctx* ctx, const koto_api* api) {
+    bool en = koto_is_lang_en(ctx, api) != 0;
     auto toks = split_ws(trim(api->cmd_args ? api->cmd_args(ctx) : ""));
     long long uid = resolve_target(ctx, api, toks);
     if (uid == 0) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "\xE2\x9D\x8C Укажите пользователя (@username / ID) или ответьте на сообщение.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "\xE2\x9D\x8C Specify a user (@username / ID) or reply to a message."
+                           : "\xE2\x9D\x8C Укажите пользователя (@username / ID) или ответьте на сообщение.", KOTO_ENT_BOLD);
         reply_or_edit(ctx, api);
         return;
     }
@@ -183,35 +185,37 @@ static void cmd_ban(koto_ctx* ctx, const koto_api* api) {
     api->c_reset(ctx);
     api->c_emoji(ctx, "\xF0\x9F\x9A\xAB", 5278578973595427038LL);
     api->c_text(ctx, " ");
-    api->c_fmt(ctx, "Забанен: ", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? "Banned: " : "Забанен: ", KOTO_ENT_BOLD);
     api->c_text(ctx, resolve_name(ctx, api, uid).c_str());
-    api->c_text(ctx, ("\n\xE2\x8F\xB1 Срок: " + fmt_duration(dur_sec)).c_str());
-    if (!reason.empty()) api->c_text(ctx, ("\n\xE2\x9C\x8F\xEF\xB8\x8F Причина: " + reason).c_str());
+    api->c_text(ctx, ((en ? "\n\xE2\x8F\xB1 Duration: " : "\n\xE2\x8F\xB1 Срок: ") + fmt_duration(dur_sec, en)).c_str());
+    if (!reason.empty()) api->c_text(ctx, ((en ? "\n\xE2\x9C\x8F\xEF\xB8\x8F Reason: " : "\n\xE2\x9C\x8F\xEF\xB8\x8F Причина: ") + reason).c_str());
     reply_or_edit(ctx, api);
 }
 
 static void cmd_unban(koto_ctx* ctx, const koto_api* api) {
+    bool en = koto_is_lang_en(ctx, api) != 0;
     auto toks = split_ws(trim(api->cmd_args ? api->cmd_args(ctx) : ""));
     long long uid = resolve_target(ctx, api, toks);
     if (uid == 0) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "\xE2\x9D\x8C Укажите пользователя для разбана.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "\xE2\x9D\x8C Specify a user to unban." : "\xE2\x9D\x8C Укажите пользователя для разбана.", KOTO_ENT_BOLD);
         reply_or_edit(ctx, api);
         return;
     }
     if (api->unban_user) api->unban_user(ctx, api->chat_id(ctx), uid);
     api->c_reset(ctx);
     api->c_emoji(ctx, "\xE2\x9C\x85", 5206607081334906820LL);
-    api->c_text(ctx, (" Разбанен: " + resolve_name(ctx, api, uid)).c_str());
+    api->c_text(ctx, ((en ? " Unbanned: " : " Разбанен: ") + resolve_name(ctx, api, uid)).c_str());
     reply_or_edit(ctx, api);
 }
 
 static void cmd_kick(koto_ctx* ctx, const koto_api* api) {
+    bool en = koto_is_lang_en(ctx, api) != 0;
     auto toks = split_ws(trim(api->cmd_args ? api->cmd_args(ctx) : ""));
     long long uid = resolve_target(ctx, api, toks);
     if (uid == 0) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "\xE2\x9D\x8C Укажите пользователя для кика.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "\xE2\x9D\x8C Specify a user to kick." : "\xE2\x9D\x8C Укажите пользователя для кика.", KOTO_ENT_BOLD);
         reply_or_edit(ctx, api);
         return;
     }
@@ -221,18 +225,19 @@ static void cmd_kick(koto_ctx* ctx, const koto_api* api) {
     api->c_reset(ctx);
     api->c_emoji(ctx, "\xF0\x9F\x93\xA4", 5873225338984599714LL);
     api->c_text(ctx, " ");
-    api->c_fmt(ctx, "Кикнут: ", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? "Kicked: " : "Кикнут: ", KOTO_ENT_BOLD);
     api->c_text(ctx, resolve_name(ctx, api, uid).c_str());
-    if (!reason.empty()) api->c_text(ctx, ("\n\xE2\x9C\x8F\xEF\xB8\x8F Причина: " + reason).c_str());
+    if (!reason.empty()) api->c_text(ctx, ((en ? "\n\xE2\x9C\x8F\xEF\xB8\x8F Reason: " : "\n\xE2\x9C\x8F\xEF\xB8\x8F Причина: ") + reason).c_str());
     reply_or_edit(ctx, api);
 }
 
 static void cmd_mute(koto_ctx* ctx, const koto_api* api) {
+    bool en = koto_is_lang_en(ctx, api) != 0;
     auto toks = split_ws(trim(api->cmd_args ? api->cmd_args(ctx) : ""));
     long long uid = resolve_target(ctx, api, toks);
     if (uid == 0) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "\xE2\x9D\x8C Укажите пользователя для мута.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "\xE2\x9D\x8C Specify a user to mute." : "\xE2\x9D\x8C Укажите пользователя для мута.", KOTO_ENT_BOLD);
         reply_or_edit(ctx, api);
         return;
     }
@@ -248,36 +253,39 @@ static void cmd_mute(koto_ctx* ctx, const koto_api* api) {
     api->c_reset(ctx);
     api->c_emoji(ctx, "\xF0\x9F\xA4\x90", 5407001145740631266LL);
     api->c_text(ctx, " ");
-    api->c_fmt(ctx, "Замучен: ", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? "Muted: " : "Замучен: ", KOTO_ENT_BOLD);
     api->c_text(ctx, resolve_name(ctx, api, uid).c_str());
-    api->c_text(ctx, ("\n\xE2\x8F\xB1 Срок: " + fmt_duration(dur_sec)).c_str());
-    if (!reason.empty()) api->c_text(ctx, ("\n\xE2\x9C\x8F\xEF\xB8\x8F Причина: " + reason).c_str());
+    api->c_text(ctx, ((en ? "\n\xE2\x8F\xB1 Duration: " : "\n\xE2\x8F\xB1 Срок: ") + fmt_duration(dur_sec, en)).c_str());
+    if (!reason.empty()) api->c_text(ctx, ((en ? "\n\xE2\x9C\x8F\xEF\xB8\x8F Reason: " : "\n\xE2\x9C\x8F\xEF\xB8\x8F Причина: ") + reason).c_str());
     reply_or_edit(ctx, api);
 }
 
 static void cmd_unmute(koto_ctx* ctx, const koto_api* api) {
+    bool en = koto_is_lang_en(ctx, api) != 0;
     auto toks = split_ws(trim(api->cmd_args ? api->cmd_args(ctx) : ""));
     long long uid = resolve_target(ctx, api, toks);
     if (uid == 0) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "\xE2\x9D\x8C Укажите пользователя для снятия мута.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "\xE2\x9D\x8C Specify a user to unmute." : "\xE2\x9D\x8C Укажите пользователя для снятия мута.", KOTO_ENT_BOLD);
         reply_or_edit(ctx, api);
         return;
     }
     if (api->unmute_user) api->unmute_user(ctx, api->chat_id(ctx), uid);
     api->c_reset(ctx);
     api->c_emoji(ctx, "\xE2\x9C\x85", 5206607081334906820LL);
-    api->c_text(ctx, (" Мут снят: " + resolve_name(ctx, api, uid)).c_str());
+    api->c_text(ctx, ((en ? " Unmuted: " : " Мут снят: ") + resolve_name(ctx, api, uid)).c_str());
     reply_or_edit(ctx, api);
 }
 
 // ── Делит-мут (.dmute) ───────────────────────────────────────────────────────
 static void cmd_dmute(koto_ctx* ctx, const koto_api* api) {
+    bool en = koto_is_lang_en(ctx, api) != 0;
     auto toks = split_ws(trim(api->cmd_args ? api->cmd_args(ctx) : ""));
     long long uid = resolve_target(ctx, api, toks);
     if (uid == 0) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "\xE2\x9D\x8C Ответьте на сообщение или укажите @username/ID для делит-мута.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "\xE2\x9D\x8C Reply to a message or specify @username/ID for delete-mute."
+                           : "\xE2\x9D\x8C Ответьте на сообщение или укажите @username/ID для делит-мута.", KOTO_ENT_BOLD);
         reply_or_edit(ctx, api);
         return;
     }
@@ -295,7 +303,7 @@ static void cmd_dmute(koto_ctx* ctx, const koto_api* api) {
         api->db_set(ctx, key.c_str(), dm.dump().c_str());
         api->c_reset(ctx);
         api->c_emoji(ctx, "\xE2\x9C\x85", 5206607081334906820LL);
-        api->c_text(ctx, (" Делит-мут снят: " + resolve_name(ctx, api, uid)).c_str());
+        api->c_text(ctx, ((en ? " Delete-mute disabled: " : " Делит-мут снят: ") + resolve_name(ctx, api, uid)).c_str());
         reply_or_edit(ctx, api);
         return;
     }
@@ -307,25 +315,28 @@ static void cmd_dmute(koto_ctx* ctx, const koto_api* api) {
     api->c_reset(ctx);
     api->c_emoji(ctx, "\xF0\x9F\xA4\x90", 5407001145740631266LL);
     api->c_text(ctx, " ");
-    api->c_fmt(ctx, "Делит-мут включён: ", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? "Delete-mute enabled: " : "Делит-мут включён: ", KOTO_ENT_BOLD);
     api->c_text(ctx, resolve_name(ctx, api, uid).c_str());
-    api->c_text(ctx, ("\n\xE2\x8F\xB1 Срок: " + fmt_duration(dur_sec)).c_str());
+    api->c_text(ctx, ((en ? "\n\xE2\x8F\xB1 Duration: " : "\n\xE2\x8F\xB1 Срок: ") + fmt_duration(dur_sec, en)).c_str());
     reply_or_edit(ctx, api);
 }
 
 // ── Глобальный бан/разбан (.gban / .gunban) ──────────────────────────────────
 static void do_global_ban(koto_ctx* ctx, const koto_api* api, bool is_ban) {
+    bool en = koto_is_lang_en(ctx, api) != 0;
     auto toks = split_ws(trim(api->cmd_args ? api->cmd_args(ctx) : ""));
     long long uid = resolve_target(ctx, api, toks);
     if (uid == 0) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "\xE2\x9D\x8C Укажите пользователя (@username / ID / реплай).", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "\xE2\x9D\x8C Specify a user (@username / ID / reply)."
+                           : "\xE2\x9D\x8C Укажите пользователя (@username / ID / реплай).", KOTO_ENT_BOLD);
         reply_or_edit(ctx, api);
         return;
     }
 
     api->c_reset(ctx);
-    api->c_fmt(ctx, is_ban ? "\xE2\x8F\xB3 Выполняю глобальный бан..." : "\xE2\x8F\xB3 Выполняю глобальный разбан...", KOTO_ENT_ITALIC);
+    api->c_fmt(ctx, is_ban ? (en ? "\xE2\x8F\xB3 Running global ban..." : "\xE2\x8F\xB3 Выполняю глобальный бан...")
+                           : (en ? "\xE2\x8F\xB3 Running global unban..." : "\xE2\x8F\xB3 Выполняю глобальный разбан..."), KOTO_ENT_ITALIC);
     reply_or_edit(ctx, api);
 
     int count = 0;
@@ -352,8 +363,8 @@ static void do_global_ban(koto_ctx* ctx, const koto_api* api, bool is_ban) {
 
     api->c_reset(ctx);
     api->c_emoji(ctx, is_ban ? "\xF0\x9F\x9A\xAB" : "\xE2\x9C\x85", is_ban ? 5278578973595427038LL : 5206607081334906820LL);
-    api->c_text(ctx, (" " + std::string(is_ban ? "Глобальный бан" : "Глобальный разбан") + ": " +
-                      resolve_name(ctx, api, uid) + " (чатов: " + std::to_string(count) + ")").c_str());
+    api->c_text(ctx, (" " + std::string(is_ban ? (en ? "Global ban" : "Глобальный бан") : (en ? "Global unban" : "Глобальный разбан")) + ": " +
+                      resolve_name(ctx, api, uid) + (en ? " (chats: " : " (чатов: ") + std::to_string(count) + ")").c_str());
     reply_or_edit(ctx, api);
 }
 
@@ -362,12 +373,14 @@ static void cmd_gunban(koto_ctx* ctx, const koto_api* api) { do_global_ban(ctx, 
 
 // ── Purge / Del ──────────────────────────────────────────────────────────────
 static void cmd_purge(koto_ctx* ctx, const koto_api* api) {
+    bool en = koto_is_lang_en(ctx, api) != 0;
     long long rid = api->reply_msg_id ? api->reply_msg_id(ctx) : 0;
     long long mid = api->msg_id ? api->msg_id(ctx) : 0;
     long long cid = api->chat_id(ctx);
     if (rid == 0 || !api->delete_message) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "\xE2\x9D\x8C Ответьте на сообщение, до которого нужно удалить историю.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "\xE2\x9D\x8C Reply to the message up to which history should be deleted."
+                           : "\xE2\x9D\x8C Ответьте на сообщение, до которого нужно удалить историю.", KOTO_ENT_BOLD);
         reply_or_edit(ctx, api);
         return;
     }
@@ -434,9 +447,11 @@ static void cmd_del(koto_ctx* ctx, const koto_api* api) {
 
 // ── Префиксы и администрирование (.pref, .aclear) ───────────────────────────
 static void cmd_pref(koto_ctx* ctx, const koto_api* api) {
+    bool en = koto_is_lang_en(ctx, api) != 0;
     if (!api->admin_action) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "\xE2\x9D\x8C Требуется Host >= 60 (admin_action).", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "\xE2\x9D\x8C Requires Host >= 60 (admin_action)."
+                           : "\xE2\x9D\x8C Требуется Host >= 60 (admin_action).", KOTO_ENT_BOLD);
         reply_or_edit(ctx, api);
         return;
     }
@@ -444,7 +459,8 @@ static void cmd_pref(koto_ctx* ctx, const koto_api* api) {
     long long uid = resolve_target(ctx, api, toks);
     if (uid == 0) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "\xE2\x9D\x8C Ответьте на сообщение или укажите пользователя.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "\xE2\x9D\x8C Reply to a message or specify a user."
+                           : "\xE2\x9D\x8C Ответьте на сообщение или укажите пользователя.", KOTO_ENT_BOLD);
         reply_or_edit(ctx, api);
         return;
     }
@@ -457,37 +473,40 @@ static void cmd_pref(koto_ctx* ctx, const koto_api* api) {
     api->admin_action(ctx, KOTO_ADMIN_RANK, api->chat_id(ctx), uid, "", rank.c_str());
     api->c_reset(ctx);
     api->c_emoji(ctx, "\xE2\x9C\x8F\xEF\xB8\x8F", 5879841310902324730LL);
-    api->c_text(ctx, (" Префикс для " + resolve_name(ctx, api, uid) + " обновлён: ").c_str());
-    api->c_fmt(ctx, rank.empty() ? "(снят)" : rank.c_str(), KOTO_ENT_CODE);
+    api->c_text(ctx, ((en ? " Prefix for " : " Префикс для ") + resolve_name(ctx, api, uid) + (en ? " updated: " : " обновлён: ")).c_str());
+    api->c_fmt(ctx, rank.empty() ? (en ? "(removed)" : "(снят)") : rank.c_str(), KOTO_ENT_CODE);
     reply_or_edit(ctx, api);
 }
 
 static void cmd_aclear(koto_ctx* ctx, const koto_api* api) {
+    bool en = koto_is_lang_en(ctx, api) != 0;
     if (!api->admin_action) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "\xE2\x9D\x8C Требуется Host >= 60 (admin_action).", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "\xE2\x9D\x8C Requires Host >= 60 (admin_action)."
+                           : "\xE2\x9D\x8C Требуется Host >= 60 (admin_action).", KOTO_ENT_BOLD);
         reply_or_edit(ctx, api);
         return;
     }
     api->admin_action(ctx, KOTO_ADMIN_CLEAR_TAGS, api->chat_id(ctx), 0, "", "");
     api->c_reset(ctx);
     api->c_emoji(ctx, "\xE2\x9C\x85", 5206607081334906820LL);
-    api->c_text(ctx, " Запрос на очистку админ-тегов отправлен.");
+    api->c_text(ctx, en ? " Admin tags clear request sent." : " Запрос на очистку админ-тегов отправлен.");
     reply_or_edit(ctx, api);
 }
 
 // ── Карточка участника (.member) & Случайный участник (.rmember) ────────────
 static void cmd_member(koto_ctx* ctx, const koto_api* api) {
+    bool en = koto_is_lang_en(ctx, api) != 0;
     auto toks = split_ws(trim(api->cmd_args ? api->cmd_args(ctx) : ""));
     long long uid = resolve_target(ctx, api, toks);
     if (uid == 0 && api->get_me) uid = api->get_me(ctx);
 
     api->c_reset(ctx);
-    api->c_fmt(ctx, "\xF0\x9F\x91\xA4 Карточка участника\n\n", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? "\xF0\x9F\x91\xA4 Member Card\n\n" : "\xF0\x9F\x91\xA4 Карточка участника\n\n", KOTO_ENT_BOLD);
     api->c_fmt(ctx, "ID: ", KOTO_ENT_BOLD);
     api->c_fmt(ctx, std::to_string(uid).c_str(), KOTO_ENT_CODE);
     api->c_text(ctx, "\n");
-    api->c_fmt(ctx, "Имя: ", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? "Name: " : "Имя: ", KOTO_ENT_BOLD);
     api->c_text(ctx, resolve_name(ctx, api, uid).c_str());
 
     if (api->user_full_json) {
@@ -504,7 +523,7 @@ static void cmd_member(koto_ctx* ctx, const koto_api* api) {
                 }
                 if (uj.contains("about") && uj["about"].is_string() && !uj["about"].get<std::string>().empty()) {
                     api->c_text(ctx, "\n");
-                    api->c_fmt(ctx, "Био: ", KOTO_ENT_BOLD);
+                    api->c_fmt(ctx, en ? "Bio: " : "Био: ", KOTO_ENT_BOLD);
                     api->c_text(ctx, uj["about"].get<std::string>().c_str());
                 }
             }
@@ -514,9 +533,10 @@ static void cmd_member(koto_ctx* ctx, const koto_api* api) {
 }
 
 static void cmd_rmember(koto_ctx* ctx, const koto_api* api) {
+    bool en = koto_is_lang_en(ctx, api) != 0;
     if (!api->get_history_json) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "\xE2\x9D\x8C Требуется get_history_json.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "\xE2\x9D\x8C Requires get_history_json." : "\xE2\x9D\x8C Требуется get_history_json.", KOTO_ENT_BOLD);
         reply_or_edit(ctx, api);
         return;
     }
@@ -535,7 +555,8 @@ static void cmd_rmember(koto_ctx* ctx, const koto_api* api) {
     }
     if (uids.empty()) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "\xE2\x9D\x8C Не найдено активных участников в последних сообщениях.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "\xE2\x9D\x8C No active members found in recent messages."
+                           : "\xE2\x9D\x8C Не найдено активных участников в последних сообщениях.", KOTO_ENT_BOLD);
         reply_or_edit(ctx, api);
         return;
     }
@@ -547,7 +568,7 @@ static void cmd_rmember(koto_ctx* ctx, const koto_api* api) {
     api->c_reset(ctx);
     api->c_emoji(ctx, "\xF0\x9F\x8E\xB2", 5444931419270839381LL);
     api->c_text(ctx, " ");
-    api->c_fmt(ctx, "Случайный участник: ", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? "Random member: " : "Случайный участник: ", KOTO_ENT_BOLD);
     api->c_text(ctx, resolve_name(ctx, api, chosen).c_str());
     api->c_text(ctx, " (");
     api->c_fmt(ctx, std::to_string(chosen).c_str(), KOTO_ENT_CODE);
@@ -557,9 +578,10 @@ static void cmd_rmember(koto_ctx* ctx, const koto_api* api) {
 
 // ── Экспорт сообщений участника в .txt (.getmsg) ─────────────────────────────
 static void cmd_getmsg(koto_ctx* ctx, const koto_api* api) {
+    bool en = koto_is_lang_en(ctx, api) != 0;
     if (!api->get_history_json) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "\xE2\x9D\x8C Требуется get_history_json.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "\xE2\x9D\x8C Requires get_history_json." : "\xE2\x9D\x8C Требуется get_history_json.", KOTO_ENT_BOLD);
         reply_or_edit(ctx, api);
         return;
     }
@@ -567,7 +589,8 @@ static void cmd_getmsg(koto_ctx* ctx, const koto_api* api) {
     long long uid = resolve_target(ctx, api, toks);
     if (uid == 0) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "\xE2\x9D\x8C Укажите участника (@username / ID / реплай).", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "\xE2\x9D\x8C Specify a member (@username / ID / reply)."
+                           : "\xE2\x9D\x8C Укажите участника (@username / ID / реплай).", KOTO_ENT_BOLD);
         reply_or_edit(ctx, api);
         return;
     }
@@ -577,13 +600,13 @@ static void cmd_getmsg(koto_ctx* ctx, const koto_api* api) {
     }
 
     api->c_reset(ctx);
-    api->c_fmt(ctx, "\xE2\x8F\xB3 Собираю сообщения участника...", KOTO_ENT_ITALIC);
+    api->c_fmt(ctx, en ? "\xE2\x8F\xB3 Collecting member messages..." : "\xE2\x8F\xB3 Собираю сообщения участника...", KOTO_ENT_ITALIC);
     reply_or_edit(ctx, api);
 
     long long cid = api->chat_id(ctx);
     std::string uname = resolve_name(ctx, api, uid);
     std::ostringstream out;
-    out << "=== Сообщения пользователя " << uname << " (ID: " << uid << ") ===\n\n";
+    out << (en ? "=== Messages from user " : "=== Сообщения пользователя ") << uname << " (ID: " << uid << ") ===\n\n";
 
     int found = 0, fetched = 0, offset_id = 0;
     std::vector<char> buf(512 * 1024);
@@ -619,7 +642,8 @@ static void cmd_getmsg(koto_ctx* ctx, const koto_api* api) {
 
     if (found == 0) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, ("Сообщений от " + uname + " за последние " + std::to_string(fetched) + " сообщений не найдено.").c_str(), KOTO_ENT_BOLD);
+        api->c_fmt(ctx, (en ? ("No messages from " + uname + " found in the last " + std::to_string(fetched) + " messages.")
+                            : ("Сообщений от " + uname + " за последние " + std::to_string(fetched) + " сообщений не найдено.")).c_str(), KOTO_ENT_BOLD);
         reply_or_edit(ctx, api);
         return;
     }
@@ -628,7 +652,8 @@ static void cmd_getmsg(koto_ctx* ctx, const koto_api* api) {
     std::string fname = "messages_" + std::to_string(uid) + ".txt";
     api->c_reset(ctx);
     api->c_emoji(ctx, "\xF0\x9F\x92\xAC", 5253590213917158323LL);
-    api->c_text(ctx, (" Собрано " + std::to_string(found) + " сообщений от " + uname).c_str());
+    api->c_text(ctx, (en ? (" Collected " + std::to_string(found) + " messages from " + uname)
+                         : (" Собрано " + std::to_string(found) + " сообщений от " + uname)).c_str());
     api->c_send_bytes(ctx, cid, fname.c_str(),
                       reinterpret_cast<const unsigned char*>(content.data()),
                       static_cast<int>(content.size()), KOTO_SEND_AS_FILE);
@@ -636,7 +661,8 @@ static void cmd_getmsg(koto_ctx* ctx, const koto_api* api) {
 }
 
 // ── Стражи чата (.nochan, .guest) ────────────────────────────────────────────
-static void toggle_guard(koto_ctx* ctx, const koto_api* api, const char* prefix_key, const char* label) {
+static void toggle_guard(koto_ctx* ctx, const koto_api* api, const char* prefix_key, const char* label_ru, const char* label_en) {
+    bool en = koto_is_lang_en(ctx, api) != 0;
     long long cid = api->chat_id(ctx);
     std::string key = std::string(prefix_key) + "_" + std::to_string(cid);
     long long cur = api->db_get_int(ctx, key.c_str(), 0);
@@ -644,12 +670,12 @@ static void toggle_guard(koto_ctx* ctx, const koto_api* api, const char* prefix_
     api->db_set_int(ctx, key.c_str(), nxt);
     api->c_reset(ctx);
     api->c_emoji(ctx, nxt ? "\xE2\x9C\x85" : "\xE2\xAC\x9C", nxt ? 5206607081334906820LL : 5985346521103604145LL);
-    api->c_text(ctx, (" " + std::string(label) + ": " + (nxt ? "ВКЛЮЧЕНО" : "ВЫКЛЮЧЕНО")).c_str());
+    api->c_text(ctx, (" " + std::string(en ? label_en : label_ru) + ": " + (nxt ? (en ? "ENABLED" : "ВКЛЮЧЕНО") : (en ? "DISABLED" : "ВЫКЛЮЧЕНО"))).c_str());
     reply_or_edit(ctx, api);
 }
 
-static void cmd_nochan(koto_ctx* ctx, const koto_api* api) { toggle_guard(ctx, api, "nochan", "Запрет сообщений от каналов"); }
-static void cmd_guest(koto_ctx* ctx, const koto_api* api)  { toggle_guard(ctx, api, "guest",  "Блокировка гостевых ботов"); }
+static void cmd_nochan(koto_ctx* ctx, const koto_api* api) { toggle_guard(ctx, api, "nochan", "Запрет сообщений от каналов", "Channel messages block"); }
+static void cmd_guest(koto_ctx* ctx, const koto_api* api)  { toggle_guard(ctx, api, "guest",  "Блокировка гостевых ботов", "Guest bot blocker"); }
 
 // ── Цитаты (.gq / .gfq через Quotly API) ────────────────────────────────────
 static bool b64_decode(const std::string& in, std::vector<unsigned char>& out) {
@@ -678,14 +704,15 @@ static bool b64_decode(const std::string& in, std::vector<unsigned char>& out) {
 }
 
 static void generate_quote(koto_ctx* ctx, const koto_api* api, long long uid, const std::string& name, const std::string& text) {
+    bool en = koto_is_lang_en(ctx, api) != 0;
     if (!api->http_post) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "\xE2\x9D\x8C Требуется Host >= 92 (http_post).", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "\xE2\x9D\x8C Requires Host >= 92 (http_post)." : "\xE2\x9D\x8C Требуется Host >= 92 (http_post).", KOTO_ENT_BOLD);
         reply_or_edit(ctx, api);
         return;
     }
     api->c_reset(ctx);
-    api->c_fmt(ctx, "\xE2\x8F\xB3 Рисую цитату...", KOTO_ENT_ITALIC);
+    api->c_fmt(ctx, en ? "\xE2\x8F\xB3 Rendering quote..." : "\xE2\x8F\xB3 Рисую цитату...", KOTO_ENT_ITALIC);
     reply_or_edit(ctx, api);
 
     json payload = {
@@ -712,7 +739,8 @@ static void generate_quote(koto_ctx* ctx, const koto_api* api, long long uid, co
                                  resp.data(), static_cast<int>(resp.size()));
     if (n <= 0) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "\xE2\x9D\x8C Сервис генерации цитат недоступен.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "\xE2\x9D\x8C Quote generation service is unavailable."
+                           : "\xE2\x9D\x8C Сервис генерации цитат недоступен.", KOTO_ENT_BOLD);
         reply_or_edit(ctx, api);
         return;
     }
@@ -726,7 +754,8 @@ static void generate_quote(koto_ctx* ctx, const koto_api* api, long long uid, co
     std::vector<unsigned char> webp;
     if (b64.empty() || !b64_decode(b64, webp)) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "\xE2\x9D\x8C Не удалось декодировать изображение цитаты.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "\xE2\x9D\x8C Failed to decode quote image."
+                           : "\xE2\x9D\x8C Не удалось декодировать изображение цитаты.", KOTO_ENT_BOLD);
         reply_or_edit(ctx, api);
         return;
     }
@@ -737,10 +766,12 @@ static void generate_quote(koto_ctx* ctx, const koto_api* api, long long uid, co
 }
 
 static void cmd_gq(koto_ctx* ctx, const koto_api* api) {
+    bool en = koto_is_lang_en(ctx, api) != 0;
     const char* rep = api->reply_text ? api->reply_text(ctx) : nullptr;
     if (!rep || !rep[0]) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "\xE2\x9D\x8C Ответьте на сообщение для создания цитаты.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "\xE2\x9D\x8C Reply to a message to create a quote."
+                           : "\xE2\x9D\x8C Ответьте на сообщение для создания цитаты.", KOTO_ENT_BOLD);
         reply_or_edit(ctx, api);
         return;
     }
@@ -749,10 +780,12 @@ static void cmd_gq(koto_ctx* ctx, const koto_api* api) {
 }
 
 static void cmd_gfq(koto_ctx* ctx, const koto_api* api) {
+    bool en = koto_is_lang_en(ctx, api) != 0;
     std::string text = trim(api->cmd_args ? api->cmd_args(ctx) : "");
     if (text.empty()) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "\xE2\x9D\x8C Использование: .gfq <текст фейк-цитаты> (в ответ на пользователя).", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "\xE2\x9D\x8C Usage: .gfq <fake quote text> (in reply to a user)."
+                           : "\xE2\x9D\x8C Использование: .gfq <текст фейк-цитаты> (в ответ на пользователя).", KOTO_ENT_BOLD);
         reply_or_edit(ctx, api);
         return;
     }
@@ -762,9 +795,10 @@ static void cmd_gfq(koto_ctx* ctx, const koto_api* api) {
 
 // ── Закрыть/открыть чат (.banchat) и Паника (.panic) ────────────────────────
 static void cmd_banchat(koto_ctx* ctx, const koto_api* api) {
+    bool en = koto_is_lang_en(ctx, api) != 0;
     if (!koto::services::available(ctx, api, 112)) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "\xE2\x9D\x8C Требуется Kotogram Host >= 112.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "\xE2\x9D\x8C Requires Kotogram Host >= 112." : "\xE2\x9D\x8C Требуется Kotogram Host >= 112.", KOTO_ENT_BOLD);
         reply_or_edit(ctx, api);
         return;
     }
@@ -790,7 +824,8 @@ static void cmd_banchat(koto_ctx* ctx, const koto_api* api) {
     if (!j.is_object() || !j.value("ok", false)) {
         api->c_reset(ctx);
         api->c_emoji(ctx, "\xF0\x9F\x91\x8E", 5121063440311386962LL);
-        api->c_text(ctx, (" Ошибка изменения прав чата: " + (j.is_object() ? j.value("error", "неизвестно") : "нет ответа")).c_str());
+        api->c_text(ctx, ((en ? " Failed to change chat permissions: " : " Ошибка изменения прав чата: ") +
+                          (j.is_object() ? j.value("error", en ? "unknown" : "неизвестно") : (en ? "no response" : "нет ответа"))).c_str());
         reply_or_edit(ctx, api);
         return;
     }
@@ -799,17 +834,18 @@ static void cmd_banchat(koto_ctx* ctx, const koto_api* api) {
     api->c_reset(ctx);
     api->c_emoji(ctx, target_close ? "\xF0\x9F\x9A\xAB" : "\xE2\x9C\x85", target_close ? 5278578973595427038LL : 5206607081334906820LL);
     api->c_text(ctx, " ");
-    api->c_fmt(ctx, target_close ? "Чат закрыт" : "Чат открыт", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, target_close ? (en ? "Chat closed" : "Чат закрыт") : (en ? "Chat opened" : "Чат открыт"), KOTO_ENT_BOLD);
     if (target_close && dur_sec > 0) {
-        api->c_text(ctx, (" (\xE2\x8F\xB1 " + fmt_duration(dur_sec) + ")").c_str());
+        api->c_text(ctx, (" (\xE2\x8F\xB1 " + fmt_duration(dur_sec, en) + ")").c_str());
     }
     reply_or_edit(ctx, api);
 }
 
 static void cmd_panic(koto_ctx* ctx, const koto_api* api) {
+    bool en = koto_is_lang_en(ctx, api) != 0;
     if (!koto::services::available(ctx, api, 112)) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "\xE2\x9D\x8C Требуется Kotogram Host >= 112.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "\xE2\x9D\x8C Requires Kotogram Host >= 112." : "\xE2\x9D\x8C Требуется Kotogram Host >= 112.", KOTO_ENT_BOLD);
         reply_or_edit(ctx, api);
         return;
     }
@@ -823,7 +859,8 @@ static void cmd_panic(koto_ctx* ctx, const koto_api* api) {
     else if (args == "off" || args == "0") enable = false;
 
     api->c_reset(ctx);
-    api->c_fmt(ctx, enable ? "\xE2\x8F\xB3 Активирую режим паники..." : "\xE2\x8F\xB3 Выключаю режим паники...", KOTO_ENT_ITALIC);
+    api->c_fmt(ctx, enable ? (en ? "\xE2\x8F\xB3 Activating panic mode..." : "\xE2\x8F\xB3 Активирую режим паники...")
+                           : (en ? "\xE2\x8F\xB3 Disabling panic mode..." : "\xE2\x8F\xB3 Выключаю режим паники..."), KOTO_ENT_ITALIC);
     reply_or_edit(ctx, api);
 
     auto r_chat = json::parse(koto::services::chat_set_closed(ctx, api, cid, enable, 0), nullptr, false);
@@ -839,13 +876,14 @@ static void cmd_panic(koto_ctx* ctx, const koto_api* api) {
     api->c_reset(ctx);
     api->c_emoji(ctx, enable ? "\xE2\x9A\xA0\xEF\xB8\x8F" : "\xE2\x9C\x85", enable ? 4904936030232117798LL : 5206607081334906820LL);
     api->c_text(ctx, " ");
-    api->c_fmt(ctx, enable ? "РЕЖИМ ПАНИКИ ВКЛЮЧЁН\n\n" : "Режим паники выключен\n\n", KOTO_ENT_BOLD);
-    api->c_text(ctx, ("• Чат " + std::string(enable ? "закрыт" : "открыт") + ": " +
+    api->c_fmt(ctx, enable ? (en ? "PANIC MODE ENABLED\n\n" : "РЕЖИМ ПАНИКИ ВКЛЮЧЁН\n\n")
+                           : (en ? "Panic mode disabled\n\n" : "Режим паники выключен\n\n"), KOTO_ENT_BOLD);
+    api->c_text(ctx, ((en ? "• Chat " : "• Чат ") + std::string(enable ? (en ? "closed" : "закрыт") : (en ? "opened" : "открыт")) + ": " +
                       (r_chat.is_object() && r_chat.value("ok", false) ? "\xE2\x9C\x85" : "\xE2\x9D\x8C") + "\n").c_str());
-    api->c_text(ctx, ("• Slow Mode (" + std::string(enable ? "1ч" : "выкл") + "): " +
+    api->c_text(ctx, ("• Slow Mode (" + std::string(enable ? (en ? "1h" : "1ч") : (en ? "off" : "выкл")) + "): " +
                       (r_slow.is_object() && r_slow.value("ok", false) ? "\xE2\x9C\x85" : "\xE2\x9D\x8C")).c_str());
     if (enable) {
-        api->c_text(ctx, ("\n• Отклонение заявок: " +
+        api->c_text(ctx, ((en ? "\n• Decline join requests: " : "\n• Отклонение заявок: ") +
                           std::string(r_req.is_object() && r_req.value("ok", false) ? "\xE2\x9C\x85" : "\xE2\x80\x94")).c_str());
     }
     reply_or_edit(ctx, api);
@@ -853,9 +891,10 @@ static void cmd_panic(koto_ctx* ctx, const koto_api* api) {
 
 // ── Заявки на вступление (.req) ──────────────────────────────────────────────
 static void cmd_req(koto_ctx* ctx, const koto_api* api) {
+    bool en = koto_is_lang_en(ctx, api) != 0;
     if (!koto::services::available(ctx, api, 112)) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "\xE2\x9D\x8C Требуется Kotogram Host >= 112.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "\xE2\x9D\x8C Requires Kotogram Host >= 112." : "\xE2\x9D\x8C Требуется Kotogram Host >= 112.", KOTO_ENT_BOLD);
         reply_or_edit(ctx, api);
         return;
     }
@@ -867,9 +906,9 @@ static void cmd_req(koto_ctx* ctx, const koto_api* api) {
         api->c_reset(ctx);
         if (r.is_object() && r.value("ok", false)) {
             api->c_emoji(ctx, "\xE2\x9C\x85", 5206607081334906820LL);
-            api->c_text(ctx, " Все заявки на вступление одобрены.");
+            api->c_text(ctx, en ? " All join requests approved." : " Все заявки на вступление одобрены.");
         } else {
-            api->c_fmt(ctx, ("\xE2\x9D\x8C Ошибка: " + (r.is_object() ? r.value("error", "не удалось") : "нет ответа")).c_str(), KOTO_ENT_BOLD);
+            api->c_fmt(ctx, ((en ? "\xE2\x9D\x8C Error: " : "\xE2\x9D\x8C Ошибка: ") + (r.is_object() ? r.value("error", en ? "failed" : "не удалось") : (en ? "no response" : "нет ответа"))).c_str(), KOTO_ENT_BOLD);
         }
         reply_or_edit(ctx, api);
         return;
@@ -879,9 +918,9 @@ static void cmd_req(koto_ctx* ctx, const koto_api* api) {
         api->c_reset(ctx);
         if (r.is_object() && r.value("ok", false)) {
             api->c_emoji(ctx, "\xF0\x9F\x9A\xAB", 5278578973595427038LL);
-            api->c_text(ctx, " Все заявки на вступление отклонены.");
+            api->c_text(ctx, en ? " All join requests declined." : " Все заявки на вступление отклонены.");
         } else {
-            api->c_fmt(ctx, ("\xE2\x9D\x8C Ошибка: " + (r.is_object() ? r.value("error", "не удалось") : "нет ответа")).c_str(), KOTO_ENT_BOLD);
+            api->c_fmt(ctx, ((en ? "\xE2\x9D\x8C Error: " : "\xE2\x9D\x8C Ошибка: ") + (r.is_object() ? r.value("error", en ? "failed" : "не удалось") : (en ? "no response" : "нет ответа"))).c_str(), KOTO_ENT_BOLD);
         }
         reply_or_edit(ctx, api);
         return;
@@ -890,15 +929,16 @@ static void cmd_req(koto_ctx* ctx, const koto_api* api) {
     auto r = json::parse(koto::services::join_requests_list(ctx, api, cid, 50), nullptr, false);
     if (!r.is_object() || !r.value("ok", false)) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, ("\xE2\x9D\x8C Не удалось получить заявки: " + (r.is_object() ? r.value("error", "ошибка") : "нет ответа")).c_str(), KOTO_ENT_BOLD);
+        api->c_fmt(ctx, ((en ? "\xE2\x9D\x8C Failed to fetch join requests: " : "\xE2\x9D\x8C Не удалось получить заявки: ") +
+                         (r.is_object() ? r.value("error", en ? "error" : "ошибка") : (en ? "no response" : "нет ответа"))).c_str(), KOTO_ENT_BOLD);
         reply_or_edit(ctx, api);
         return;
     }
     int count = r.value("count", 0);
     api->c_reset(ctx);
-    api->c_fmt(ctx, ("\xF0\x9F\x93\xA9 Заявки на вступление (" + std::to_string(count) + ")\n\n").c_str(), KOTO_ENT_BOLD);
+    api->c_fmt(ctx, ((en ? "\xF0\x9F\x93\xA9 Join requests (" : "\xF0\x9F\x93\xA9 Заявки на вступление (") + std::to_string(count) + ")\n\n").c_str(), KOTO_ENT_BOLD);
     if (count == 0 || !r.contains("requests") || !r["requests"].is_array() || r["requests"].empty()) {
-        api->c_text(ctx, "Активных заявок нет.");
+        api->c_text(ctx, en ? "No active join requests." : "Активных заявок нет.");
         reply_or_edit(ctx, api);
         return;
     }
@@ -914,25 +954,27 @@ static void cmd_req(koto_ctx* ctx, const koto_api* api) {
         api->c_text(ctx, (std::to_string(i + 1) + ". " + label + "\n").c_str());
     }
     if (count > static_cast<int>(show)) {
-        api->c_text(ctx, ("... и ещё " + std::to_string(count - static_cast<int>(show)) + "\n").c_str());
+        api->c_text(ctx, (en ? ("... and " + std::to_string(count - static_cast<int>(show)) + " more\n")
+                             : ("... и ещё " + std::to_string(count - static_cast<int>(show)) + "\n")).c_str());
     }
     if (api->c_button_ex) {
         std::string scid = std::to_string(cid);
-        api->c_button_ex(ctx, "Одобрить все", ("gc_req_ok:" + scid).c_str(), 1, KOTO_BTN_SUCCESS, 0);
-        api->c_button_ex(ctx, "Отклонить все", ("gc_req_no:" + scid).c_str(), 0, KOTO_BTN_DANGER, 0);
+        api->c_button_ex(ctx, en ? "Approve all" : "Одобрить все", ("gc_req_ok:" + scid).c_str(), 1, KOTO_BTN_SUCCESS, 0);
+        api->c_button_ex(ctx, en ? "Decline all" : "Отклонить все", ("gc_req_no:" + scid).c_str(), 0, KOTO_BTN_DANGER, 0);
     } else if (api->c_button) {
         std::string scid = std::to_string(cid);
-        api->c_button(ctx, "Одобрить все", ("gc_req_ok:" + scid).c_str(), 1);
-        api->c_button(ctx, "Отклонить все", ("gc_req_no:" + scid).c_str(), 0);
+        api->c_button(ctx, en ? "Approve all" : "Одобрить все", ("gc_req_ok:" + scid).c_str(), 1);
+        api->c_button(ctx, en ? "Decline all" : "Отклонить все", ("gc_req_no:" + scid).c_str(), 0);
     }
     reply_or_edit(ctx, api);
 }
 
 // ── Кик участников по времени вступления (.tkick <время | -d>) ───────────────
 static void cmd_tkick(koto_ctx* ctx, const koto_api* api) {
+    bool en = koto_is_lang_en(ctx, api) != 0;
     if (!koto::services::available(ctx, api, 112)) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "\xE2\x9D\x8C Требуется Kotogram Host >= 112.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "\xE2\x9D\x8C Requires Kotogram Host >= 112." : "\xE2\x9D\x8C Требуется Kotogram Host >= 112.", KOTO_ENT_BOLD);
         reply_or_edit(ctx, api);
         return;
     }
@@ -941,19 +983,19 @@ static void cmd_tkick(koto_ctx* ctx, const koto_api* api) {
     int dur_sec = 0;
     if (!kick_deleted && !parse_duration_sec(args, dur_sec)) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "Использование:\n", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "Usage:\n" : "Использование:\n", KOTO_ENT_BOLD);
         api->c_fmt(ctx, ".tkick 30m", KOTO_ENT_CODE);
-        api->c_text(ctx, " — кикнуть вступивших за последние 30 минут\n");
+        api->c_text(ctx, en ? " — kick users who joined in the last 30 minutes\n" : " — кикнуть вступивших за последние 30 минут\n");
         api->c_fmt(ctx, ".tkick 2h", KOTO_ENT_CODE);
-        api->c_text(ctx, " — кикнуть вступивших за последние 2 часа\n");
+        api->c_text(ctx, en ? " — kick users who joined in the last 2 hours\n" : " — кикнуть вступивших за последние 2 часа\n");
         api->c_fmt(ctx, ".tkick -d", KOTO_ENT_CODE);
-        api->c_text(ctx, " — кикнуть удалённые аккаунты");
+        api->c_text(ctx, en ? " — kick deleted accounts" : " — кикнуть удалённые аккаунты");
         reply_or_edit(ctx, api);
         return;
     }
 
     api->c_reset(ctx);
-    api->c_fmt(ctx, "\xE2\x8F\xB3 Сканирую участников чата...", KOTO_ENT_ITALIC);
+    api->c_fmt(ctx, en ? "\xE2\x8F\xB3 Scanning chat members..." : "\xE2\x8F\xB3 Сканирую участников чата...", KOTO_ENT_ITALIC);
     reply_or_edit(ctx, api);
 
     long long cid = api->chat_id(ctx);
@@ -967,7 +1009,8 @@ static void cmd_tkick(koto_ctx* ctx, const koto_api* api) {
         if (!r.is_object() || !r.value("ok", false) || !r.contains("participants") || !r["participants"].is_array()) {
             if (offset == 0) {
                 api->c_reset(ctx);
-                api->c_fmt(ctx, ("\xE2\x9D\x8C Не удалось получить участников: " + (r.is_object() ? r.value("error", "ошибка") : "нет ответа")).c_str(), KOTO_ENT_BOLD);
+                api->c_fmt(ctx, ((en ? "\xE2\x9D\x8C Failed to fetch members: " : "\xE2\x9D\x8C Не удалось получить участников: ") +
+                                 (r.is_object() ? r.value("error", en ? "error" : "ошибка") : (en ? "no response" : "нет ответа"))).c_str(), KOTO_ENT_BOLD);
                 reply_or_edit(ctx, api);
                 return;
             }
@@ -995,7 +1038,7 @@ static void cmd_tkick(koto_ctx* ctx, const koto_api* api) {
     if (to_kick.empty()) {
         api->c_reset(ctx);
         api->c_emoji(ctx, "\xE2\x9C\x85", 5206607081334906820LL);
-        api->c_text(ctx, (" Подходящих участников для кика не найдено (проверено: " + std::to_string(scanned) + ").").c_str());
+        api->c_text(ctx, ((en ? " No matching members found to kick (scanned: " : " Подходящих участников для кика не найдено (проверено: ") + std::to_string(scanned) + ").").c_str());
         reply_or_edit(ctx, api);
         return;
     }
@@ -1011,29 +1054,31 @@ static void cmd_tkick(koto_ctx* ctx, const koto_api* api) {
     api->c_reset(ctx);
     api->c_emoji(ctx, "\xF0\x9F\x93\xA4", 5873225338984599714LL);
     api->c_text(ctx, " ");
-    api->c_fmt(ctx, (kick_deleted ? "Кик удалённых аккаунтов: " : "Кик по времени вступления (" + fmt_duration(dur_sec) + "): ").c_str(), KOTO_ENT_BOLD);
-    api->c_text(ctx, (std::to_string(kicked) + " чел. (проверено: " + std::to_string(scanned) + ")").c_str());
+    api->c_fmt(ctx, (kick_deleted ? (en ? "Kicked deleted accounts: " : "Кик удалённых аккаунтов: ")
+                                  : ((en ? "Kicked by join time (" : "Кик по времени вступления (") + fmt_duration(dur_sec, en) + "): ")).c_str(), KOTO_ENT_BOLD);
+    api->c_text(ctx, (std::to_string(kicked) + (en ? " users (scanned: " : " чел. (проверено: ") + std::to_string(scanned) + ")").c_str());
     reply_or_edit(ctx, api);
 }
 
 // ── Настройки и статус (.gcfg) ───────────────────────────────────────────────
 static void render_gcfg(koto_ctx* ctx, const koto_api* api, long long cid) {
+    bool en = koto_is_lang_en(ctx, api) != 0;
     bool nochan = api->db_get_int(ctx, ("nochan_" + std::to_string(cid)).c_str(), 0) != 0;
     bool guest = api->db_get_int(ctx, ("guest_" + std::to_string(cid)).c_str(), 0) != 0;
     json dm = json::parse(db_get_str(ctx, api, "dmute_" + std::to_string(cid)), nullptr, false);
     int dm_cnt = dm.is_object() ? static_cast<int>(dm.size()) : 0;
 
     api->c_reset(ctx);
-    api->c_fmt(ctx, "\xE2\x9A\x99\xEF\xB8\x8F Панель GodChat\n\n", KOTO_ENT_BOLD);
-    api->c_text(ctx, ("• Запрет каналов (.nochan): " + std::string(nochan ? "\xE2\x9C\x85 ВКЛ" : "\xE2\xAC\x9C ВЫКЛ") + "\n").c_str());
-    api->c_text(ctx, ("• Анти-гостевые боты (.guest): " + std::string(guest ? "\xE2\x9C\x85 ВКЛ" : "\xE2\xAC\x9C ВЫКЛ") + "\n").c_str());
-    api->c_text(ctx, ("• Активных делит-мутов (.dmute): " + std::to_string(dm_cnt)).c_str());
+    api->c_fmt(ctx, en ? "\xE2\x9A\x99\xEF\xB8\x8F GodChat Panel\n\n" : "\xE2\x9A\x99\xEF\xB8\x8F Панель GodChat\n\n", KOTO_ENT_BOLD);
+    api->c_text(ctx, ((en ? "• Channel block (.nochan): " : "• Запрет каналов (.nochan): ") + std::string(nochan ? (en ? "\xE2\x9C\x85 ON" : "\xE2\x9C\x85 ВКЛ") : (en ? "\xE2\xAC\x9C OFF" : "\xE2\xAC\x9C ВЫКЛ")) + "\n").c_str());
+    api->c_text(ctx, ((en ? "• Guest bot blocker (.guest): " : "• Анти-гостевые боты (.guest): ") + std::string(guest ? (en ? "\xE2\x9C\x85 ON" : "\xE2\x9C\x85 ВКЛ") : (en ? "\xE2\xAC\x9C OFF" : "\xE2\xAC\x9C ВЫКЛ")) + "\n").c_str());
+    api->c_text(ctx, ((en ? "• Active delete-mutes (.dmute): " : "• Активных делит-мутов (.dmute): ") + std::to_string(dm_cnt)).c_str());
 
     if (api->c_button) {
         std::string scid = std::to_string(cid);
-        api->c_button(ctx, nochan ? "Каналы: ВКЛ" : "Каналы: ВЫКЛ", ("gc_nc:" + scid).c_str(), 1);
-        api->c_button(ctx, guest ? "Гость-боты: ВКЛ" : "Гость-боты: ВЫКЛ", ("gc_gb:" + scid).c_str(), 0);
-        if (dm_cnt > 0) api->c_button(ctx, "Очистить dmute", ("gc_dmclr:" + scid).c_str(), 1);
+        api->c_button(ctx, nochan ? (en ? "Channels: ON" : "Каналы: ВКЛ") : (en ? "Channels: OFF" : "Каналы: ВЫКЛ"), ("gc_nc:" + scid).c_str(), 1);
+        api->c_button(ctx, guest ? (en ? "Guest bots: ON" : "Гость-боты: ВКЛ") : (en ? "Guest bots: OFF" : "Гость-боты: ВЫКЛ"), ("gc_gb:" + scid).c_str(), 0);
+        if (dm_cnt > 0) api->c_button(ctx, en ? "Clear dmute" : "Очистить dmute", ("gc_dmclr:" + scid).c_str(), 1);
     }
 }
 
@@ -1043,6 +1088,7 @@ static void cmd_gcfg(koto_ctx* ctx, const koto_api* api) {
 }
 
 static void on_callback(koto_ctx* ctx, const koto_api* api) {
+    bool en = koto_is_lang_en(ctx, api) != 0;
     std::string data = api->cb_data ? api->cb_data(ctx) : "";
     auto colon = data.find(':');
     if (colon == std::string::npos) return;
@@ -1054,13 +1100,14 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
         bool approve = (act == "gc_req_ok");
         auto r = json::parse(koto::services::join_requests_resolve_all(ctx, api, cid, approve), nullptr, false);
         bool ok = r.is_object() && r.value("ok", false);
-        if (api->cb_answer) api->cb_answer(ctx, ok ? (approve ? "Заявки одобрены" : "Заявки отклонены") : "Ошибка", ok ? 0 : 1);
+        if (api->cb_answer) api->cb_answer(ctx, ok ? (approve ? (en ? "Requests approved" : "Заявки одобрены") : (en ? "Requests declined" : "Заявки отклонены")) : (en ? "Error" : "Ошибка"), ok ? 0 : 1);
         api->c_reset(ctx);
         if (ok) {
             api->c_emoji(ctx, approve ? "\xE2\x9C\x85" : "\xF0\x9F\x9A\xAB", approve ? 5206607081334906820LL : 5278578973595427038LL);
-            api->c_text(ctx, approve ? " Все заявки на вступление одобрены." : " Все заявки на вступление отклонены.");
+            api->c_text(ctx, approve ? (en ? " All join requests approved." : " Все заявки на вступление одобрены.")
+                                     : (en ? " All join requests declined." : " Все заявки на вступление отклонены."));
         } else {
-            api->c_fmt(ctx, "\xE2\x9D\x8C Не удалось обработать заявки.", KOTO_ENT_BOLD);
+            api->c_fmt(ctx, en ? "\xE2\x9D\x8C Failed to process join requests." : "\xE2\x9D\x8C Не удалось обработать заявки.", KOTO_ENT_BOLD);
         }
         api->c_edit_message(ctx, cid, api->cb_message_id(ctx), 0);
         return;
@@ -1078,7 +1125,7 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
         return;
     }
 
-    if (api->cb_answer) api->cb_answer(ctx, "Обновлено", 0);
+    if (api->cb_answer) api->cb_answer(ctx, en ? "Updated" : "Обновлено", 0);
     render_gcfg(ctx, api, cid);
     api->c_edit_message(ctx, cid, api->cb_message_id(ctx), 0);
 }

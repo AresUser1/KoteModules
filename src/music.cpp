@@ -28,15 +28,20 @@ constexpr size_t NUM_BOTS = sizeof(MUSIC_BOTS) / sizeof(MUSIC_BOTS[0]);
 
 // ── 1. Команда .mus <запрос> ──────────────────────────────────────────────────
 void cmd_mus(koto_ctx* ctx, const koto_api* api) {
+    bool en = koto_is_lang_en(ctx, api) != 0;
     const char* raw_args = api->cmd_args(ctx);
     while (raw_args && (*raw_args == ' ' || *raw_args == '\t')) raw_args++;
     if (!raw_args || !*raw_args) {
         api->c_reset(ctx);
-        api->c_markdown(ctx,
-            "⚠️ **Использование:** `.mus <название песни / артист>`\n"
-            "> Трек ищется и присылается через Telegram-ботов (@lybot, @vkmusic_bot) —\n"
-            "> файл приходит напрямую с серверов Telegram, ничего не качается на телефон.\n"
-            "> _Например:_ `.mus Linkin Park Numb`");
+        api->c_markdown(ctx, en
+            ? "⚠️ **Usage:** `.mus <song title / artist>`\n"
+              "> Track is searched and sent via Telegram bots (@lybot, @vkmusic_bot) —\n"
+              "> the file comes directly from Telegram servers without downloading to your phone.\n"
+              "> _Example:_ `.mus Linkin Park Numb`"
+            : "⚠️ **Использование:** `.mus <название песни / артист>`\n"
+              "> Трек ищется и присылается через Telegram-ботов (@lybot, @vkmusic_bot) —\n"
+              "> файл приходит напрямую с серверов Telegram, ничего не качается на телефон.\n"
+              "> _Например:_ `.mus Linkin Park Numb`");
         api->c_edit(ctx, 0);
         return;
     }
@@ -47,9 +52,11 @@ void cmd_mus(koto_ctx* ctx, const koto_api* api) {
     // Inline-боты доступны с host v13+; c_send_inline_bot должен быть прошит хостом.
     if (api->c_send_inline_bot == nullptr) {
         api->c_reset(ctx);
-        api->c_markdown(ctx,
-            "❌ **Отправка через ботов недоступна в этой версии KoteLoader.**\n"
-            "> Обновите приложение, чтобы искать музыку.");
+        api->c_markdown(ctx, en
+            ? "❌ **Bot sending is unavailable in this version of KoteLoader.**\n"
+              "> Update the app to search for music."
+            : "❌ **Отправка через ботов недоступна в этой версии KoteLoader.**\n"
+              "> Обновите приложение, чтобы искать музыку.");
         api->c_edit(ctx, 0);
         return;
     }
@@ -58,7 +65,9 @@ void cmd_mus(koto_ctx* ctx, const koto_api* api) {
     long long mid = api->msg_id(ctx);
 
     api->c_reset(ctx);
-    api->c_markdown(ctx, "🔍 **Ищу музыку через Telegram-ботов...**\n> 🎵 `");
+    api->c_markdown(ctx, en
+        ? "🔍 **Searching music via Telegram bots...**\n> 🎵 `"
+        : "🔍 **Ищу музыку через Telegram-ботов...**\n> 🎵 `");
     api->c_text(ctx, query.c_str());
     api->c_markdown(ctx, "`");
     api->c_edit(ctx, 0);
@@ -68,13 +77,19 @@ void cmd_mus(koto_ctx* ctx, const koto_api* api) {
 
 // ── 2. Команда .musconfig ─────────────────────────────────────────────────────
 void cmd_mus_config(koto_ctx* ctx, const koto_api* api) {
+    bool en = koto_is_lang_en(ctx, api) != 0;
     api->c_reset(ctx);
-    api->c_markdown(ctx,
-        "🎵 **Kotogram Music Player (C++ ABI 3)**\n\n"
-        "Поиск и мгновенная отправка трека через Telegram-ботов — файл приходит\n"
-        "напрямую с серверов Telegram, без загрузки на телефон.\n\n"
-        "📌 **Команда:** `.mus <песня / артист>`\n\n"
-        "🤖 **Telegram-боты (с фоллбэком по порядку):**\n");
+    api->c_markdown(ctx, en
+        ? "🎵 **Kotogram Music Player (C++ ABI 3)**\n\n"
+          "Search and instant track sending via Telegram bots — the file comes\n"
+          "directly from Telegram servers without downloading to your phone.\n\n"
+          "📌 **Command:** `.mus <song / artist>`\n\n"
+          "🤖 **Telegram bots (with fallback order):**\n"
+        : "🎵 **Kotogram Music Player (C++ ABI 3)**\n\n"
+          "Поиск и мгновенная отправка трека через Telegram-ботов — файл приходит\n"
+          "напрямую с серверов Telegram, без загрузки на телефон.\n\n"
+          "📌 **Команда:** `.mus <песня / артист>`\n\n"
+          "🤖 **Telegram-боты (с фоллбэком по порядку):**\n");
     for (size_t i = 0; i < NUM_BOTS; ++i) {
         api->c_markdown(ctx, "• `@");
         api->c_text(ctx, MUSIC_BOTS[i]);
@@ -89,14 +104,14 @@ const koto_command COMMANDS[] = {
         "mus",
         &cmd_mus,
         KOTO_LEVEL_ALL,
-        "Найти и прислать трек через Telegram-бота.",
-        "<запрос>"
+        "[ru] Найти и прислать трек через Telegram-бота. [en] Search and send a track via Telegram bot.",
+        "<query>"
     },
     {
         "musconfig",
         &cmd_mus_config,
         KOTO_LEVEL_ALL,
-        "Информация о музыкальном модуле.",
+        "[ru] Информация о музыкальном модуле. [en] Music module info.",
         ""
     }
 };
@@ -105,7 +120,7 @@ const koto_command COMMANDS[] = {
 const koto_module MODULE = {
     KOTO_MODULE_ABI,
     "music",
-    "Музыкальный плеер: поиск трека через Telegram-ботов (C++ ABI 3)",
+    "[ru] Музыкальный плеер: поиск трека через Telegram-ботов (C++ ABI 3). [en] Music player: track search via Telegram bots (C++ ABI 3).",
     "3.1.0",
     13, // inline-боты требуют KoteLoader с host v13+
     0,

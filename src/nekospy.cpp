@@ -112,22 +112,23 @@ static std::string find_cached_media(koto_ctx* ctx, const koto_api* api, long lo
 // ── Рендер интерактивной панели управления NekoSpy ────────────────────────────
 static void render_panel(koto_ctx* ctx, const koto_api* api, long long cur_cid, bool is_cb) {
     bool en = is_spy_enabled(ctx, api);
+    bool is_en = koto_is_lang_en(ctx, api) != 0;
     std::string tw_mode = get_twins_mode(ctx, api);
     auto bl = get_id_set(ctx, api, "nekospy_bl");
     auto wl = get_id_set(ctx, api, "nekospy_wl");
 
     std::string tw_str;
-    if (tw_mode == "all") tw_str = "👥 Все чаты";
-    else if (tw_mode == "wl") tw_str = "⭐ Только БС";
-    else tw_str = "❌ Отключены";
+    if (tw_mode == "all") tw_str = is_en ? "👥 All chats" : "👥 Все чаты";
+    else if (tw_mode == "wl") tw_str = is_en ? "⭐ Whitelist only" : "⭐ Только БС";
+    else tw_str = is_en ? "❌ Disabled" : "❌ Отключены";
 
     bool in_bl = (cur_cid != 0 && bl.count(cur_cid));
     bool in_wl = (cur_cid != 0 && wl.count(cur_cid));
 
-    std::string cur_status = "👁️ Отслеживается";
-    if (in_bl) cur_status = "🚫 В черном списке (игнор)";
-    else if (in_wl) cur_status = "⭐ В белом списке (приоритет)";
-    else if (!wl.empty()) cur_status = "⏳ Не в БС (пропуск)";
+    std::string cur_status = is_en ? "👁️ Tracked" : "👁️ Отслеживается";
+    if (in_bl) cur_status = is_en ? "🚫 Blacklisted (ignored)" : "🚫 В черном списке (игнор)";
+    else if (in_wl) cur_status = is_en ? "⭐ Whitelisted (priority)" : "⭐ В белом списке (приоритет)";
+    else if (!wl.empty()) cur_status = is_en ? "⏳ Not in whitelist (skipped)" : "⏳ Не в БС (пропуск)";
 
     size_t cache_count = 0;
     {
@@ -136,53 +137,65 @@ static void render_panel(koto_ctx* ctx, const koto_api* api, long long cur_cid, 
     }
 
     api->c_reset(ctx);
-    api->c_fmt(ctx, "🕵️ NekoSpy · Панель управления (v1.2.3)\n\n", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, is_en ? "🕵️ NekoSpy · Control Panel (v1.2.3)\n\n"
+                          : "🕵️ NekoSpy · Панель управления (v1.2.3)\n\n", KOTO_ENT_BOLD);
 
-    api->c_text(ctx, "• Слежка NekoSpy: ");
-    api->c_fmt(ctx, en ? "✅ Активна" : "❌ Выключена", KOTO_ENT_BOLD);
-    api->c_text(ctx, (" (кэш: " + std::to_string(cache_count) + " сообщений)\n").c_str());
+    api->c_text(ctx, is_en ? "• NekoSpy Tracking: " : "• Слежка NekoSpy: ");
+    api->c_fmt(ctx, is_en ? (en ? "✅ Active" : "❌ Disabled") : (en ? "✅ Активна" : "❌ Выключена"), KOTO_ENT_BOLD);
+    api->c_text(ctx, (std::string(is_en ? " (cache: " : " (кэш: ") + std::to_string(cache_count) + (is_en ? " messages)\n" : " сообщений)\n")).c_str());
 
-    api->c_text(ctx, "• Режим Твинков: ");
+    api->c_text(ctx, is_en ? "• Twins Mode: " : "• Режим Твинков: ");
     api->c_fmt(ctx, tw_str.c_str(), KOTO_ENT_BOLD);
-    api->c_text(ctx, "\n• Черный список (ЧС): ");
-    api->c_fmt(ctx, (std::to_string(bl.size()) + " чатов").c_str(), KOTO_ENT_CODE);
-    api->c_text(ctx, "\n• Белый список (БС): ");
-    api->c_fmt(ctx, (std::to_string(wl.size()) + " чатов").c_str(), KOTO_ENT_CODE);
+    api->c_text(ctx, is_en ? "\n• Blacklist (BL): " : "\n• Черный список (ЧС): ");
+    api->c_fmt(ctx, (std::to_string(bl.size()) + (is_en ? " chats" : " чатов")).c_str(), KOTO_ENT_CODE);
+    api->c_text(ctx, is_en ? "\n• Whitelist (WL): " : "\n• Белый список (БС): ");
+    api->c_fmt(ctx, (std::to_string(wl.size()) + (is_en ? " chats" : " чатов")).c_str(), KOTO_ENT_CODE);
 
     if (cur_cid != 0) {
-        api->c_text(ctx, "\n• Текущий чат: ");
+        api->c_text(ctx, is_en ? "\n• Current chat: " : "\n• Текущий чат: ");
         api->c_fmt(ctx, std::to_string(cur_cid).c_str(), KOTO_ENT_CODE);
         api->c_text(ctx, (" — " + cur_status + "\n").c_str());
     }
 
     api->c_text(ctx, "\n");
-    api->c_fmt(ctx, "Быстрые команды:\n", KOTO_ENT_BOLD);
-    api->c_text(ctx, "• .spymode [on|off] — вкл/выкл NekoSpy (основа + твинки + медиа)\n");
-    api->c_text(ctx, "• .spytwins [all|wl|off] — режим для твинков\n");
-    api->c_text(ctx, "• .spybl — добавить/убрать текущий чат в ЧС\n");
-    api->c_text(ctx, "• .spyblclear — очистить ЧС\n");
-    api->c_text(ctx, "• .spywl — добавить/убрать текущий чат в БС\n");
-    api->c_text(ctx, "• .spywlclear — очистить БС\n");
+    api->c_fmt(ctx, is_en ? "Quick commands:\n" : "Быстрые команды:\n", KOTO_ENT_BOLD);
+    api->c_text(ctx, is_en ? "• .spymode [on|off] — toggle NekoSpy (main + twins + media)\n"
+                           : "• .spymode [on|off] — вкл/выкл NekoSpy (основа + твинки + медиа)\n");
+    api->c_text(ctx, is_en ? "• .spytwins [all|wl|off] — twins tracking mode\n"
+                           : "• .spytwins [all|wl|off] — режим для твинков\n");
+    api->c_text(ctx, is_en ? "• .spybl — add/remove current chat in BL\n"
+                           : "• .spybl — добавить/убрать текущий чат в ЧС\n");
+    api->c_text(ctx, is_en ? "• .spyblclear — clear BL\n"
+                           : "• .spyblclear — очистить ЧС\n");
+    api->c_text(ctx, is_en ? "• .spywl — add/remove current chat in WL\n"
+                           : "• .spywl — добавить/убрать текущий чат в БС\n");
+    api->c_text(ctx, is_en ? "• .spywlclear — clear WL\n"
+                           : "• .spywlclear — очистить БС\n");
 
     // Инлайн-кнопки
     if (api->c_button) {
-        std::string btn_spy = en ? "🕵️ NekoSpy: ВКЛ" : "🕵️ NekoSpy: ВЫКЛ";
-        std::string btn_twins = "👥 Твинки: " + (tw_mode == "all" ? std::string("Все") : (tw_mode == "wl" ? std::string("БС") : std::string("ВЫКЛ")));
+        std::string btn_spy = is_en ? (en ? "🕵️ NekoSpy: ON" : "🕵️ NekoSpy: OFF")
+                                    : (en ? "🕵️ NekoSpy: ВКЛ" : "🕵️ NekoSpy: ВЫКЛ");
+        std::string btn_twins = is_en
+            ? ("👥 Twins: " + (tw_mode == "all" ? std::string("All") : (tw_mode == "wl" ? std::string("WL") : std::string("OFF"))))
+            : ("👥 Твинки: " + (tw_mode == "all" ? std::string("Все") : (tw_mode == "wl" ? std::string("БС") : std::string("ВЫКЛ"))));
         api->c_button(ctx, btn_spy.c_str(), "spy_tog_main", 1);
         api->c_button(ctx, btn_twins.c_str(), "spy_tog_twins", 0);
 
         if (cur_cid != 0) {
-            std::string btn_bl = in_bl ? "🚫 Убрать из ЧС" : "🚫 В ЧС";
-            std::string btn_wl = in_wl ? "⭐ Убрать из БС" : "⭐ В БС";
+            std::string btn_bl = is_en ? (in_bl ? "🚫 Remove from BL" : "🚫 Add to BL")
+                                       : (in_bl ? "🚫 Убрать из ЧС" : "🚫 В ЧС");
+            std::string btn_wl = is_en ? (in_wl ? "⭐ Remove from WL" : "⭐ Add to WL")
+                                       : (in_wl ? "⭐ Убрать из БС" : "⭐ В БС");
             api->c_button(ctx, btn_bl.c_str(), "spy_tog_bl", 1);
             api->c_button(ctx, btn_wl.c_str(), "spy_tog_wl", 0);
         }
 
-        api->c_button(ctx, "🗑️ Очистить ЧС", "spy_clr_bl", 1);
-        api->c_button(ctx, "🗑️ Очистить БС", "spy_clr_wl", 0);
+        api->c_button(ctx, is_en ? "🗑️ Clear BL" : "🗑️ Очистить ЧС", "spy_clr_bl", 1);
+        api->c_button(ctx, is_en ? "🗑️ Clear WL" : "🗑️ Очистить БС", "spy_clr_wl", 0);
 
-        api->c_button(ctx, "🔄 Обновить", "spy_refresh", 1);
-        api->c_button(ctx, "❌ Закрыть", "spy_close", 0);
+        api->c_button(ctx, is_en ? "🔄 Refresh" : "🔄 Обновить", "spy_refresh", 1);
+        api->c_button(ctx, is_en ? "❌ Close" : "❌ Закрыть", "spy_close", 0);
     }
 
     if (is_cb) {
@@ -198,6 +211,7 @@ static void render_panel(koto_ctx* ctx, const koto_api* api, long long cur_cid, 
 void cmd_spymode(koto_ctx* ctx, const koto_api* api) {
     if (!api->is_outgoing(ctx)) return; // Твинки не выполняют команды в чате
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool is_en = koto_is_lang_en(ctx, api) != 0;
 
     const char* args = api->cmd_args(ctx);
     bool en = !is_spy_enabled(ctx, api);
@@ -208,7 +222,8 @@ void cmd_spymode(koto_ctx* ctx, const koto_api* api) {
     set_spy_enabled(ctx, api, en);
 
     api->c_reset(ctx);
-    api->c_fmt(ctx, ("🕵️ Режим NekoSpy: " + std::string(en ? "✅ ВКЛЮЧЕН" : "❌ ВЫКЛЮЧЕН")).c_str(), KOTO_ENT_BOLD);
+    api->c_fmt(ctx, (std::string(is_en ? "🕵️ NekoSpy mode: " : "🕵️ Режим NekoSpy: ") +
+                     (is_en ? (en ? "✅ ENABLED" : "❌ DISABLED") : (en ? "✅ ВКЛЮЧЕН" : "❌ ВЫКЛЮЧЕН"))).c_str(), KOTO_ENT_BOLD);
     api->c_edit(ctx, 0);
 }
 
@@ -216,6 +231,7 @@ void cmd_spymode(koto_ctx* ctx, const koto_api* api) {
 void cmd_spytwins(koto_ctx* ctx, const koto_api* api) {
     if (!api->is_outgoing(ctx)) return; // Твинки не выполняют команды в чате
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool is_en = koto_is_lang_en(ctx, api) != 0;
 
     const char* args = api->cmd_args(ctx);
     std::string cur = get_twins_mode(ctx, api);
@@ -231,9 +247,11 @@ void cmd_spytwins(koto_ctx* ctx, const koto_api* api) {
     }
     set_twins_mode(ctx, api, next);
 
-    std::string desc = (next == "all") ? "👥 ВСЕ ЧАТЫ" : ((next == "wl") ? "⭐ ТОЛЬКО БЕЛЫЙ СПИСОК (.spywl)" : "❌ ВЫКЛЮЧЕНА");
+    std::string desc = is_en
+        ? ((next == "all") ? "👥 ALL CHATS" : ((next == "wl") ? "⭐ WHITELIST ONLY (.spywl)" : "❌ DISABLED"))
+        : ((next == "all") ? "👥 ВСЕ ЧАТЫ" : ((next == "wl") ? "⭐ ТОЛЬКО БЕЛЫЙ СПИСОК (.spywl)" : "❌ ВЫКЛЮЧЕНА"));
     api->c_reset(ctx);
-    api->c_fmt(ctx, ("👥 Режим слежки для твинков: " + desc).c_str(), KOTO_ENT_BOLD);
+    api->c_fmt(ctx, (std::string(is_en ? "👥 Twins tracking mode: " : "👥 Режим слежки для твинков: ") + desc).c_str(), KOTO_ENT_BOLD);
     api->c_edit(ctx, 0);
 }
 
@@ -250,6 +268,7 @@ void cmd_spyinfo(koto_ctx* ctx, const koto_api* api) {
 void cmd_spybl(koto_ctx* ctx, const koto_api* api) {
     if (!api->is_outgoing(ctx)) return;
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool is_en = koto_is_lang_en(ctx, api) != 0;
 
     long long cid = api->chat_id(ctx);
     const char* args = api->cmd_args(ctx);
@@ -269,9 +288,11 @@ void cmd_spybl(koto_ctx* ctx, const koto_api* api) {
 
     api->c_reset(ctx);
     if (added) {
-        api->c_fmt(ctx, ("🚫 Чат " + std::to_string(cid) + " добавлен в черный список NekoSpy (игнорируется).").c_str(), KOTO_ENT_BOLD);
+        api->c_fmt(ctx, (std::string(is_en ? "🚫 Chat " : "🚫 Чат ") + std::to_string(cid) +
+                         (is_en ? " added to NekoSpy blacklist (ignored)." : " добавлен в черный список NekoSpy (игнорируется).")).c_str(), KOTO_ENT_BOLD);
     } else {
-        api->c_fmt(ctx, ("✅ Чат " + std::to_string(cid) + " удален из черного списка NekoSpy.").c_str(), KOTO_ENT_BOLD);
+        api->c_fmt(ctx, (std::string(is_en ? "✅ Chat " : "✅ Чат ") + std::to_string(cid) +
+                         (is_en ? " removed from NekoSpy blacklist." : " удален из черного списка NekoSpy.")).c_str(), KOTO_ENT_BOLD);
     }
     api->c_edit(ctx, 0);
 }
@@ -280,12 +301,13 @@ void cmd_spybl(koto_ctx* ctx, const koto_api* api) {
 void cmd_spyblclear(koto_ctx* ctx, const koto_api* api) {
     if (!api->is_outgoing(ctx)) return;
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool is_en = koto_is_lang_en(ctx, api) != 0;
 
     std::set<long long> empty_set;
     save_id_set(ctx, api, "nekospy_bl", empty_set);
 
     api->c_reset(ctx);
-    api->c_fmt(ctx, "✅ Черный список NekoSpy очищен.", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, is_en ? "✅ NekoSpy blacklist cleared." : "✅ Черный список NekoSpy очищен.", KOTO_ENT_BOLD);
     api->c_edit(ctx, 0);
 }
 
@@ -293,6 +315,7 @@ void cmd_spyblclear(koto_ctx* ctx, const koto_api* api) {
 void cmd_spywl(koto_ctx* ctx, const koto_api* api) {
     if (!api->is_outgoing(ctx)) return;
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool is_en = koto_is_lang_en(ctx, api) != 0;
 
     long long cid = api->chat_id(ctx);
     const char* args = api->cmd_args(ctx);
@@ -312,9 +335,11 @@ void cmd_spywl(koto_ctx* ctx, const koto_api* api) {
 
     api->c_reset(ctx);
     if (added) {
-        api->c_fmt(ctx, ("⭐ Чат " + std::to_string(cid) + " добавлен в белый список NekoSpy (приоритетное слежение).").c_str(), KOTO_ENT_BOLD);
+        api->c_fmt(ctx, (std::string(is_en ? "⭐ Chat " : "⭐ Чат ") + std::to_string(cid) +
+                         (is_en ? " added to NekoSpy whitelist (priority tracking)." : " добавлен в белый список NekoSpy (приоритетное слежение).")).c_str(), KOTO_ENT_BOLD);
     } else {
-        api->c_fmt(ctx, ("✅ Чат " + std::to_string(cid) + " удален из белого списка NekoSpy.").c_str(), KOTO_ENT_BOLD);
+        api->c_fmt(ctx, (std::string(is_en ? "✅ Chat " : "✅ Чат ") + std::to_string(cid) +
+                         (is_en ? " removed from NekoSpy whitelist." : " удален из белого списка NekoSpy.")).c_str(), KOTO_ENT_BOLD);
     }
     api->c_edit(ctx, 0);
 }
@@ -323,12 +348,13 @@ void cmd_spywl(koto_ctx* ctx, const koto_api* api) {
 void cmd_spywlclear(koto_ctx* ctx, const koto_api* api) {
     if (!api->is_outgoing(ctx)) return;
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool is_en = koto_is_lang_en(ctx, api) != 0;
 
     std::set<long long> empty_set;
     save_id_set(ctx, api, "nekospy_wl", empty_set);
 
     api->c_reset(ctx);
-    api->c_fmt(ctx, "✅ Белый список NekoSpy очищен.", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, is_en ? "✅ NekoSpy whitelist cleared." : "✅ Белый список NekoSpy очищен.", KOTO_ENT_BOLD);
     api->c_edit(ctx, 0);
 }
 
@@ -346,6 +372,7 @@ static inline bool is_same_chat(long long c1, long long c2) {
 
 // Форматирование информации о чате с поддержкой супергрупп/каналов (-100...)
 static void format_chat_info(koto_ctx* ctx, const koto_api* api, long long cid, long long mid) {
+    bool is_en = koto_is_lang_en(ctx, api) != 0;
     std::string cid_str = std::to_string(cid);
     std::string title = "";
     if (api->chat_full_json && cid != 0) {
@@ -359,20 +386,20 @@ static void format_chat_info(koto_ctx* ctx, const koto_api* api, long long cid, 
         }
     }
     if (!title.empty()) {
-        api->c_text(ctx, "\n💬 Чат: ");
+        api->c_text(ctx, is_en ? "\n💬 Chat: " : "\n💬 Чат: ");
         api->c_fmt(ctx, title.c_str(), KOTO_ENT_BOLD);
         api->c_text(ctx, " (ID: ");
         api->c_fmt(ctx, cid_str.c_str(), KOTO_ENT_CODE);
         api->c_text(ctx, ")");
     } else {
-        api->c_text(ctx, "\n💬 Чат ID: ");
+        api->c_text(ctx, is_en ? "\n💬 Chat ID: " : "\n💬 Чат ID: ");
         api->c_fmt(ctx, cid_str.c_str(), KOTO_ENT_CODE);
     }
     if (cid <= -1000000000000LL && mid > 0) {
         long long clean_ch = -(cid + 1000000000000LL);
         std::string link = "https://t.me/c/" + std::to_string(clean_ch) + "/" + std::to_string(mid);
         api->c_text(ctx, "\n🔗 ");
-        api->c_url(ctx, "Перейти к сообщению", link.c_str());
+        api->c_url(ctx, is_en ? "Go to message" : "Перейти к сообщению", link.c_str());
     }
 }
 
@@ -434,27 +461,32 @@ static int on_watch(koto_ctx* ctx, const koto_api* api) {
                     if (!wl.empty() && !wl.count(del_cid)) return 0;
                 }
 
+                bool is_en = koto_is_lang_en(ctx, api) != 0;
                 api->c_reset(ctx);
                 if (is_twin) {
                     char tw_name[128] = {0};
                     if (api->get_me_name) api->get_me_name(ctx, tw_name, sizeof(tw_name) - 1);
-                    std::string header = "🗑️ [NekoSpy • Твинк";
+                    std::string header = is_en ? "🗑️ [NekoSpy • Twin" : "🗑️ [NekoSpy • Твинк";
                     if (tw_name[0]) {
                         header += " " + std::string(tw_name);
                     }
-                    header += del_vo ? "] Удалена одноразка!\n\n" : "] Сообщение удалено!\n\n";
+                    header += is_en
+                        ? (del_vo ? "] View-once media deleted!\n\n" : "] Message deleted!\n\n")
+                        : (del_vo ? "] Удалена одноразка!\n\n" : "] Сообщение удалено!\n\n");
                     api->c_fmt(ctx, header.c_str(), KOTO_ENT_BOLD);
                 } else {
-                    api->c_fmt(ctx, del_vo ? "🗑️ [NekoSpy] Удалена одноразка!\n\n" : "🗑️ [NekoSpy] Сообщение удалено!\n\n", KOTO_ENT_BOLD);
+                    api->c_fmt(ctx, is_en
+                        ? (del_vo ? "🗑️ [NekoSpy] View-once media deleted!\n\n" : "🗑️ [NekoSpy] Message deleted!\n\n")
+                        : (del_vo ? "🗑️ [NekoSpy] Удалена одноразка!\n\n" : "🗑️ [NekoSpy] Сообщение удалено!\n\n"), KOTO_ENT_BOLD);
                 }
 
-                api->c_text(ctx, "👤 Отправитель ID: ");
+                api->c_text(ctx, is_en ? "👤 Sender ID: " : "👤 Отправитель ID: ");
                 api->c_fmt(ctx, std::to_string(del_sid).c_str(), KOTO_ENT_CODE);
                 format_chat_info(ctx, api, del_cid, mid);
 
                 if (!del_txt.empty() && del_txt != "[Фото]" && del_txt != "[Одноразка]" && del_txt != "[Одноразовое фото]" && del_txt != "[Одноразовое видео]") {
                     api->c_text(ctx, "\n\n");
-                    api->c_fmt(ctx, "Текст удалённого сообщения:\n", KOTO_ENT_BOLD);
+                    api->c_fmt(ctx, is_en ? "Deleted message text:\n" : "Текст удалённого сообщения:\n", KOTO_ENT_BOLD);
                     api->c_text(ctx, del_txt.c_str());
                 }
 
@@ -497,27 +529,29 @@ static int on_watch(koto_ctx* ctx, const koto_api* api) {
                     return 0;
                 }
 
+                bool is_en = koto_is_lang_en(ctx, api) != 0;
                 api->c_reset(ctx);
                 if (is_twin) {
                     char tw_name[128] = {0};
                     if (api->get_me_name) api->get_me_name(ctx, tw_name, sizeof(tw_name) - 1);
-                    std::string header = "🔏 [NekoSpy • Твинк";
+                    std::string header = is_en ? "🔏 [NekoSpy • Twin" : "🔏 [NekoSpy • Твинк";
                     if (tw_name[0]) {
                         header += " " + std::string(tw_name);
                     }
-                    header += "] Сообщение отредактировано!\n\n";
+                    header += is_en ? "] Message edited!\n\n" : "] Сообщение отредактировано!\n\n";
                     api->c_fmt(ctx, header.c_str(), KOTO_ENT_BOLD);
                 } else {
-                    api->c_fmt(ctx, "🔏 [NekoSpy] Сообщение отредактировано!\n\n", KOTO_ENT_BOLD);
+                    api->c_fmt(ctx, is_en ? "🔏 [NekoSpy] Message edited!\n\n"
+                                          : "🔏 [NekoSpy] Сообщение отредактировано!\n\n", KOTO_ENT_BOLD);
                 }
 
-                api->c_text(ctx, "👤 Отправитель ID: ");
+                api->c_text(ctx, is_en ? "👤 Sender ID: " : "👤 Отправитель ID: ");
                 api->c_fmt(ctx, std::to_string(sid != 0 ? sid : item.sender_id).c_str(), KOTO_ENT_CODE);
                 format_chat_info(ctx, api, cid, mid);
                 api->c_text(ctx, "\n\n");
-                api->c_fmt(ctx, "Старый текст:\n", KOTO_ENT_BOLD);
+                api->c_fmt(ctx, is_en ? "Old text:\n" : "Старый текст:\n", KOTO_ENT_BOLD);
                 api->c_text(ctx, (old_txt + "\n\n").c_str());
-                api->c_fmt(ctx, "Новый текст:\n", KOTO_ENT_BOLD);
+                api->c_fmt(ctx, is_en ? "New text:\n" : "Новый текст:\n", KOTO_ENT_BOLD);
                 api->c_text(ctx, text.c_str());
 
                 // Отправляем в СВОЁ Избранное (Saved Messages) текущего аккаунта
@@ -548,23 +582,25 @@ static int on_watch(koto_ctx* ctx, const koto_api* api) {
 
         // Если пришла «одноразка» (view-once) — сразу сейфим её в Избранное текущего аккаунта!
         if (is_vo && !media_path.empty()) {
+            bool is_en = koto_is_lang_en(ctx, api) != 0;
             api->c_reset(ctx);
             if (is_twin) {
                 char tw_name[128] = {0};
                 if (api->get_me_name) api->get_me_name(ctx, tw_name, sizeof(tw_name) - 1);
-                std::string header = "👁️ [NekoSpy • Твинк";
+                std::string header = is_en ? "👁️ [NekoSpy • Twin" : "👁️ [NekoSpy • Твинк";
                 if (tw_name[0]) header += " " + std::string(tw_name);
-                header += "] Перехвачена одноразка!\n\n";
+                header += is_en ? "] View-once media intercepted!\n\n" : "] Перехвачена одноразка!\n\n";
                 api->c_fmt(ctx, header.c_str(), KOTO_ENT_BOLD);
             } else {
-                api->c_fmt(ctx, "👁️ [NekoSpy] Перехвачена одноразка!\n\n", KOTO_ENT_BOLD);
+                api->c_fmt(ctx, is_en ? "👁️ [NekoSpy] View-once media intercepted!\n\n"
+                                      : "👁️ [NekoSpy] Перехвачена одноразка!\n\n", KOTO_ENT_BOLD);
             }
-            api->c_text(ctx, "👤 Отправитель ID: ");
+            api->c_text(ctx, is_en ? "👤 Sender ID: " : "👤 Отправитель ID: ");
             api->c_fmt(ctx, std::to_string(entry.sender_id).c_str(), KOTO_ENT_CODE);
             format_chat_info(ctx, api, cid, mid);
             if (text != "[Одноразка]" && text != "[Одноразовое фото]" && text != "[Одноразовое видео]") {
                 api->c_text(ctx, "\n\n");
-                api->c_fmt(ctx, "Подпись:\n", KOTO_ENT_BOLD);
+                api->c_fmt(ctx, is_en ? "Caption:\n" : "Подпись:\n", KOTO_ENT_BOLD);
                 api->c_text(ctx, text.c_str());
             }
             api->c_send_file(ctx, my_id, media_path.c_str(), 0);
@@ -579,8 +615,9 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
     if (!api || !api->cb_data) return;
     const char* d = api->cb_data(ctx);
     if (!d || strncmp(d, "spy_", 4) != 0) return;
+    bool is_en = koto_is_lang_en(ctx, api) != 0;
     if (api->check_permission && !api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) {
-        if (api->cb_answer) api->cb_answer(ctx, "❌ Нет доступа", 1);
+        if (api->cb_answer) api->cb_answer(ctx, is_en ? "❌ Access denied" : "❌ Нет доступа", 1);
         return;
     }
     std::string data(d);
@@ -589,13 +626,15 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
     if (data == "spy_tog_main") {
         bool en = !is_spy_enabled(ctx, api);
         set_spy_enabled(ctx, api, en);
-        if (api->cb_answer) api->cb_answer(ctx, en ? "NekoSpy: ВКЛ" : "NekoSpy: ВЫКЛ", 0);
+        if (api->cb_answer) api->cb_answer(ctx, is_en ? (en ? "NekoSpy: ON" : "NekoSpy: OFF") : (en ? "NekoSpy: ВКЛ" : "NekoSpy: ВЫКЛ"), 0);
         render_panel(ctx, api, cid, true);
     } else if (data == "spy_tog_twins") {
         std::string cur = get_twins_mode(ctx, api);
         std::string next = (cur == "all") ? "wl" : ((cur == "wl") ? "off" : "all");
         set_twins_mode(ctx, api, next);
-        std::string toast = "Твинки: " + (next == "all" ? std::string("Все чаты") : (next == "wl" ? std::string("Только БС") : std::string("ВЫКЛ")));
+        std::string toast = is_en
+            ? ("Twins: " + (next == "all" ? std::string("All chats") : (next == "wl" ? std::string("Whitelist only") : std::string("OFF"))))
+            : ("Твинки: " + (next == "all" ? std::string("Все чаты") : (next == "wl" ? std::string("Только БС") : std::string("ВЫКЛ"))));
         if (api->cb_answer) api->cb_answer(ctx, toast.c_str(), 0);
         render_panel(ctx, api, cid, true);
     } else if (data == "spy_tog_bl") {
@@ -603,10 +642,10 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
             auto bl = get_id_set(ctx, api, "nekospy_bl");
             if (bl.count(cid)) {
                 bl.erase(cid);
-                if (api->cb_answer) api->cb_answer(ctx, "Чат удален из ЧС", 0);
+                if (api->cb_answer) api->cb_answer(ctx, is_en ? "Chat removed from BL" : "Чат удален из ЧС", 0);
             } else {
                 bl.insert(cid);
-                if (api->cb_answer) api->cb_answer(ctx, "Чат добавлен в ЧС", 0);
+                if (api->cb_answer) api->cb_answer(ctx, is_en ? "Chat added to BL" : "Чат добавлен в ЧС", 0);
             }
             save_id_set(ctx, api, "nekospy_bl", bl);
         }
@@ -616,10 +655,10 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
             auto wl = get_id_set(ctx, api, "nekospy_wl");
             if (wl.count(cid)) {
                 wl.erase(cid);
-                if (api->cb_answer) api->cb_answer(ctx, "Чат удален из БС", 0);
+                if (api->cb_answer) api->cb_answer(ctx, is_en ? "Chat removed from WL" : "Чат удален из БС", 0);
             } else {
                 wl.insert(cid);
-                if (api->cb_answer) api->cb_answer(ctx, "Чат добавлен в БС", 0);
+                if (api->cb_answer) api->cb_answer(ctx, is_en ? "Chat added to WL" : "Чат добавлен в БС", 0);
             }
             save_id_set(ctx, api, "nekospy_wl", wl);
         }
@@ -627,24 +666,24 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
     } else if (data == "spy_clr_bl") {
         std::set<long long> empty;
         save_id_set(ctx, api, "nekospy_bl", empty);
-        if (api->cb_answer) api->cb_answer(ctx, "Черный список очищен", 0);
+        if (api->cb_answer) api->cb_answer(ctx, is_en ? "Blacklist cleared" : "Черный список очищен", 0);
         render_panel(ctx, api, cid, true);
     } else if (data == "spy_clr_wl") {
         std::set<long long> empty;
         save_id_set(ctx, api, "nekospy_wl", empty);
-        if (api->cb_answer) api->cb_answer(ctx, "Белый список очищен", 0);
+        if (api->cb_answer) api->cb_answer(ctx, is_en ? "Whitelist cleared" : "Белый список очищен", 0);
         render_panel(ctx, api, cid, true);
     } else if (data == "spy_refresh") {
-        if (api->cb_answer) api->cb_answer(ctx, "Панель обновлена", 0);
+        if (api->cb_answer) api->cb_answer(ctx, is_en ? "Panel refreshed" : "Панель обновлена", 0);
         render_panel(ctx, api, cid, true);
     } else if (data == "spy_close") {
-        if (api->cb_answer) api->cb_answer(ctx, "Панель закрыта", 0);
+        if (api->cb_answer) api->cb_answer(ctx, is_en ? "Panel closed" : "Панель закрыта", 0);
         long long mid = api->cb_message_id ? api->cb_message_id(ctx) : 0;
         if (api->delete_message && mid != 0) {
             api->delete_message(ctx, cid, mid);
         } else {
             api->c_reset(ctx);
-            api->c_fmt(ctx, "🕵️ NekoSpy: панель закрыта.", KOTO_ENT_ITALIC);
+            api->c_fmt(ctx, is_en ? "🕵️ NekoSpy: panel closed." : "🕵️ NekoSpy: панель закрыта.", KOTO_ENT_ITALIC);
             api->c_edit_message(ctx, cid, mid, 0);
         }
     }

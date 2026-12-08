@@ -331,17 +331,18 @@ static bool is_group_chat(koto_ctx* ctx, const koto_api* api, long long cid) {
 }
 
 static bool ensure_group_and_permission(koto_ctx* ctx, const koto_api* api, int min_level) {
+    const bool en = koto_is_lang_en(ctx, api) != 0;
     if (api->check_permission && !api->check_permission(ctx, min_level)) {
         api->c_reset(ctx);
         api->c_fmt(ctx, "🚫 ", KOTO_ENT_BOLD);
-        api->c_text(ctx, "Доступ запрещен.");
+        api->c_text(ctx, en ? "Access denied." : "Доступ запрещен.");
         api->c_edit(ctx, 0);
         return false;
     }
     long long cid = api->chat_id(ctx);
     if (!is_group_chat(ctx, api, cid)) {
         api->c_reset(ctx);
-        api->c_text(ctx, "❌ Эта команда предназначена только для групп.");
+        api->c_text(ctx, en ? "❌ This command works only in groups." : "❌ Эта команда предназначена только для групп.");
         api->c_edit(ctx, 0);
         return false;
     }
@@ -351,16 +352,17 @@ static bool ensure_group_and_permission(koto_ctx* ctx, const koto_api* api, int 
 // ── Команда: .ban <user> [reason] ─────────────────────────────────────────────
 static void cmd_ban(koto_ctx* ctx, const koto_api* api) {
     if (!ensure_group_and_permission(ctx, api, KOTO_LEVEL_TRUSTED)) return;
+    const bool en = koto_is_lang_en(ctx, api) != 0;
 
     std::string reason;
     long long target_uid = get_target_user_and_args(ctx, api, reason);
     if (target_uid == 0) {
         api->c_reset(ctx);
-        api->c_text(ctx, "❌ Не удалось найти пользователя.");
+        api->c_text(ctx, en ? "❌ User not found." : "❌ Не удалось найти пользователя.");
         api->c_edit(ctx, 0);
         return;
     }
-    if (reason.empty()) reason = "Причина не указана";
+    if (reason.empty()) reason = en ? "No reason specified" : "Причина не указана";
 
     long long cid = api->chat_id(ctx);
     long long me = api->get_me(ctx);
@@ -371,7 +373,7 @@ static void cmd_ban(koto_ctx* ctx, const koto_api* api) {
 
     api->c_reset(ctx);
     api->c_emoji(ctx, "💥", HAMMER_EMOJI_ID);
-    c_text_s(ctx, api, " Пользователь " + display_name + " забанен. Причина: ");
+    c_text_s(ctx, api, en ? (" User " + display_name + " has been banned. Reason: ") : (" Пользователь " + display_name + " забанен. Причина: "));
     api->c_fmt(ctx, reason.c_str(), KOTO_ENT_CODE);
     api->c_edit(ctx, 0);
 }
@@ -379,16 +381,17 @@ static void cmd_ban(koto_ctx* ctx, const koto_api* api) {
 // ── Команда: .unban <user> [reason] ───────────────────────────────────────────
 static void cmd_unban(koto_ctx* ctx, const koto_api* api) {
     if (!ensure_group_and_permission(ctx, api, KOTO_LEVEL_TRUSTED)) return;
+    const bool en = koto_is_lang_en(ctx, api) != 0;
 
     std::string reason;
     long long target_uid = get_target_user_and_args(ctx, api, reason);
     if (target_uid == 0) {
         api->c_reset(ctx);
-        api->c_text(ctx, "❌ Не удалось найти пользователя.");
+        api->c_text(ctx, en ? "❌ User not found." : "❌ Не удалось найти пользователя.");
         api->c_edit(ctx, 0);
         return;
     }
-    if (reason.empty()) reason = "Амнистия";
+    if (reason.empty()) reason = en ? "Amnesty" : "Амнистия";
 
     long long cid = api->chat_id(ctx);
     long long me = api->get_me(ctx);
@@ -409,23 +412,24 @@ static void cmd_unban(koto_ctx* ctx, const koto_api* api) {
 
     api->c_reset(ctx);
     api->c_emoji(ctx, "✅", SUCCESS_EMOJI_ID);
-    c_text_s(ctx, api, " Пользователь " + display_name + " разбанен.");
+    c_text_s(ctx, api, en ? (" User " + display_name + " has been unbanned.") : (" Пользователь " + display_name + " разбанен."));
     api->c_edit(ctx, 0);
 }
 
 // ── Команда: .kick <user> [reason] ────────────────────────────────────────────
 static void cmd_kick(koto_ctx* ctx, const koto_api* api) {
     if (!ensure_group_and_permission(ctx, api, KOTO_LEVEL_TRUSTED)) return;
+    const bool en = koto_is_lang_en(ctx, api) != 0;
 
     std::string reason;
     long long target_uid = get_target_user_and_args(ctx, api, reason);
     if (target_uid == 0) {
         api->c_reset(ctx);
-        api->c_text(ctx, "❌ Не удалось найти пользователя.");
+        api->c_text(ctx, en ? "❌ User not found." : "❌ Не удалось найти пользователя.");
         api->c_edit(ctx, 0);
         return;
     }
-    if (reason.empty()) reason = "Причина не указана";
+    if (reason.empty()) reason = en ? "No reason specified" : "Причина не указана";
 
     long long cid = api->chat_id(ctx);
     long long me = api->get_me(ctx);
@@ -436,7 +440,7 @@ static void cmd_kick(koto_ctx* ctx, const koto_api* api) {
 
     api->c_reset(ctx);
     api->c_emoji(ctx, "👢", HAMMER_EMOJI_ID);
-    c_text_s(ctx, api, " Пользователь " + display_name + " кикнут. Причина: ");
+    c_text_s(ctx, api, en ? (" User " + display_name + " has been kicked. Reason: ") : (" Пользователь " + display_name + " кикнут. Причина: "));
     api->c_fmt(ctx, reason.c_str(), KOTO_ENT_CODE);
     api->c_edit(ctx, 0);
 }
@@ -444,12 +448,13 @@ static void cmd_kick(koto_ctx* ctx, const koto_api* api) {
 // ── Команда: .mute <user> [time] [reason] ─────────────────────────────────────
 static void cmd_mute(koto_ctx* ctx, const koto_api* api) {
     if (!ensure_group_and_permission(ctx, api, KOTO_LEVEL_TRUSTED)) return;
+    const bool en = koto_is_lang_en(ctx, api) != 0;
 
     std::string remaining;
     long long target_uid = get_target_user_and_args(ctx, api, remaining);
     if (target_uid == 0) {
         api->c_reset(ctx);
-        api->c_text(ctx, "❌ Не удалось найти пользователя.");
+        api->c_text(ctx, en ? "❌ User not found." : "❌ Не удалось найти пользователя.");
         api->c_edit(ctx, 0);
         return;
     }
@@ -459,9 +464,9 @@ static void cmd_mute(koto_ctx* ctx, const koto_api* api) {
     ss >> first_part;
     int duration = parse_time(first_part);
     std::string reason;
-    std::string duration_text = " навсегда";
+    std::string duration_text = en ? " permanently" : " навсегда";
     if (duration > 0) {
-        duration_text = " на " + first_part;
+        duration_text = (en ? " for " : " на ") + first_part;
         std::getline(ss, reason);
     } else {
         reason = remaining;
@@ -469,7 +474,7 @@ static void cmd_mute(koto_ctx* ctx, const koto_api* api) {
     size_t s = reason.find_first_not_of(" \t\r\n");
     if (s != std::string::npos) reason = reason.substr(s);
     else reason.clear();
-    if (reason.empty()) reason = "Причина не указана";
+    if (reason.empty()) reason = en ? "No reason specified" : "Причина не указана";
 
     long long cid = api->chat_id(ctx);
     long long me = api->get_me(ctx);
@@ -480,7 +485,7 @@ static void cmd_mute(koto_ctx* ctx, const koto_api* api) {
 
     api->c_reset(ctx);
     api->c_emoji(ctx, "🔇", MUTE_EMOJI_ID);
-    c_text_s(ctx, api, " Пользователь " + display_name + " замучен" + duration_text + ". Причина: ");
+    c_text_s(ctx, api, en ? (" User " + display_name + " has been muted" + duration_text + ". Reason: ") : (" Пользователь " + display_name + " замучен" + duration_text + ". Причина: "));
     api->c_fmt(ctx, reason.c_str(), KOTO_ENT_CODE);
     api->c_edit(ctx, 0);
 }
@@ -488,16 +493,17 @@ static void cmd_mute(koto_ctx* ctx, const koto_api* api) {
 // ── Команда: .unmute <user> ───────────────────────────────────────────────────
 static void cmd_unmute(koto_ctx* ctx, const koto_api* api) {
     if (!ensure_group_and_permission(ctx, api, KOTO_LEVEL_TRUSTED)) return;
+    const bool en = koto_is_lang_en(ctx, api) != 0;
 
     std::string reason;
     long long target_uid = get_target_user_and_args(ctx, api, reason);
     if (target_uid == 0) {
         api->c_reset(ctx);
-        api->c_text(ctx, "❌ Не удалось найти пользователя.");
+        api->c_text(ctx, en ? "❌ User not found." : "❌ Не удалось найти пользователя.");
         api->c_edit(ctx, 0);
         return;
     }
-    if (reason.empty()) reason = "Амнистия";
+    if (reason.empty()) reason = en ? "Amnesty" : "Амнистия";
 
     long long cid = api->chat_id(ctx);
     long long me = api->get_me(ctx);
@@ -508,23 +514,24 @@ static void cmd_unmute(koto_ctx* ctx, const koto_api* api) {
 
     api->c_reset(ctx);
     api->c_emoji(ctx, "🔊", SUCCESS_EMOJI_ID);
-    c_text_s(ctx, api, " Пользователь " + display_name + " размучен.");
+    c_text_s(ctx, api, en ? (" User " + display_name + " has been unmuted.") : (" Пользователь " + display_name + " размучен."));
     api->c_edit(ctx, 0);
 }
 
 // ── Команда: .warn <user> [reason] ────────────────────────────────────────────
 static void cmd_warn(koto_ctx* ctx, const koto_api* api) {
     if (!ensure_group_and_permission(ctx, api, KOTO_LEVEL_TRUSTED)) return;
+    const bool en = koto_is_lang_en(ctx, api) != 0;
 
     std::string reason;
     long long target_uid = get_target_user_and_args(ctx, api, reason);
     if (target_uid == 0) {
         api->c_reset(ctx);
-        api->c_text(ctx, "❌ Не удалось найти пользователя.");
+        api->c_text(ctx, en ? "❌ User not found." : "❌ Не удалось найти пользователя.");
         api->c_edit(ctx, 0);
         return;
     }
-    if (reason.empty()) reason = "Причина не указана";
+    if (reason.empty()) reason = en ? "No reason specified" : "Причина не указана";
 
     long long cid = api->chat_id(ctx);
     long long me = api->get_me(ctx);
@@ -538,18 +545,18 @@ static void cmd_warn(koto_ctx* ctx, const koto_api* api) {
 
     api->c_reset(ctx);
     api->c_emoji(ctx, "⚠️", WARN_EMOJI_ID);
-    c_text_s(ctx, api, " " + display_name + " получил предупреждение ");
+    c_text_s(ctx, api, en ? (" " + display_name + " received a warning ") : (" " + display_name + " получил предупреждение "));
     std::string warn_stat = "(" + std::to_string(new_warns) + "/" + std::to_string(MAX_WARNS) + ")";
     api->c_fmt(ctx, warn_stat.c_str(), KOTO_ENT_BOLD);
-    api->c_text(ctx, ". Причина: ");
+    api->c_text(ctx, en ? ". Reason: " : ". Причина: ");
     api->c_fmt(ctx, reason.c_str(), KOTO_ENT_CODE);
 
     if (new_warns >= MAX_WARNS) {
         api->kick_user(ctx, cid, target_uid);
         api->db_set_int(ctx, key.c_str(), 0);
-        log_action(ctx, api, me, cid, target_uid, "kick", "Превышен лимит варнов (" + std::to_string(MAX_WARNS) + ")");
+        log_action(ctx, api, me, cid, target_uid, "kick", (en ? "Warn limit exceeded (" : "Превышен лимит варнов (") + std::to_string(MAX_WARNS) + ")");
         api->c_text(ctx, "\n\n💥 ");
-        api->c_fmt(ctx, "Пользователь кикнут за превышение лимита предупреждений.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "User kicked for exceeding the warning limit." : "Пользователь кикнут за превышение лимита предупреждений.", KOTO_ENT_BOLD);
     }
 
     api->c_edit(ctx, 0);
@@ -558,16 +565,17 @@ static void cmd_warn(koto_ctx* ctx, const koto_api* api) {
 // ── Команда: .unwarn <user> ───────────────────────────────────────────────────
 static void cmd_unwarn(koto_ctx* ctx, const koto_api* api) {
     if (!ensure_group_and_permission(ctx, api, KOTO_LEVEL_TRUSTED)) return;
+    const bool en = koto_is_lang_en(ctx, api) != 0;
 
     std::string reason;
     long long target_uid = get_target_user_and_args(ctx, api, reason);
     if (target_uid == 0) {
         api->c_reset(ctx);
-        api->c_text(ctx, "❌ Не удалось найти пользователя.");
+        api->c_text(ctx, en ? "❌ User not found." : "❌ Не удалось найти пользователя.");
         api->c_edit(ctx, 0);
         return;
     }
-    if (reason.empty()) reason = "Амнистия";
+    if (reason.empty()) reason = en ? "Amnesty" : "Амнистия";
 
     long long cid = api->chat_id(ctx);
     long long me = api->get_me(ctx);
@@ -578,15 +586,15 @@ static void cmd_unwarn(koto_ctx* ctx, const koto_api* api) {
 
     api->c_reset(ctx);
     if (current_warns <= 0) {
-        c_text_s(ctx, api, "ℹ️ У пользователя " + display_name + " нет предупреждений.");
+        c_text_s(ctx, api, en ? ("ℹ️ User " + display_name + " has no warnings.") : ("ℹ️ У пользователя " + display_name + " нет предупреждений."));
     } else {
         long long rem = current_warns - 1;
         api->db_set_int(ctx, key.c_str(), rem);
         log_action(ctx, api, me, cid, target_uid, "unwarn", reason);
 
         api->c_emoji(ctx, "✅", SUCCESS_EMOJI_ID);
-        c_text_s(ctx, api, " Одно предупреждение снято с " + display_name + ". ");
-        api->c_fmt(ctx, ("Осталось: " + std::to_string(rem)).c_str(), KOTO_ENT_BOLD);
+        c_text_s(ctx, api, en ? (" Removed one warning from " + display_name + ". ") : (" Одно предупреждение снято с " + display_name + ". "));
+        api->c_fmt(ctx, ((en ? "Remaining: " : "Осталось: ") + std::to_string(rem)).c_str(), KOTO_ENT_BOLD);
     }
     api->c_edit(ctx, 0);
 }
@@ -594,6 +602,7 @@ static void cmd_unwarn(koto_ctx* ctx, const koto_api* api) {
 // ── Команда: .warns [user] ────────────────────────────────────────────────────
 static void cmd_warns(koto_ctx* ctx, const koto_api* api) {
     if (!ensure_group_and_permission(ctx, api, KOTO_LEVEL_TRUSTED)) return;
+    const bool en = koto_is_lang_en(ctx, api) != 0;
 
     std::string dummy;
     long long target_uid = get_target_user_and_args(ctx, api, dummy);
@@ -605,10 +614,11 @@ static void cmd_warns(koto_ctx* ctx, const koto_api* api) {
     long long current_warns = api->db_get_int(ctx, key.c_str(), 0);
 
     api->c_reset(ctx);
-    api->c_text(ctx, "ℹ️ У пользователя ");
+    api->c_text(ctx, en ? "ℹ️ User " : "ℹ️ У пользователя ");
     api->c_fmt(ctx, display_name.c_str(), KOTO_ENT_CODE);
-    std::string msg = " " + std::to_string(current_warns) + "/" + std::to_string(MAX_WARNS) +
-                      " предупреждений в этом чате.";
+    std::string msg = en
+        ? (" has " + std::to_string(current_warns) + "/" + std::to_string(MAX_WARNS) + " warnings in this chat.")
+        : (" " + std::to_string(current_warns) + "/" + std::to_string(MAX_WARNS) + " предупреждений в этом чате.");
     api->c_text(ctx, msg.c_str());
     api->c_edit(ctx, 0);
 }
@@ -616,12 +626,13 @@ static void cmd_warns(koto_ctx* ctx, const koto_api* api) {
 // ── Команда: .gameban <user> ──────────────────────────────────────────────────
 static void cmd_gameban(koto_ctx* ctx, const koto_api* api) {
     if (!ensure_group_and_permission(ctx, api, KOTO_LEVEL_TRUSTED)) return;
+    const bool en = koto_is_lang_en(ctx, api) != 0;
 
     std::string dummy;
     long long target_uid = get_target_user_and_args(ctx, api, dummy);
     if (target_uid == 0) {
         api->c_reset(ctx);
-        api->c_text(ctx, "❌ Не удалось найти пользователя.");
+        api->c_text(ctx, en ? "❌ User not found." : "❌ Не удалось найти пользователя.");
         api->c_edit(ctx, 0);
         return;
     }
@@ -629,7 +640,7 @@ static void cmd_gameban(koto_ctx* ctx, const koto_api* api) {
     long long cid = api->chat_id(ctx);
     long long me = api->get_me(ctx);
     std::string display_name = get_user_display_name(ctx, api, target_uid);
-    std::string reason = "бан на игру";
+    std::string reason = en ? "game ban" : "бан на игру";
 
     // 3600 секунд (1 час) — бан на уровне прав супергруппы
     api->ban_user(ctx, cid, target_uid, 3600);
@@ -651,17 +662,18 @@ static void cmd_gameban(koto_ctx* ctx, const koto_api* api) {
 
     api->c_reset(ctx);
     api->c_emoji(ctx, "💥", HAMMER_EMOJI_ID);
-    c_text_s(ctx, api, " Пользователь " + display_name + " забанен на 1 час. Причина: ");
+    c_text_s(ctx, api, en ? (" User " + display_name + " has been banned for 1 hour. Reason: ") : (" Пользователь " + display_name + " забанен на 1 час. Причина: "));
     api->c_fmt(ctx, reason.c_str(), KOTO_ENT_CODE);
     api->c_edit(ctx, 0);
 }
 
 // ── Команда: .history [user] ──────────────────────────────────────────────────
 static void cmd_history(koto_ctx* ctx, const koto_api* api) {
+    const bool en = koto_is_lang_en(ctx, api) != 0;
     if (api->check_permission && !api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) {
         api->c_reset(ctx);
         api->c_fmt(ctx, "🚫 ", KOTO_ENT_BOLD);
-        api->c_text(ctx, "Доступ запрещен.");
+        api->c_text(ctx, en ? "Access denied." : "Доступ запрещен.");
         api->c_edit(ctx, 0);
         return;
     }
@@ -672,7 +684,7 @@ static void cmd_history(koto_ctx* ctx, const koto_api* api) {
     auto all_entries = load_history(ctx, api);
     if (all_entries.empty()) {
         api->c_reset(ctx);
-        api->c_text(ctx, "📋 История модерации пуста.");
+        api->c_text(ctx, en ? "📋 Moderation history is empty." : "📋 История модерации пуста.");
         api->c_edit(ctx, 0);
         return;
     }
@@ -687,15 +699,16 @@ static void cmd_history(koto_ctx* ctx, const koto_api* api) {
     if (filtered.empty()) {
         std::string display_name = get_user_display_name(ctx, api, target_uid);
         api->c_reset(ctx);
-        c_text_s(ctx, api, "📋 История модерации для " + display_name + " пуста.");
+        c_text_s(ctx, api, en ? ("📋 Moderation history for " + display_name + " is empty.") : ("📋 История модерации для " + display_name + " пуста."));
         api->c_edit(ctx, 0);
         return;
     }
 
     api->c_reset(ctx);
     api->c_emoji(ctx, "📜", HISTORY_EMOJI_ID);
-    std::string header = " История модерации" +
-                         (target_uid != 0 ? " для " + get_user_display_name(ctx, api, target_uid) : "") + ":\n\n";
+    std::string header = en
+        ? (" Moderation history" + (target_uid != 0 ? " for " + get_user_display_name(ctx, api, target_uid) : "") + ":\n\n")
+        : (" История модерации" + (target_uid != 0 ? " для " + get_user_display_name(ctx, api, target_uid) : "") + ":\n\n");
     api->c_fmt(ctx, header.c_str(), KOTO_ENT_BOLD);
 
     // До 15 последних записей в обратном порядке
@@ -717,10 +730,10 @@ static void cmd_history(koto_ctx* ctx, const koto_api* api) {
         api->c_url(ctx, uname.c_str(), user_url.c_str());
 
         if (e.chat_id != 0) {
-            api->c_text(ctx, (" в чате ID " + std::to_string(e.chat_id)).c_str());
+            api->c_text(ctx, ((en ? " in chat ID " : " в чате ID ") + std::to_string(e.chat_id)).c_str());
         }
 
-        api->c_text(ctx, "\n└ Причина: ");
+        api->c_text(ctx, en ? "\n└ Reason: " : "\n└ Причина: ");
         api->c_fmt(ctx, e.reason.c_str(), KOTO_ENT_CODE);
         api->c_text(ctx, "\n\n");
     }
@@ -730,10 +743,11 @@ static void cmd_history(koto_ctx* ctx, const koto_api* api) {
 
 // ── Команда: .gset add/rm/list <category> [chat_id] ───────────────────────────
 static void cmd_gset(koto_ctx* ctx, const koto_api* api) {
+    const bool en = koto_is_lang_en(ctx, api) != 0;
     if (api->check_permission && !api->check_permission(ctx, KOTO_LEVEL_OWNER)) {
         api->c_reset(ctx);
         api->c_fmt(ctx, "🚫 ", KOTO_ENT_BOLD);
-        api->c_text(ctx, "Доступ запрещен (только OWNER).");
+        api->c_text(ctx, en ? "Access denied (OWNER only)." : "Доступ запрещен (только OWNER).");
         api->c_edit(ctx, 0);
         return;
     }
@@ -746,12 +760,12 @@ static void cmd_gset(koto_ctx* ctx, const koto_api* api) {
 
     if (action.empty()) {
         api->c_reset(ctx);
-        api->c_text(ctx, "❌ Ошибка использования ");
+        api->c_text(ctx, en ? "❌ Usage error for " : "❌ Ошибка использования ");
         api->c_fmt(ctx, ".gset", KOTO_ENT_CODE);
         api->c_text(ctx, ":\n\n");
-        api->c_fmt(ctx, "Описание:", KOTO_ENT_BOLD);
-        api->c_text(ctx, " Управление глобальными наборами чатов (только OWNER).\n");
-        api->c_fmt(ctx, "Использование:", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "Description:" : "Описание:", KOTO_ENT_BOLD);
+        api->c_text(ctx, en ? " Manage global chat sets (OWNER only).\n" : " Управление глобальными наборами чатов (только OWNER).\n");
+        api->c_fmt(ctx, en ? "Usage:" : "Использование:", KOTO_ENT_BOLD);
         api->c_fmt(ctx, " .gset add/rm/list <category> [chat_id]", KOTO_ENT_CODE);
         api->c_edit(ctx, 0);
         return;
@@ -764,13 +778,13 @@ static void cmd_gset(koto_ctx* ctx, const koto_api* api) {
         api->c_reset(ctx);
         if (all_sets.empty()) {
             api->c_emoji(ctx, "🌐", GLOBE_EMOJI_ID);
-            api->c_text(ctx, " Наборы глобальных чатов пусты.");
+            api->c_text(ctx, en ? " Global chat sets are empty." : " Наборы глобальных чатов пусты.");
         } else if (!category.empty()) {
             if (all_sets.find(category) == all_sets.end()) {
-                api->c_text(ctx, ("❌ Категория '" + category + "' не найдена.").c_str());
+                api->c_text(ctx, (en ? ("❌ Category '" + category + "' not found.") : ("❌ Категория '" + category + "' не найдена.")).c_str());
             } else {
                 api->c_emoji(ctx, "🌐", GLOBE_EMOJI_ID);
-                api->c_fmt(ctx, (" 🗂️ Категория: " + category + "\n\n").c_str(), KOTO_ENT_BOLD);
+                api->c_fmt(ctx, ((en ? " 🗂️ Category: " : " 🗂️ Категория: ") + category + "\n\n").c_str(), KOTO_ENT_BOLD);
                 for (long long id : all_sets[category]) {
                     api->c_text(ctx, "  • ");
                     api->c_fmt(ctx, std::to_string(id).c_str(), KOTO_ENT_CODE);
@@ -779,9 +793,11 @@ static void cmd_gset(koto_ctx* ctx, const koto_api* api) {
             }
         } else {
             api->c_emoji(ctx, "🌐", GLOBE_EMOJI_ID);
-            api->c_fmt(ctx, " 🗂️ Наборы глобальных чатов:\n\n", KOTO_ENT_BOLD);
+            api->c_fmt(ctx, en ? " 🗂️ Global chat sets:\n\n" : " 🗂️ Наборы глобальных чатов:\n\n", KOTO_ENT_BOLD);
             for (const auto& [cat, ids] : all_sets) {
-                std::string line = "Категория: " + cat + " (" + std::to_string(ids.size()) + " шт.)\n";
+                std::string line = en
+                    ? ("Category: " + cat + " (" + std::to_string(ids.size()) + " chats)\n")
+                    : ("Категория: " + cat + " (" + std::to_string(ids.size()) + " шт.)\n");
                 api->c_fmt(ctx, line.c_str(), KOTO_ENT_BOLD);
             }
         }
@@ -791,14 +807,14 @@ static void cmd_gset(koto_ctx* ctx, const koto_api* api) {
 
     if (action != "add" && action != "rm") {
         api->c_reset(ctx);
-        api->c_text(ctx, "❌ Неизвестное действие (используйте add, rm или list).");
+        api->c_text(ctx, en ? "❌ Unknown action (use add, rm, or list)." : "❌ Неизвестное действие (используйте add, rm или list).");
         api->c_edit(ctx, 0);
         return;
     }
 
     if (category.empty()) {
         api->c_reset(ctx);
-        api->c_text(ctx, "❌ Укажите <категорию>.");
+        api->c_text(ctx, en ? "❌ Specify <category>." : "❌ Укажите <категорию>.");
         api->c_edit(ctx, 0);
         return;
     }
@@ -808,13 +824,13 @@ static void cmd_gset(koto_ctx* ctx, const koto_api* api) {
         target_chat_id = std::atoll(chat_id_str.c_str());
         if (target_chat_id == 0) {
             api->c_reset(ctx);
-            api->c_text(ctx, "❌ ID чата должен быть числом.");
+            api->c_text(ctx, en ? "❌ Chat ID must be a number." : "❌ ID чата должен быть числом.");
             api->c_edit(ctx, 0);
             return;
         }
     } else if (!is_group_chat(ctx, api, target_chat_id)) {
         api->c_reset(ctx);
-        api->c_text(ctx, "❌ В ЛС нужно указать <chat_id>.");
+        api->c_text(ctx, en ? "❌ In PM you must specify <chat_id>." : "❌ В ЛС нужно указать <chat_id>.");
         api->c_edit(ctx, 0);
         return;
     }
@@ -823,24 +839,32 @@ static void cmd_gset(koto_ctx* ctx, const koto_api* api) {
     if (action == "add") {
         auto& ids = all_sets[category];
         if (std::find(ids.begin(), ids.end(), target_chat_id) != ids.end()) {
-            api->c_text(ctx, ("ℹ️ Чат " + std::to_string(target_chat_id) + " уже в категории '" + category + "'.").c_str());
+            api->c_text(ctx, (en
+                ? ("ℹ️ Chat " + std::to_string(target_chat_id) + " is already in category '" + category + "'.")
+                : ("ℹ️ Чат " + std::to_string(target_chat_id) + " уже в категории '" + category + "'.")).c_str());
         } else {
             ids.push_back(target_chat_id);
             save_global_sets(ctx, api, all_sets);
             api->c_emoji(ctx, "✅", SUCCESS_EMOJI_ID);
-            api->c_text(ctx, (" Чат " + std::to_string(target_chat_id) + " добавлен в категорию '" + category + "'.").c_str());
+            api->c_text(ctx, (en
+                ? (" Chat " + std::to_string(target_chat_id) + " added to category '" + category + "'.")
+                : (" Чат " + std::to_string(target_chat_id) + " добавлен в категорию '" + category + "'.")).c_str());
         }
     } else if (action == "rm") {
         auto it = all_sets.find(category);
         if (it == all_sets.end() || std::find(it->second.begin(), it->second.end(), target_chat_id) == it->second.end()) {
-            api->c_text(ctx, ("ℹ️ Чата " + std::to_string(target_chat_id) + " нет в категории '" + category + "'.").c_str());
+            api->c_text(ctx, (en
+                ? ("ℹ️ Chat " + std::to_string(target_chat_id) + " is not in category '" + category + "'.")
+                : ("ℹ️ Чата " + std::to_string(target_chat_id) + " нет в категории '" + category + "'.")).c_str());
         } else {
             auto& ids = it->second;
             ids.erase(std::remove(ids.begin(), ids.end(), target_chat_id), ids.end());
             if (ids.empty()) all_sets.erase(it);
             save_global_sets(ctx, api, all_sets);
             api->c_emoji(ctx, "✅", SUCCESS_EMOJI_ID);
-            api->c_text(ctx, (" Чат " + std::to_string(target_chat_id) + " удален из категории '" + category + "'.").c_str());
+            api->c_text(ctx, (en
+                ? (" Chat " + std::to_string(target_chat_id) + " removed from category '" + category + "'.")
+                : (" Чат " + std::to_string(target_chat_id) + " удален из категории '" + category + "'.")).c_str());
         }
     }
     api->c_edit(ctx, 0);
@@ -848,10 +872,11 @@ static void cmd_gset(koto_ctx* ctx, const koto_api* api) {
 
 // ── Глобальные действия: .gban, .ungban, .gkick ──────────────────────────────
 static void do_global_action(koto_ctx* ctx, const koto_api* api, const std::string& action_type) {
+    const bool en = koto_is_lang_en(ctx, api) != 0;
     if (api->check_permission && !api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) {
         api->c_reset(ctx);
         api->c_fmt(ctx, "🚫 ", KOTO_ENT_BOLD);
-        api->c_text(ctx, "Доступ запрещен.");
+        api->c_text(ctx, en ? "Access denied." : "Доступ запрещен.");
         api->c_edit(ctx, 0);
         return;
     }
@@ -863,16 +888,16 @@ static void do_global_action(koto_ctx* ctx, const koto_api* api, const std::stri
     ss >> category;
 
     if (category.empty()) {
-        std::string desc = (action_type == "gban") ? "Глобальный бан в чатах категории."
-                         : (action_type == "ungban") ? "Снять глобальный бан в чатах категории."
-                         : "Глобальный кик из чатов категории.";
+        std::string desc = (action_type == "gban") ? (en ? "Global ban across chats in category." : "Глобальный бан в чатах категории.")
+                         : (action_type == "ungban") ? (en ? "Remove global ban across chats in category." : "Снять глобальный бан в чатах категории.")
+                         : (en ? "Global kick from chats in category." : "Глобальный кик из чатов категории.");
         api->c_reset(ctx);
-        api->c_text(ctx, "❌ Ошибка использования ");
+        api->c_text(ctx, en ? "❌ Usage error for " : "❌ Ошибка использования ");
         api->c_fmt(ctx, ("." + action_type).c_str(), KOTO_ENT_CODE);
         api->c_text(ctx, ":\n\n");
-        api->c_fmt(ctx, "Описание:", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "Description:" : "Описание:", KOTO_ENT_BOLD);
         api->c_text(ctx, (" " + desc + "\n").c_str());
-        api->c_fmt(ctx, "Использование:", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "Usage:" : "Использование:", KOTO_ENT_BOLD);
         api->c_fmt(ctx, (" ." + action_type + " <category> <user> [reason]").c_str(), KOTO_ENT_CODE);
         api->c_edit(ctx, 0);
         return;
@@ -913,11 +938,11 @@ static void do_global_action(koto_ctx* ctx, const koto_api* api, const std::stri
         reason = rest;
     }
 
-    if (reason.empty()) reason = "Глобальное действие";
+    if (reason.empty()) reason = en ? "Global action" : "Глобальное действие";
 
     if (target_uid == 0) {
         api->c_reset(ctx);
-        api->c_text(ctx, "❌ Не удалось найти пользователя.");
+        api->c_text(ctx, en ? "❌ User not found." : "❌ Не удалось найти пользователя.");
         api->c_edit(ctx, 0);
         return;
     }
@@ -926,7 +951,7 @@ static void do_global_action(koto_ctx* ctx, const koto_api* api, const std::stri
     auto it = all_sets.find(category);
     if (it == all_sets.end() || it->second.empty()) {
         api->c_reset(ctx);
-        api->c_text(ctx, ("❌ Категория '" + category + "' пуста.").c_str());
+        api->c_text(ctx, (en ? ("❌ Category '" + category + "' is empty.") : ("❌ Категория '" + category + "' пуста.")).c_str());
         api->c_edit(ctx, 0);
         return;
     }
@@ -948,19 +973,20 @@ static void do_global_action(koto_ctx* ctx, const koto_api* api, const std::stri
 
     log_action(ctx, api, me, 0, target_uid, action_type, reason + " (" + category + ")");
 
-    std::string action_verb = (action_type == "gban") ? "забанен"
-                            : (action_type == "ungban") ? "разбанен"
-                            : "кикнут";
+    std::string action_verb = (action_type == "gban") ? (en ? "banned" : "забанен")
+                            : (action_type == "ungban") ? (en ? "unbanned" : "разбанен")
+                            : (en ? "kicked" : "кикнут");
 
     api->c_reset(ctx);
     api->c_emoji(ctx, "🌐", GLOBE_EMOJI_ID);
-    std::string done_text = " Готово! " + display_name + " был " + action_verb + " в " +
-                            std::to_string(chat_ids.size()) + " чатах.\n\nПодробности:\n";
+    std::string done_text = en
+        ? (" Done! " + display_name + " has been " + action_verb + " in " + std::to_string(chat_ids.size()) + " chats.\n\nDetails:\n")
+        : (" Готово! " + display_name + " был " + action_verb + " в " + std::to_string(chat_ids.size()) + " чатах.\n\nПодробности:\n");
     api->c_fmt(ctx, done_text.c_str(), KOTO_ENT_BOLD);
 
     std::string quote_text;
     for (size_t i = 0; i < chat_ids.size(); ++i) {
-        quote_text += "▪️ Чат ID " + std::to_string(chat_ids[i]) + (i + 1 < chat_ids.size() ? "\n" : "");
+        quote_text += (en ? "▪️ Chat ID " : "▪️ Чат ID ") + std::to_string(chat_ids[i]) + (i + 1 < chat_ids.size() ? "\n" : "");
     }
     api->c_fmt(ctx, quote_text.c_str(), KOTO_ENT_BLOCKQUOTE);
     api->c_edit(ctx, 0);
@@ -976,6 +1002,7 @@ static int on_watch_moderation(koto_ctx* ctx, const koto_api* api) {
     auto list = load_gamebans(ctx, api);
     if (list.empty()) return 0;
 
+    const bool en = koto_is_lang_en(ctx, api) != 0;
     std::vector<GameBanItem> remaining;
     bool changed = false;
 
@@ -985,7 +1012,9 @@ static int on_watch_moderation(koto_ctx* ctx, const koto_api* api) {
             api->unban_user(ctx, gb.chat_id, gb.user_id);
             api->c_reset(ctx);
             api->c_emoji(ctx, "✅", SUCCESS_EMOJI_ID);
-            c_text_s(ctx, api, " Срок бана на игру (1 час) для " + gb.user_name + " истёк. Пользователь разбанен!");
+            c_text_s(ctx, api, en
+                ? (" Game ban (1 hour) for " + gb.user_name + " has expired. User unbanned!")
+                : (" Срок бана на игру (1 час) для " + gb.user_name + " истёк. Пользователь разбанен!"));
             api->c_send(ctx, gb.chat_id, 0);
         } else {
             remaining.push_back(gb);
@@ -1000,26 +1029,26 @@ static int on_watch_moderation(koto_ctx* ctx, const koto_api* api) {
 
 // ── Декларация команд модуля ──────────────────────────────────────────────────
 static const koto_command MODERATION_COMMANDS[] = {
-    { "ban",      cmd_ban,      KOTO_LEVEL_TRUSTED, "Забанить пользователя в чате",           "<user> [reason]" },
-    { "unban",    cmd_unban,    KOTO_LEVEL_TRUSTED, "Разбанить пользователя",                 "<user> [reason]" },
-    { "kick",     cmd_kick,     KOTO_LEVEL_TRUSTED, "Кикнуть пользователя из чата",           "<user> [reason]" },
-    { "mute",     cmd_mute,     KOTO_LEVEL_TRUSTED, "Замутить пользователя (1d/2h/30m)",      "<user> [time] [reason]" },
-    { "unmute",   cmd_unmute,   KOTO_LEVEL_TRUSTED, "Снять мут с пользователя",               "<user>" },
-    { "warn",     cmd_warn,     KOTO_LEVEL_TRUSTED, "Выдать варн (кик при 3/3)",              "<user> [reason]" },
-    { "unwarn",   cmd_unwarn,   KOTO_LEVEL_TRUSTED, "Снять одно предупреждение",              "<user>" },
-    { "warns",    cmd_warns,    KOTO_LEVEL_TRUSTED, "Показать количество варнов пользователя", "[user]" },
-    { "history",  cmd_history,  KOTO_LEVEL_TRUSTED, "История модерации (последние 15 действий)","[user]" },
-    { "gameban",  cmd_gameban,  KOTO_LEVEL_TRUSTED, "Игровой бан на 1 час с авто-разбаном",   "<user>" },
-    { "gset",     cmd_gset,     KOTO_LEVEL_OWNER,   "Настройка категорий глобальных чатов",    "add/rm/list <cat> [id]" },
-    { "gban",     cmd_gban,     KOTO_LEVEL_TRUSTED, "Глобальный бан по категории чатов",       "<cat> <user> [reason]" },
-    { "ungban",   cmd_ungban,   KOTO_LEVEL_TRUSTED, "Снять глобальный бан по категории",       "<cat> <user> [reason]" },
-    { "gkick",    cmd_gkick,    KOTO_LEVEL_TRUSTED, "Глобальный кик по категории чатов",       "<cat> <user> [reason]" }
+    { "ban",      cmd_ban,      KOTO_LEVEL_TRUSTED, "[ru] Забанить пользователя в чате [en] Ban a user in the chat",                         "<user> [reason]" },
+    { "unban",    cmd_unban,    KOTO_LEVEL_TRUSTED, "[ru] Разбанить пользователя [en] Unban a user",                                         "<user> [reason]" },
+    { "kick",     cmd_kick,     KOTO_LEVEL_TRUSTED, "[ru] Кикнуть пользователя из чата [en] Kick a user from the chat",                      "<user> [reason]" },
+    { "mute",     cmd_mute,     KOTO_LEVEL_TRUSTED, "[ru] Замутить пользователя (1d/2h/30m) [en] Mute a user (1d/2h/30m)",                   "<user> [time] [reason]" },
+    { "unmute",   cmd_unmute,   KOTO_LEVEL_TRUSTED, "[ru] Снять мут с пользователя [en] Unmute a user",                                      "<user>" },
+    { "warn",     cmd_warn,     KOTO_LEVEL_TRUSTED, "[ru] Выдать варн (кик при 3/3) [en] Issue a warning (kick at 3/3)",                     "<user> [reason]" },
+    { "unwarn",   cmd_unwarn,   KOTO_LEVEL_TRUSTED, "[ru] Снять одно предупреждение [en] Remove one warning",                                "<user>" },
+    { "warns",    cmd_warns,    KOTO_LEVEL_TRUSTED, "[ru] Показать количество варнов пользователя [en] Show user's warning count",           "[user]" },
+    { "history",  cmd_history,  KOTO_LEVEL_TRUSTED, "[ru] История модерации (последние 15 действий) [en] Moderation history (last 15)",      "[user]" },
+    { "gameban",  cmd_gameban,  KOTO_LEVEL_TRUSTED, "[ru] Игровой бан на 1 час с авто-разбаном [en] 1-hour game ban with auto-unban",        "<user>" },
+    { "gset",     cmd_gset,     KOTO_LEVEL_OWNER,   "[ru] Настройка категорий глобальных чатов [en] Configure global chat categories",       "add/rm/list <cat> [id]" },
+    { "gban",     cmd_gban,     KOTO_LEVEL_TRUSTED, "[ru] Глобальный бан по категории чатов [en] Global ban across a chat category",         "<cat> <user> [reason]" },
+    { "ungban",   cmd_ungban,   KOTO_LEVEL_TRUSTED, "[ru] Снять глобальный бан по категории [en] Remove global ban across a chat category",  "<cat> <user> [reason]" },
+    { "gkick",    cmd_gkick,    KOTO_LEVEL_TRUSTED, "[ru] Глобальный кик по категории чатов [en] Global kick across a chat category",        "<cat> <user> [reason]" }
 };
 
 static const koto_module MODERATION_MODULE = {
     KOTO_MODULE_ABI,
     "moderation",
-    "Мощный модуль для администрирования чатов (бан, мут, варны, gameban, gban/gkick).",
+    "[ru] Мощный модуль для администрирования чатов (бан, мут, варны, gameban, gban/gkick). [en] Powerful chat moderation module (ban, mute, warns, gameban, gban/gkick).",
     "1.2.0", 60, // min_host_version: resolved peer API
     0,  // flags
     MODERATION_COMMANDS,
