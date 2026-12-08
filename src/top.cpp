@@ -479,21 +479,50 @@ static void cmd_top(koto_ctx* ctx, const koto_api* api) {
     int ctype = api->chat_type(ctx);
     long long me = api->get_me ? api->get_me(ctx) : 0;
 
-    // Считываем аргументы пользователя (лимит сканирования или топ)
-    const char* raw_args = api->cmd_args(ctx);
-    std::string args = raw_args ? trim(raw_args) : "";
-    int user_limit = 0;
-    if (!args.empty()) {
-        user_limit = std::atoi(args.c_str());
+    // Читаем настройки из .cfg (SCAN_LIMIT=0 -> вся история чата, до 200000 сообщ.)
+    constexpr int HARD_MAX_SCAN = 200000;
+    int cfg_scan_limit = 0; // 0 = вся история
+    int cfg_top_limit = 20;
+    if (api->cfg_get) {
+        char cbuf[64] = {0};
+        if (api->cfg_get(ctx, "SCAN_LIMIT", cbuf, sizeof(cbuf) - 1) > 0 && cbuf[0]) {
+            cfg_scan_limit = std::atoi(cbuf);
+            if (cfg_scan_limit < 0) cfg_scan_limit = 0;
+            if (cfg_scan_limit > HARD_MAX_SCAN) cfg_scan_limit = HARD_MAX_SCAN;
+        }
+        cbuf[0] = '\0';
+        if (api->cfg_get(ctx, "TOP_LIMIT", cbuf, sizeof(cbuf) - 1) > 0 && cbuf[0]) {
+            int tl = std::atoi(cbuf);
+            if (tl >= 1 && tl <= 50) cfg_top_limit = tl;
+        }
     }
 
-    int max_scan_messages = 2000;
-    int top_n = 20;
+    int max_scan_messages = (cfg_scan_limit > 0) ? cfg_scan_limit : HARD_MAX_SCAN;
+    bool scan_all_mode = (cfg_scan_limit == 0);
+    int top_n = cfg_top_limit;
 
-    if (user_limit > 30) {
-        max_scan_messages = std::min(5000, user_limit);
-    } else if (user_limit > 0) {
-        top_n = user_limit;
+    // Считываем аргументы пользователя: .top [all|все] [top_n (1..50)] [scan_limit (>50)]
+    const char* raw_args = api->cmd_args(ctx);
+    std::string args = raw_args ? trim(raw_args) : "";
+    if (!args.empty()) {
+        std::istringstream iss(args);
+        std::string tok;
+        while (iss >> tok) {
+            std::string low = tok;
+            std::transform(low.begin(), low.end(), low.begin(), [](unsigned char c) { return (char)std::tolower(c); });
+            if (low == "all" || low == "все" || low == "всё" || low == "0") {
+                max_scan_messages = HARD_MAX_SCAN;
+                scan_all_mode = true;
+            } else {
+                int val = std::atoi(tok.c_str());
+                if (val > 50) {
+                    max_scan_messages = std::min(HARD_MAX_SCAN, val);
+                    scan_all_mode = false;
+                } else if (val > 0) {
+                    top_n = val;
+                }
+            }
+        }
     }
 
     // ── 1. Режим ЛИЧНОГО ЧАТА (Private) ───────────────────────────────────────
@@ -503,53 +532,50 @@ static void cmd_top(koto_ctx* ctx, const koto_api* api) {
         int my_count = 0;
         int their_count = 0;
         int total_scanned = 0;
+        bool hit_limit = false;
 
         if (api->get_history_json) {
             int offset_id = 0;
-            std::vector<char> hbuf(131072, 0);
+            std::vector<char> hbuf(262144, 0);
 
             while (total_scanned < max_scan_messages) {
-                int hlen = api->get_history_json(ctx, cid, offset_id, 100, 0, hbuf.data(), (int)hbuf.size() - 1);
+                int batch = std::min(100, max_scan_messages - total_scanned);
+                int hlen = api->get_history_json(ctx, cid, offset_id, batch, 0, hbuf.data(), (int)hbuf.size() - 1);
                 if (hlen <= 2) break;
 
-                std::string jstr(hbuf.data(), hlen);
-                size_t pos = 0;
+                auto arr = nlohmann::json::parse(hbuf.data(), hbuf.data() + hlen, nullptr, false);
+                if (!arr.is_array() || arr.empty()) break;
+
                 int in_chunk = 0;
                 long long min_id = 0;
 
-                while ((pos = jstr.find("{\"id\":", pos)) != std::string::npos) {
-                    size_t end_pos = jstr.find('}', pos);
-                    if (end_pos == std::string::npos) break;
-                    std::string obj = jstr.substr(pos, end_pos - pos + 1);
-
-                    long long mid = 0;
-                    size_t id_p = obj.find("\"id\":");
-                    if (id_p != std::string::npos) mid = std::atoll(obj.c_str() + id_p + 5);
-
-                    long long sid = 0;
-                    size_t sid_p = obj.find("\"sender_id\":");
-                    if (sid_p != std::string::npos) sid = std::atoll(obj.c_str() + sid_p + 12);
-
-                    bool is_out = false;
-                    size_t out_p = obj.find("\"out\":true");
-                    if (out_p != std::string::npos) is_out = true;
-
+                for (const auto& item : arr) {
+                    if (!item.is_object()) continue;
+                    long long mid = item.value("id", 0LL);
+                    long long sid = item.value("sender_id", 0LL);
+                    bool is_out = item.value("out", false);
                     if (mid > 0) {
                         if (min_id == 0 || mid < min_id) min_id = mid;
                         in_chunk++;
                         total_scanned++;
-
-                        if (is_out || (me > 0 && sid == me)) {
-                            my_count++;
-                        } else {
-                            their_count++;
-                        }
+                        if (is_out || (me > 0 && sid == me)) my_count++;
+                        else their_count++;
                     }
-                    pos = end_pos + 1;
                 }
 
-                if (in_chunk == 0 || min_id == 0 || min_id == offset_id || in_chunk < 100) break;
+                if (in_chunk == 0 || min_id == 0 || min_id == offset_id || in_chunk < batch) break;
                 offset_id = (int)min_id;
+                if (total_scanned >= max_scan_messages) {
+                    hit_limit = true;
+                    break;
+                }
+                if (total_scanned % 2000 == 0 && api->is_outgoing && api->is_outgoing(ctx)) {
+                    api->c_reset(ctx);
+                    api->c_emoji(ctx, "🕒", EMOJI_LOADING);
+                    std::string prog = (en ? " Scanning history: " : " Сканирую историю: ") + std::to_string(total_scanned) + (en ? " msgs..." : " сообщ...");
+                    api->c_fmt(ctx, prog.c_str(), KOTO_ENT_BOLD);
+                    api->c_edit(ctx, 0);
+                }
             }
         }
 
@@ -596,8 +622,11 @@ static void cmd_top(koto_ctx* ctx, const koto_api* api) {
             api->c_text(ctx, ")\n");
         }
 
-        api->c_text(ctx, en ? "\n📊 Total messages scanned: " : "\n📊 Всего сообщений в выборке: ");
+        api->c_text(ctx, en ? "\n📊 Total messages scanned: " : "\n📊 Всего проанализировано: ");
         api->c_fmt(ctx, std::to_string(total_scanned).c_str(), KOTO_ENT_CODE);
+        if (hit_limit && !scan_all_mode) {
+            api->c_text(ctx, en ? " (limit)" : " (лимит)");
+        }
 
         if (!png.empty() && api->c_send_bytes) {
             api->delete_msg(ctx);
@@ -622,47 +651,50 @@ static void cmd_top(koto_ctx* ctx, const koto_api* api) {
 
     std::map<long long, int> message_counts;
     int total_scanned = 0;
+    bool hit_limit = false;
 
     if (api->get_history_json) {
         int offset_id = 0;
-        std::vector<char> hbuf(131072, 0);
+        std::vector<char> hbuf(262144, 0);
 
         while (total_scanned < max_scan_messages) {
-            int hlen = api->get_history_json(ctx, cid, offset_id, 100, 0, hbuf.data(), (int)hbuf.size() - 1);
+            int batch = std::min(100, max_scan_messages - total_scanned);
+            int hlen = api->get_history_json(ctx, cid, offset_id, batch, 0, hbuf.data(), (int)hbuf.size() - 1);
             if (hlen <= 2) break;
 
-            std::string jstr(hbuf.data(), hlen);
-            size_t pos = 0;
+            auto arr = nlohmann::json::parse(hbuf.data(), hbuf.data() + hlen, nullptr, false);
+            if (!arr.is_array() || arr.empty()) break;
+
             int in_chunk = 0;
             long long min_id = 0;
 
-            while ((pos = jstr.find("{\"id\":", pos)) != std::string::npos) {
-                size_t end_pos = jstr.find('}', pos);
-                if (end_pos == std::string::npos) break;
-                std::string obj = jstr.substr(pos, end_pos - pos + 1);
-
-                long long mid = 0;
-                size_t id_p = obj.find("\"id\":");
-                if (id_p != std::string::npos) mid = std::atoll(obj.c_str() + id_p + 5);
-
-                long long sid = 0;
-                size_t sid_p = obj.find("\"sender_id\":");
-                if (sid_p != std::string::npos) sid = std::atoll(obj.c_str() + sid_p + 12);
-
+            for (const auto& item : arr) {
+                if (!item.is_object()) continue;
+                long long mid = item.value("id", 0LL);
+                long long sid = item.value("sender_id", 0LL);
                 if (mid > 0) {
                     if (min_id == 0 || mid < min_id) min_id = mid;
                     in_chunk++;
                     total_scanned++;
-
                     if (sid > 0) {
                         message_counts[sid]++;
                     }
                 }
-                pos = end_pos + 1;
             }
 
-            if (in_chunk == 0 || min_id == 0 || min_id == offset_id || in_chunk < 100) break;
+            if (in_chunk == 0 || min_id == 0 || min_id == offset_id || in_chunk < batch) break;
             offset_id = (int)min_id;
+            if (total_scanned >= max_scan_messages) {
+                hit_limit = true;
+                break;
+            }
+            if (total_scanned % 2000 == 0 && api->is_outgoing && api->is_outgoing(ctx)) {
+                api->c_reset(ctx);
+                api->c_emoji(ctx, "🕒", EMOJI_LOADING);
+                std::string prog = (en ? " Scanning history: " : " Сканирую историю: ") + std::to_string(total_scanned) + (en ? " msgs..." : " сообщ...");
+                api->c_fmt(ctx, prog.c_str(), KOTO_ENT_BOLD);
+                api->c_edit(ctx, 0);
+            }
         }
     }
 
@@ -736,7 +768,7 @@ static void cmd_top(koto_ctx* ctx, const koto_api* api) {
     api->c_fmt(ctx, std::to_string(total_scanned).c_str(), KOTO_ENT_CODE);
     api->c_text(ctx, en ? " msgs (unique authors: " : " сообщ. (уникальных авторов: ");
     api->c_fmt(ctx, std::to_string(message_counts.size()).c_str(), KOTO_ENT_CODE);
-    api->c_text(ctx, ")");
+    api->c_text(ctx, hit_limit && !scan_all_mode ? (en ? ", limit reached)" : ", достигнут лимит)") : ")");
 
     if (!png.empty() && api->c_send_bytes) {
         api->delete_msg(ctx);
@@ -754,7 +786,7 @@ static const koto_command COMMANDS[] = {
         &cmd_top,
         KOTO_LEVEL_TRUSTED,
         "[ru] Посмотреть топ пользователей по количеству сообщений в чате (график + статистика). [en] View top users by message count in chat (chart + stats).",
-        "[count]"
+        "[all | top_n | scan_limit]"
     }
 };
 
@@ -763,14 +795,14 @@ static const koto_command COMMANDS[] = {
 static const koto_setting_field SETTINGS[] = {
     {
         "SCAN_LIMIT",
-        "[ru] Максимум сообщений для сканирования топа (100-5000) [en] Maximum messages to scan for top (100-5000)",
+        "[ru] Лимит сообщений для сканирования (0 = вся история, до 200000) [en] Max messages to scan (0 = full history, up to 200000)",
         KOTO_FIELD_INT,
-        "2000",
+        "0",
         nullptr
     },
     {
         "TOP_LIMIT",
-        "[ru] Количество пользователей в топе (5-30) [en] Number of users in top list (5-30)",
+        "[ru] Количество пользователей в топе (5-50) [en] Number of users in top list (5-50)",
         KOTO_FIELD_INT,
         "20",
         nullptr
@@ -783,7 +815,7 @@ static const koto_module MODULE = {
     KOTO_MODULE_ABI,
     "top",
     "[ru] Модуль для просмотра топа активности пользователей по количеству сообщений в чате (график + статистика). [en] Module to view top active users by message count in chat (chart + stats).",
-    "1.1.0",
+    "1.2.0",
     60,
     0,
     COMMANDS,

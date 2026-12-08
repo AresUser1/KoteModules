@@ -2082,8 +2082,8 @@
       "name": "mazegame",
       "display_name": "Лабиринт (MazeGame)",
       "author": "Kote",
-      "description": "[ru] Игра Лабиринт: процедурная генерация, туман войны, ловушки-огонь, одиночная игра и PvP на двоих через кнопки (by kote). [en] Maze game: procedural generation, fog of war, fire traps, solo and 2-player PvP with inline buttons (by kote).",
-      "version": "1.0.3",
+      "description": "[ru] Игра Лабиринт v5.1: спаси лягушку Пепе, огненные ловушки, одиночный режим и кооп на двоих с премиум-эмодзи. [en] Maze game v5.1: save Pepe the frog, fire traps, solo & 2-player co-op with premium emojis.",
+      "version": "5.1.0",
       "kind": "so",
       "abi": "arm64-v8a, armeabi-v7a",
       "commands": [
@@ -2113,28 +2113,28 @@
           "usage": ""
         }
       ],
-      "size": 593784,
-      "sha256": "1dc179ed72d5caf503ae0ebc8c253d69ec1f9de00553ed0f03abf676cbfd410c",
+      "size": 670648,
+      "sha256": "42fce4b8c68bff30f847f52105b5a5d61bfbfdb13aa8711529603aba8aed809c",
       "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/mazegame.so",
       "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/mazegame.cpp",
       "license": "MIT",
       "min_host_version": 26,
-      "size_arm64": 593784,
-      "sha256_arm64": "1dc179ed72d5caf503ae0ebc8c253d69ec1f9de00553ed0f03abf676cbfd410c",
+      "size_arm64": 670648,
+      "sha256_arm64": "42fce4b8c68bff30f847f52105b5a5d61bfbfdb13aa8711529603aba8aed809c",
       "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/mazegame.so",
-      "size_arm32": 412684,
-      "sha256_arm32": "68f2969372d32b3beaf16999925be79065d4a15b38e381507be06848985f056c",
+      "size_arm32": 479092,
+      "sha256_arm32": "f1c64c7ab4fa3e517241e9ec11fa99fb2620bba951a08a0cd97554bad98ee5ff",
       "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/mazegame.so",
       "source": "https://github.com/AresUser1/KoteModules/blob/main/src/mazegame.cpp",
       "architectures": {
         "arm64-v8a": {
-          "sha256": "1dc179ed72d5caf503ae0ebc8c253d69ec1f9de00553ed0f03abf676cbfd410c",
-          "size": 593784,
+          "sha256": "42fce4b8c68bff30f847f52105b5a5d61bfbfdb13aa8711529603aba8aed809c",
+          "size": 670648,
           "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/mazegame.so"
         },
         "armeabi-v7a": {
-          "sha256": "68f2969372d32b3beaf16999925be79065d4a15b38e381507be06848985f056c",
-          "size": 412684,
+          "sha256": "f1c64c7ab4fa3e517241e9ec11fa99fb2620bba951a08a0cd97554bad98ee5ff",
+          "size": 479092,
           "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/mazegame.so"
         }
       },
@@ -3427,7 +3427,7 @@
       "display_name": "Top",
       "author": "Kote",
       "description": "[ru] Модуль для просмотра топа активности пользователей по количеству сообщений в чате (график + статистика). [en] Chat leaderboard by message count with graphical chart.",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "kind": "so",
       "abi": "arm64-v8a, armeabi-v7a",
       "commands": [
@@ -3437,27 +3437,27 @@
           "usage": "[число]"
         }
       ],
-      "size": 529912,
-      "sha256": "dc5ce6ce2f8b4c320578fa2b6cbc748ef27190b94db062934fc57cf798fcde90",
+      "size": 1167560,
+      "sha256": "50592f614829d2dfb57389e06f67d532840f10a91d52c5588713ac4f947c2bbb",
       "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/top.so",
       "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/top.cpp",
       "license": "MIT",
       "min_host_version": 60,
-      "size_arm64": 529912,
-      "sha256_arm64": "dc5ce6ce2f8b4c320578fa2b6cbc748ef27190b94db062934fc57cf798fcde90",
+      "size_arm64": 1167560,
+      "sha256_arm64": "50592f614829d2dfb57389e06f67d532840f10a91d52c5588713ac4f947c2bbb",
       "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/top.so",
-      "size_arm32": 368896,
-      "sha256_arm32": "e0c8e3461907c0b0354f2b5bb78a615d4d3614fc830736dd15dcabea76fea799",
+      "size_arm32": 794772,
+      "sha256_arm32": "2785732edcb15404fb7f06af9d14469674633a9700a76017d91d765bb289ace8",
       "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/top.so",
       "architectures": {
         "arm64-v8a": {
-          "sha256": "dc5ce6ce2f8b4c320578fa2b6cbc748ef27190b94db062934fc57cf798fcde90",
-          "size": 529912,
+          "sha256": "50592f614829d2dfb57389e06f67d532840f10a91d52c5588713ac4f947c2bbb",
+          "size": 1167560,
           "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/top.so"
         },
         "armeabi-v7a": {
-          "sha256": "e0c8e3461907c0b0354f2b5bb78a615d4d3614fc830736dd15dcabea76fea799",
-          "size": 368896,
+          "sha256": "2785732edcb15404fb7f06af9d14469674633a9700a76017d91d765bb289ace8",
+          "size": 794772,
           "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/top.so"
         }
       },
