@@ -1,8 +1,114 @@
 {
   "name": "KoteModules Official Repository",
   "version": "2.0.0",
-  "updated": "2026-11-29",
+  "updated": "2026-12-08",
   "modules": [
+    {
+      "id": "tagcleaner",
+      "name": "tagcleaner",
+      "display_name": "TagCleaner",
+      "author": "Kote",
+      "description": "[ru] Сканирование и очистка белых меток (тегов) обычных участников в группах. [en] Scan and clear white tags (titles) of regular members in groups.",
+      "version": "1.0.0",
+      "kind": "so",
+      "abi": "arm64-v8a, armeabi-v7a",
+      "commands": [
+        {
+          "name": "tags",
+          "doc": "[ru] Список участников с белыми метками (без админки) [en] List members with white tags (non-admins)",
+          "usage": "[chat_id/@user]"
+        },
+        {
+          "name": "cleartags",
+          "doc": "[ru] Снять белые метки со всех обычных участников [en] Remove white tags from all regular members",
+          "usage": "[chat_id/@user]"
+        },
+        {
+          "name": "settag",
+          "doc": "[ru] Поставить белую метку участнику [en] Set a white tag on a member",
+          "usage": "[@user] <tag>"
+        },
+        {
+          "name": "deltag",
+          "doc": "[ru] Снять белую метку с участника [en] Remove a white tag from a member",
+          "usage": "[@user]"
+        }
+      ],
+      "size": 543904,
+      "sha256": "1070452bb62f50b799f07b068593be3b74b584139acef691e0bd29bd20022654",
+      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/tagcleaner.so",
+      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/tagcleaner.cpp",
+      "license": "MIT",
+      "min_host_version": 121,
+      "size_arm64": 543904,
+      "sha256_arm64": "1070452bb62f50b799f07b068593be3b74b584139acef691e0bd29bd20022654",
+      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/tagcleaner.so",
+      "size_arm32": 364640,
+      "sha256_arm32": "46644dd80ff8dae99c4a96e7711d94cd6996a0b77ce25f1a1da054d26ff10c90",
+      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/tagcleaner.so",
+      "source": "https://github.com/AresUser1/KoteModules/blob/main/src/tagcleaner.cpp",
+      "architectures": {
+        "arm64-v8a": {
+          "sha256": "1070452bb62f50b799f07b068593be3b74b584139acef691e0bd29bd20022654",
+          "size": 543904,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/tagcleaner.so"
+        },
+        "armeabi-v7a": {
+          "sha256": "46644dd80ff8dae99c4a96e7711d94cd6996a0b77ce25f1a1da054d26ff10c90",
+          "size": 364640,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/tagcleaner.so"
+        }
+      },
+      "verified": true
+    },
+    {
+      "id": "lastmsg",
+      "name": "lastmsg",
+      "display_name": "LastMsg",
+      "author": "Kote",
+      "description": "[ru] Проверка давности последнего сообщения пользователей в группе (в т.ч. по ссылке или ID чата). [en] Check when group members last sent a message (including by chat link or ID).",
+      "version": "1.1.0",
+      "kind": "so",
+      "abi": "arm64-v8a, armeabi-v7a",
+      "commands": [
+        {
+          "name": "lastmsg",
+          "doc": "[ru] Проверить давность последнего сообщения участников чата [en] Check how long ago chat members sent their last message",
+          "usage": "[link/@username/chat_id] [limit]"
+        },
+        {
+          "name": "stoplastmsg",
+          "doc": "[ru] Остановить текущее сканирование .lastmsg [en] Stop the current .lastmsg scan",
+          "usage": ""
+        }
+      ],
+      "size": 1173320,
+      "sha256": "beab34a9b331852fcade86470bb156546dde21fae26fa4309e16f63ae9ba8b4a",
+      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/lastmsg.so",
+      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/lastmsg.cpp",
+      "license": "MIT",
+      "min_host_version": 60,
+      "size_arm64": 1173320,
+      "sha256_arm64": "beab34a9b331852fcade86470bb156546dde21fae26fa4309e16f63ae9ba8b4a",
+      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/lastmsg.so",
+      "size_arm32": 802908,
+      "sha256_arm32": "dc5ec87b3cc2187d330bedd0439adfbb4a2c8e81de97728f2153fffd90e6a25b",
+      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/lastmsg.so",
+      "source": "https://github.com/AresUser1/KoteModules/blob/main/src/lastmsg.cpp",
+      "architectures": {
+        "arm64-v8a": {
+          "sha256": "beab34a9b331852fcade86470bb156546dde21fae26fa4309e16f63ae9ba8b4a",
+          "size": 1173320,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/lastmsg.so"
+        },
+        "armeabi-v7a": {
+          "sha256": "dc5ec87b3cc2187d330bedd0439adfbb4a2c8e81de97728f2153fffd90e6a25b",
+          "size": 802908,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/lastmsg.so"
+        }
+      },
+      "verified": true
+    },
     {
       "id": "giveaways",
       "name": "giveaways",
@@ -3214,7 +3320,7 @@
       "display_name": "Tagger",
       "author": "Kote",
       "description": "[ru] Продвинутый теггер участников чата с вайтлистами, кастомными никами, диапазонами, задержкой и интерактивной панелью настроек (C++ ABI 3). [en] Mention all chat participants with custom delay and format.",
-      "version": "3.5.1",
+      "version": "3.5.2",
       "kind": "so",
       "abi": "arm64-v8a, armeabi-v7a",
       "commands": [
@@ -3289,27 +3395,27 @@
           "usage": ""
         }
       ],
-      "size": 1050904,
-      "sha256": "f81929b36146da5d4a9fad7535bd22ca64973d443c73a39cb77af23e2b33fbdf",
+      "size": 1238696,
+      "sha256": "a7817becb4d5cd7e9d0ed960b8723f37aaccc85475a88f0710a11cfa8c659e9e",
       "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/tagger.so",
       "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/tagger.cpp",
       "license": "MIT",
       "min_host_version": 26,
-      "size_arm64": 1050904,
-      "sha256_arm64": "f81929b36146da5d4a9fad7535bd22ca64973d443c73a39cb77af23e2b33fbdf",
+      "size_arm64": 1238696,
+      "sha256_arm64": "a7817becb4d5cd7e9d0ed960b8723f37aaccc85475a88f0710a11cfa8c659e9e",
       "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/tagger.so",
-      "size_arm32": 693536,
-      "sha256_arm32": "ab38d7b5efcf9dacd94a75878eefe562b7e2f76465a51e8b7c3cdfcb221cd5b5",
+      "size_arm32": 852784,
+      "sha256_arm32": "6609052e292a57f26b72ef0fcd4f8127441caae927976458c03c0825243523c1",
       "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/tagger.so",
       "architectures": {
         "arm64-v8a": {
-          "sha256": "f81929b36146da5d4a9fad7535bd22ca64973d443c73a39cb77af23e2b33fbdf",
-          "size": 1050904,
+          "sha256": "a7817becb4d5cd7e9d0ed960b8723f37aaccc85475a88f0710a11cfa8c659e9e",
+          "size": 1238696,
           "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/tagger.so"
         },
         "armeabi-v7a": {
-          "sha256": "ab38d7b5efcf9dacd94a75878eefe562b7e2f76465a51e8b7c3cdfcb221cd5b5",
-          "size": 693536,
+          "sha256": "6609052e292a57f26b72ef0fcd4f8127441caae927976458c03c0825243523c1",
+          "size": 852784,
           "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/tagger.so"
         }
       },

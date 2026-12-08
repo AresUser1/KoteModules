@@ -24,6 +24,8 @@
 
 #include "module_abi.h"
 #include "koto_utils.hpp"
+#include "koto_services.hpp"
+#include "nlohmann/json.hpp"
 
 #include <string>
 
@@ -34,6 +36,8 @@
 #include <set>
 
 #include <map>
+
+#include <mutex>
 
 #include <sstream>
 
@@ -79,7 +83,30 @@ static constexpr long long EMOJI_REPLY     = 5974053723322748083LL; // ↩️
 
 // ── Активные процессы тегирования (chat_id) ──────────────────────────────────
 
+static std::mutex g_tag_mtx;
 static std::set<long long> g_active_tag_chats;
+
+static bool tag_is_active(long long cid) {
+    std::lock_guard<std::mutex> lk(g_tag_mtx);
+    return g_active_tag_chats.find(cid) != g_active_tag_chats.end();
+}
+
+static bool tag_try_start(long long cid) {
+    std::lock_guard<std::mutex> lk(g_tag_mtx);
+    if (g_active_tag_chats.find(cid) != g_active_tag_chats.end()) return false;
+    g_active_tag_chats.insert(cid);
+    return true;
+}
+
+static bool tag_stop(long long cid) {
+    std::lock_guard<std::mutex> lk(g_tag_mtx);
+    return g_active_tag_chats.erase(cid) > 0;
+}
+
+struct TagActiveGuard {
+    long long cid;
+    ~TagActiveGuard() { tag_stop(cid); }
+};
 
 
 
@@ -873,7 +900,30 @@ static std::vector<long long> collect_tag_targets(koto_ctx* ctx, const koto_api*
         }
     }
 
-    if (rmode == "include" && !reply_uids.empty()) {
+    if (mode == "admins") {
+        // Если chat_full_json не вернул админов (или для надёжности на Host 121+), пробуем telegram.chat.admins.v1
+        if (admin_ids.empty() && koto::services::available(ctx, api, 121)) {
+            std::string ares = koto::services::chat_admins(ctx, api, cid, 200);
+            auto aj = nlohmann::json::parse(ares, nullptr, false);
+            if (aj.is_object() && aj.value("ok", false) && aj.contains("admins") && aj["admins"].is_array()) {
+                for (const auto& item : aj["admins"]) {
+                    if (!item.is_object()) continue;
+                    long long auid = item.value("user_id", 0LL);
+                    if (auid > 0) admin_ids.insert(auid);
+                }
+            }
+        }
+        for (long long uid : admin_ids) {
+            if (!tag_is_active(cid)) break;
+            if (uid <= 0 || uid == me_id) continue;
+            if (rmode == "exclude" && reply_uids.find(uid) != reply_uids.end()) continue;
+            if (is_user_deleted(ctx, api, uid)) continue;
+            if (!config.tag_bots && (bot_ids.find(uid) != bot_ids.end() || is_user_bot(ctx, api, uid))) continue;
+            if (seen.insert(uid).second) {
+                users.push_back(uid);
+            }
+        }
+    } else if (rmode == "include" && !reply_uids.empty()) {
 
         for (long long uid : reply_uids) {
 
@@ -1033,9 +1083,9 @@ static std::vector<long long> collect_tag_targets(koto_ctx* ctx, const koto_api*
         users = std::move(filtered);
     }
 
-    // Финальная фильтрация админов (если выключено tag_admins)
+    // Финальная фильтрация админов (если выключено tag_admins и не запрошен явно режим admins)
 
-    if (!config.tag_admins && !admin_ids.empty() && !users.empty()) {
+    if (mode != "admins" && !config.tag_admins && !admin_ids.empty() && !users.empty()) {
 
         std::vector<long long> filtered;
 
@@ -1271,7 +1321,7 @@ static void execute_tagging(koto_ctx* ctx, const koto_api* api, long long target
 
     bool en = koto_is_lang_en(ctx, api) != 0;
 
-    if (g_active_tag_chats.find(target_chat_id) != g_active_tag_chats.end()) {
+    if (!tag_try_start(target_chat_id)) {
 
         api->c_reset(ctx);
 
@@ -1284,10 +1334,10 @@ static void execute_tagging(koto_ctx* ctx, const koto_api* api, long long target
         return;
 
     }
-
-
+    TagActiveGuard active_guard{target_chat_id};
 
     auto targets = collect_tag_targets(ctx, api, target_chat_id, mode, random_limit, force_reply_mode);
+    if (!tag_is_active(target_chat_id)) return;
 
     if (targets.empty()) {
 
@@ -1425,8 +1475,6 @@ static void execute_tagging(koto_ctx* ctx, const koto_api* api, long long target
 
     auto config = get_config(ctx, api);
 
-    g_active_tag_chats.insert(target_chat_id);
-
 
 
     // Удаляем исходное сообщение с командой
@@ -1443,13 +1491,15 @@ static void execute_tagging(koto_ctx* ctx, const koto_api* api, long long target
 
     int c_max = std::max(c_min, config.chunk_max);
 
+    bool use_sync_send = koto::services::available(ctx, api, 121);
+
 
 
     // Разбиваем на пачки
 
     size_t idx = 0;
 
-    while (idx < targets.size() && g_active_tag_chats.find(target_chat_id) != g_active_tag_chats.end()) {
+    while (idx < targets.size() && tag_is_active(target_chat_id)) {
 
         int current_chunk_size = c_min;
 
@@ -1459,64 +1509,117 @@ static void execute_tagging(koto_ctx* ctx, const koto_api* api, long long target
 
         }
 
-
-
-        api->c_reset(ctx);
-
-
-
         // Позиция текста сообщения относительно тегов:
         // config.position == "before" -> текст сообщения сверху (перед тегами), теги снизу
         // config.position == "after"  -> теги сверху, текст сообщения снизу (после тегов)
         bool text_first = (config.position == "before");
 
-        if (text_first && !final_template.empty()) {
-            int base_off = api->c_mark(ctx);
-            api->c_text(ctx, final_template.c_str());
-            if (!template_entities.empty()) {
+        if (use_sync_send) {
+            std::string msg_text;
+            nlohmann::json ents = nlohmann::json::array();
+
+            auto append_template = [&]() {
+                int base_off = utf16_len(msg_text.c_str(), (int)msg_text.size());
+                msg_text += final_template;
                 for (const auto& se : template_entities) {
-                    api->c_entity(ctx, se.type, base_off + se.off, se.len, se.docid, se.url.empty() ? nullptr : se.url.c_str());
+                    nlohmann::json ej = {
+                        {"type_id", se.type},
+                        {"offset", base_off + se.off},
+                        {"length", se.len}
+                    };
+                    if (se.type == KOTO_ENT_CUSTOM_EMOJI && se.docid != 0) ej["document_id"] = se.docid;
+                    if (se.type == KOTO_ENT_URL && !se.url.empty()) ej["url"] = se.url;
+                    ents.push_back(std::move(ej));
+                }
+            };
+
+            if (text_first && !final_template.empty()) {
+                append_template();
+                msg_text += "\n";
+            }
+
+            bool first_user = true;
+            for (int i = 0; i < current_chunk_size && idx < targets.size(); ++i, ++idx) {
+                long long uid = targets[idx];
+                std::string dname = get_tag_display_name(ctx, api, target_chat_id, uid, force_id, config.priority);
+                std::string link = "tg://user?id=" + std::to_string(uid);
+
+                if (!first_user) msg_text += " ";
+                int u_off = utf16_len(msg_text.c_str(), (int)msg_text.size());
+                msg_text += dname;
+                int u_len = utf16_len(dname.c_str(), (int)dname.size());
+                if (!dname.empty() && dname[0] == '@') {
+                    ents.push_back({{"type_id", KOTO_ENT_MENTION}, {"offset", u_off}, {"length", u_len}});
+                } else {
+                    ents.push_back({{"type_id", KOTO_ENT_URL}, {"offset", u_off}, {"length", u_len}, {"url", link}});
+                }
+                first_user = false;
+            }
+
+            if (!text_first && !final_template.empty()) {
+                msg_text += "\n";
+                append_template();
+            }
+
+            if (!tag_is_active(target_chat_id)) break;
+            nlohmann::json req = {
+                {"chat_id", target_chat_id},
+                {"text", msg_text},
+                {"no_webpage", true},
+                {"entities", ents}
+            };
+            koto::services::call(ctx, api, "telegram.messages.send.v1", req.dump());
+        } else {
+            api->c_reset(ctx);
+
+            if (text_first && !final_template.empty()) {
+                int base_off = api->c_mark(ctx);
+                api->c_text(ctx, final_template.c_str());
+                if (!template_entities.empty()) {
+                    for (const auto& se : template_entities) {
+                        api->c_entity(ctx, se.type, base_off + se.off, se.len, se.docid, se.url.empty() ? nullptr : se.url.c_str());
+                    }
+                }
+                api->c_text(ctx, "\n");
+            }
+
+            bool first_user = true;
+            for (int i = 0; i < current_chunk_size && idx < targets.size(); ++i, ++idx) {
+                long long uid = targets[idx];
+                std::string dname = get_tag_display_name(ctx, api, target_chat_id, uid, force_id, config.priority);
+                std::string link = "tg://user?id=" + std::to_string(uid);
+
+                if (!first_user) {
+                    api->c_text(ctx, " ");
+                }
+                int u_off = api->c_mark(ctx);
+                api->c_text(ctx, dname.c_str());
+                int u_len = api->c_mark(ctx) - u_off;
+                if (!dname.empty() && dname[0] == '@') {
+                    api->c_entity(ctx, KOTO_ENT_MENTION, u_off, u_len, 0, nullptr);
+                } else {
+                    api->c_entity(ctx, KOTO_ENT_URL, u_off, u_len, 0, link.c_str());
+                }
+                first_user = false;
+            }
+
+            if (!text_first && !final_template.empty()) {
+                api->c_text(ctx, "\n");
+                int base_off = api->c_mark(ctx);
+                api->c_text(ctx, final_template.c_str());
+                if (!template_entities.empty()) {
+                    for (const auto& se : template_entities) {
+                        api->c_entity(ctx, se.type, base_off + se.off, se.len, se.docid, se.url.empty() ? nullptr : se.url.c_str());
+                    }
                 }
             }
-            api->c_text(ctx, "\n");
+
+            api->c_send(ctx, target_chat_id, KOTO_NO_LINK_PREVIEW);
         }
 
-        bool first_user = true;
-        for (int i = 0; i < current_chunk_size && idx < targets.size(); ++i, ++idx) {
-            long long uid = targets[idx];
-            std::string dname = get_tag_display_name(ctx, api, target_chat_id, uid, force_id, config.priority);
-            std::string link = "tg://user?id=" + std::to_string(uid);
-
-            if (!first_user) {
-                api->c_text(ctx, " ");
-            }
-            int u_off = api->c_mark(ctx);
-            api->c_text(ctx, dname.c_str());
-            int u_len = api->c_mark(ctx) - u_off;
-            if (!dname.empty() && dname[0] == '@') {
-                api->c_entity(ctx, KOTO_ENT_MENTION, u_off, u_len, 0, nullptr);
-            } else {
-                api->c_entity(ctx, KOTO_ENT_URL, u_off, u_len, 0, link.c_str());
-            }
-            first_user = false;
-        }
-
-        if (!text_first && !final_template.empty()) {
-            api->c_text(ctx, "\n");
-            int base_off = api->c_mark(ctx);
-            api->c_text(ctx, final_template.c_str());
-            if (!template_entities.empty()) {
-                for (const auto& se : template_entities) {
-                    api->c_entity(ctx, se.type, base_off + se.off, se.len, se.docid, se.url.empty() ? nullptr : se.url.c_str());
-                }
-            }
-        }
-
-        api->c_send(ctx, target_chat_id, KOTO_NO_LINK_PREVIEW);
 
 
-
-        if (idx < targets.size() && g_active_tag_chats.find(target_chat_id) != g_active_tag_chats.end()) {
+        if (idx < targets.size() && tag_is_active(target_chat_id)) {
 
             int d_min = std::max(0, config.delay_min);
 
@@ -1531,24 +1634,18 @@ static void execute_tagging(koto_ctx* ctx, const koto_api* api, long long target
             }
 
             if (wait_sec > 0 && wait_sec <= 60) {
-
-                struct timespec ts;
-
-                ts.tv_sec = wait_sec;
-
-                ts.tv_nsec = 0;
-
-                nanosleep(&ts, nullptr);
-
+                int steps = wait_sec * 10;
+                for (int s = 0; s < steps && tag_is_active(target_chat_id); ++s) {
+                    struct timespec ts;
+                    ts.tv_sec = 0;
+                    ts.tv_nsec = 100000000L; // 100 ms
+                    nanosleep(&ts, nullptr);
+                }
             }
 
         }
 
     }
-
-
-
-    g_active_tag_chats.erase(target_chat_id);
 
 }
 
@@ -1812,7 +1909,7 @@ static void cmd_stoptag(koto_ctx* ctx, const koto_api* api) {
 
     bool en = koto_is_lang_en(ctx, api) != 0;
 
-    if (g_active_tag_chats.find(target) == g_active_tag_chats.end()) {
+    if (!tag_stop(target)) {
 
         api->c_reset(ctx);
 
@@ -1825,10 +1922,6 @@ static void cmd_stoptag(koto_ctx* ctx, const koto_api* api) {
         return;
 
     }
-
-
-
-    g_active_tag_chats.erase(target);
 
     api->c_reset(ctx);
 
@@ -3164,7 +3257,7 @@ static const koto_module MODULE = {
 
     "[ru] Продвинутый теггер участников чата с вайтлистами, кастомными никами и инлайн-панелью (C++ ABI 3). [en] Advanced chat member tagger with whitelists, custom nicknames, and inline panel (C++ ABI 3).",
 
-    "3.5.1",
+    "3.5.2",
 
     26,
 
