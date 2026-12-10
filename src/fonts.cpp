@@ -27,8 +27,30 @@
 namespace {
 
 constexpr const char* MODULE_NAME    = "fonts";
-constexpr const char* MODULE_VERSION = "1.1.0";
-constexpr size_t FONTS_PER_PAGE           = 10;
+constexpr const char* MODULE_VERSION = "1.2.0";
+constexpr size_t FONTS_PER_PAGE      = 10;
+
+struct SavedEntity {
+    int type = 0;
+    int off = 0;
+    int len = 0;
+    long long docid = 0;
+    std::string url;
+};
+
+static int utf16_len_of_str(const std::string& s) {
+    int units = 0;
+    size_t i = 0;
+    while (i < s.size()) {
+        unsigned char c = static_cast<unsigned char>(s[i]);
+        if (c < 0x80) { units += 1; i += 1; }
+        else if ((c & 0xE0) == 0xC0) { units += 1; i += std::min<size_t>(2, s.size() - i); }
+        else if ((c & 0xF0) == 0xE0) { units += 1; i += std::min<size_t>(3, s.size() - i); }
+        else if ((c & 0xF8) == 0xF0) { units += 2; i += std::min<size_t>(4, s.size() - i); }
+        else { units += 1; i += 1; }
+    }
+    return units;
+}
 
 // ── UTF-8 утилиты ────────────────────────────────────────────────────────────
 
@@ -517,6 +539,139 @@ static std::string apply_font(const std::string& text, const std::string& style,
     return out;
 }
 
+// Преобразование с сохранением всех сущностей Telegram (теги tg://user?id=..., @mention, ссылки, премиум-эмодзи, код)
+static std::string apply_font_with_entities(
+    const std::string& text,
+    const std::string& style,
+    bool preserve_tokens,
+    const std::vector<SavedEntity>& in_ents,
+    std::vector<SavedEntity>& out_ents
+) {
+    out_ents.clear();
+    if (in_ents.empty()) {
+        return apply_font(text, style, preserve_tokens);
+    }
+
+    int total_u16 = utf16_len_of_str(text);
+    // Помечаем UTF-16 позиции, которые НЕЛЬЗЯ перекрашивать (теги, ссылки, премиум-эмодзи, код)
+    std::vector<uint8_t> protected_u16((size_t)total_u16 + 1, 0);
+    for (const auto& e : in_ents) {
+        if (e.type == KOTO_ENT_URL || e.type == KOTO_ENT_MENTION ||
+            e.type == KOTO_ENT_CUSTOM_EMOJI || e.type == KOTO_ENT_CODE || e.type == KOTO_ENT_PRE) {
+            int a = std::max(0, e.off);
+            int b = std::min(total_u16, e.off + e.len);
+            for (int k = a; k < b; ++k) protected_u16[k] = 1;
+        }
+    }
+
+    std::vector<int> u16_map((size_t)total_u16 + 1, 0);
+    std::string out;
+    out.reserve(text.size() * 2);
+
+    size_t byte_i = 0;
+    int cur_old_u16 = 0;
+    int cur_new_u16 = 0;
+
+    while (byte_i < text.size()) {
+        bool is_prot = (cur_old_u16 < total_u16) && (protected_u16[cur_old_u16] != 0);
+        size_t chunk_byte_start = byte_i;
+        int chunk_u16_start = cur_old_u16;
+
+        while (byte_i < text.size()) {
+            bool next_prot = (cur_old_u16 < total_u16) && (protected_u16[cur_old_u16] != 0);
+            if (next_prot != is_prot) break;
+            uint32_t cp = utf8_next(text, byte_i);
+            cur_old_u16 += (cp >= 0x10000) ? 2 : 1;
+        }
+
+        std::string chunk = text.substr(chunk_byte_start, byte_i - chunk_byte_start);
+        int chunk_old_len = cur_old_u16 - chunk_u16_start;
+
+        if (is_prot) {
+            for (int k = 0; k < chunk_old_len; ++k) {
+                u16_map[chunk_u16_start + k] = cur_new_u16 + k;
+            }
+            out += chunk;
+            cur_new_u16 += chunk_old_len;
+        } else {
+            std::string tr = apply_font(chunk, style, preserve_tokens);
+            int tr_u16 = utf16_len_of_str(tr);
+            for (int k = 0; k < chunk_old_len; ++k) {
+                int mapped = cur_new_u16 + (chunk_old_len > 0 ? (k * tr_u16) / chunk_old_len : 0);
+                u16_map[chunk_u16_start + k] = mapped;
+            }
+            out += tr;
+            cur_new_u16 += tr_u16;
+        }
+    }
+    u16_map[total_u16] = cur_new_u16;
+
+    for (const auto& e : in_ents) {
+        int a = std::clamp(e.off, 0, total_u16);
+        int b = std::clamp(e.off + e.len, 0, total_u16);
+        int na = u16_map[a];
+        int nb = u16_map[b];
+        if (nb > na) {
+            SavedEntity ne = e;
+            ne.off = na;
+            ne.len = nb - na;
+            out_ents.push_back(std::move(ne));
+        }
+    }
+    return out;
+}
+
+static std::vector<SavedEntity> read_msg_entities(koto_ctx* ctx, const koto_api* api) {
+    std::vector<SavedEntity> ents;
+    if (!api || !api->msg_entity_count || !api->msg_entity) return ents;
+    int n = api->msg_entity_count(ctx);
+    for (int i = 0; i < n; ++i) {
+        int type = 0, off = 0, len = 0;
+        long long docid = 0;
+        char url[512] = {0};
+        if (!api->msg_entity(ctx, i, &type, &off, &len, &docid, url, sizeof(url))) continue;
+        if (type == KOTO_ENT_NONE || len <= 0) continue;
+        ents.push_back(SavedEntity{type, off, len, docid, url});
+    }
+    return ents;
+}
+
+static std::vector<SavedEntity> read_reply_entities(koto_ctx* ctx, const koto_api* api) {
+    std::vector<SavedEntity> ents;
+    if (!api || !api->reply_entity_count || !api->reply_entity) return ents;
+    int n = api->reply_entity_count(ctx);
+    for (int i = 0; i < n; ++i) {
+        int type = 0, off = 0, len = 0;
+        long long docid = 0;
+        char url[512] = {0};
+        if (!api->reply_entity(ctx, i, &type, &off, &len, &docid, url, sizeof(url))) continue;
+        if (type == KOTO_ENT_NONE || len <= 0) continue;
+        ents.push_back(SavedEntity{type, off, len, docid, url});
+    }
+    return ents;
+}
+
+static std::vector<SavedEntity> slice_entities_for_subtext(const std::string& full_msg, const std::string& sub, const std::vector<SavedEntity>& full_ents) {
+    std::vector<SavedEntity> res;
+    if (full_ents.empty() || sub.empty()) return res;
+    size_t bpos = full_msg.find(sub);
+    if (bpos == std::string::npos) return res;
+    int start_u16 = utf16_len_of_str(full_msg.substr(0, bpos));
+    int len_u16 = utf16_len_of_str(sub);
+    int end_u16 = start_u16 + len_u16;
+    for (const auto& e : full_ents) {
+        int a = std::max(e.off, start_u16);
+        int b = std::min(e.off + e.len, end_u16);
+        if (b > a) {
+            SavedEntity se = e;
+            se.off = a - start_u16;
+            se.len = b - a;
+            res.push_back(std::move(se));
+        }
+    }
+    return res;
+}
+
 // ── Сессии выбора (.fonts) и настройки ───────────────────────────────────────
 
 struct PickerSession {
@@ -715,9 +870,10 @@ static void cmd_font(koto_ctx* ctx, const koto_api* api) {
         text = args;
     }
 
+    bool from_reply = false;
     if (text.empty() && api->reply_text) {
         const char* rt = api->reply_text(ctx);
-        if (rt && rt[0]) text = rt;
+        if (rt && rt[0]) { text = rt; from_reply = true; }
     }
 
     if (text.empty()) {
@@ -728,9 +884,21 @@ static void cmd_font(koto_ctx* ctx, const koto_api* api) {
     }
 
     bool preserve = get_preserve_tokens(ctx, api);
-    std::string out = apply_font(text, fd->id, preserve);
+    std::vector<SavedEntity> in_ents;
+    if (from_reply) {
+        in_ents = read_reply_entities(ctx, api);
+    } else if (api->msg_text && api->msg_text(ctx)) {
+        in_ents = slice_entities_for_subtext(api->msg_text(ctx), text, read_msg_entities(ctx, api));
+    }
+    std::vector<SavedEntity> out_ents;
+    std::string out = apply_font_with_entities(text, fd->id, preserve, in_ents, out_ents);
     api->c_reset(ctx);
     api->c_text(ctx, out.c_str());
+    if (api->c_entity) {
+        for (const auto& e : out_ents) {
+            api->c_entity(ctx, e.type, e.off, e.len, e.docid, e.url.empty() ? nullptr : e.url.c_str());
+        }
+    }
     send_out(ctx, api);
 }
 
@@ -940,11 +1108,18 @@ static int on_watch(koto_ctx* ctx, const koto_api* api) {
     if (text[0] == '.' || text[0] == '/' || text[0] == '!') return 0;
 
     bool preserve = get_preserve_tokens(ctx, api);
-    std::string transformed = apply_font(text, style, preserve);
+    auto in_ents = read_msg_entities(ctx, api);
+    std::vector<SavedEntity> out_ents;
+    std::string transformed = apply_font_with_entities(text, style, preserve, in_ents, out_ents);
     if (transformed == text) return 0;
 
     api->c_reset(ctx);
     api->c_text(ctx, transformed.c_str());
+    if (api->c_entity) {
+        for (const auto& e : out_ents) {
+            api->c_entity(ctx, e.type, e.off, e.len, e.docid, e.url.empty() ? nullptr : e.url.c_str());
+        }
+    }
     api->c_edit(ctx, KOTO_NO_LINK_PREVIEW);
     return 1;
 }

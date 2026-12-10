@@ -100,7 +100,7 @@
       "display_name": "Fonts",
       "author": "Kote",
       "description": "[ru] 30 Unicode-шрифтов (22 для русского: Small Caps, старославянский, мягкий, сердечки, рамки, квадраты, кружки, глюк и др.), выбор кнопками и интерактивный .autofont. [en] 30 Unicode text fonts (22 Cyrillic-friendly), inline picker & interactive .autofont panel.",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "kind": "so",
       "abi": "arm64-v8a, armeabi-v7a",
       "commands": [
@@ -120,28 +120,28 @@
           "usage": "<style | off>"
         }
       ],
-      "size": 466960,
-      "sha256": "1250872c1b3db56d7715d8c74582af78834351c41545effc6d92f33b377f53ce",
+      "size": 473728,
+      "sha256": "4cde8ad4b6fd538f66f69a9cf28505874fd92cd3bd5efd36a0a1463ac78079d1",
       "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/fonts.so",
       "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/fonts.cpp",
       "license": "MIT",
       "min_host_version": 26,
-      "size_arm64": 466960,
-      "sha256_arm64": "1250872c1b3db56d7715d8c74582af78834351c41545effc6d92f33b377f53ce",
+      "size_arm64": 473728,
+      "sha256_arm64": "4cde8ad4b6fd538f66f69a9cf28505874fd92cd3bd5efd36a0a1463ac78079d1",
       "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/fonts.so",
-      "size_arm32": 302340,
-      "sha256_arm32": "81e685a4a4f8eb5f363f6174a4a7c04bc5f573b9b9b2f6ba7744e42355a4a355",
+      "size_arm32": 308932,
+      "sha256_arm32": "d0af9ae0cd5dcf8cf1fe5c2d60198c31bea0c5afbc91fec71c12830dc22a2daf",
       "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/fonts.so",
       "source": "https://github.com/AresUser1/KoteModules/blob/main/src/fonts.cpp",
       "architectures": {
         "arm64-v8a": {
-          "sha256": "1250872c1b3db56d7715d8c74582af78834351c41545effc6d92f33b377f53ce",
-          "size": 466960,
+          "sha256": "4cde8ad4b6fd538f66f69a9cf28505874fd92cd3bd5efd36a0a1463ac78079d1",
+          "size": 473728,
           "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/fonts.so"
         },
         "armeabi-v7a": {
-          "sha256": "81e685a4a4f8eb5f363f6174a4a7c04bc5f573b9b9b2f6ba7744e42355a4a355",
-          "size": 302340,
+          "sha256": "d0af9ae0cd5dcf8cf1fe5c2d60198c31bea0c5afbc91fec71c12830dc22a2daf",
+          "size": 308932,
           "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/fonts.so"
         }
       },
