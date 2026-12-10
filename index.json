@@ -4,6 +4,64 @@
   "updated": "2026-12-10",
   "modules": [
     {
+      "id": "hangman",
+      "name": "hangman",
+      "display_name": "Hangman",
+      "author": "Kote",
+      "description": "[ru] Игра «Виселица» (полностью автономная, без внешних репо: 160+ русских и 70+ английских слов, 11 стадий и статистика). [en] Standalone Hangman game (offline RU/EN dictionary, 11 stages & win stats).",
+      "version": "1.0.0",
+      "kind": "so",
+      "abi": "arm64-v8a, armeabi-v7a",
+      "commands": [
+        {
+          "name": "hangman",
+          "doc": "[ru] Игра «Виселица» (автономный словарь, 11 стадий, инлайн-алфавит) [en] Hangman game (offline dictionary, 11 stages, inline keyboard)",
+          "usage": ""
+        },
+        {
+          "name": "hm",
+          "doc": "[ru] Быстрый алиас для .hangman [en] Alias for .hangman",
+          "usage": ""
+        },
+        {
+          "name": "виселица",
+          "doc": "[ru] Быстрый алиас для .hangman [en] Alias for .hangman",
+          "usage": ""
+        },
+        {
+          "name": "oleg",
+          "doc": "[ru] Алиас для .hangman [en] Alias for .hangman",
+          "usage": ""
+        }
+      ],
+      "size": 455528,
+      "sha256": "5063857cab1076299848a78e747c2c5892138b57ad9589f5e1b4bb6eeab19607",
+      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/hangman.so",
+      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/hangman.cpp",
+      "license": "MIT",
+      "min_host_version": 26,
+      "size_arm64": 455528,
+      "sha256_arm64": "5063857cab1076299848a78e747c2c5892138b57ad9589f5e1b4bb6eeab19607",
+      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/hangman.so",
+      "size_arm32": 285236,
+      "sha256_arm32": "0c1d2ef243b7fbf107f765a5a156957064262ec9bbe02b69a49d05daecc5c81c",
+      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/hangman.so",
+      "source": "https://github.com/AresUser1/KoteModules/blob/main/src/hangman.cpp",
+      "architectures": {
+        "arm64-v8a": {
+          "sha256": "5063857cab1076299848a78e747c2c5892138b57ad9589f5e1b4bb6eeab19607",
+          "size": 455528,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/hangman.so"
+        },
+        "armeabi-v7a": {
+          "sha256": "0c1d2ef243b7fbf107f765a5a156957064262ec9bbe02b69a49d05daecc5c81c",
+          "size": 285236,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/hangman.so"
+        }
+      },
+      "verified": true
+    },
+    {
       "id": "whatbeatsrock",
       "name": "whatbeatsrock",
       "display_name": "WhatBeatsRock",
