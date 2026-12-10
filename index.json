@@ -4,6 +4,49 @@
   "updated": "2026-12-10",
   "modules": [
     {
+      "id": "whatbeatsrock",
+      "name": "whatbeatsrock",
+      "display_name": "WhatBeatsRock",
+      "author": "Kote",
+      "description": "[ru] WhatBeatsRock — бесконечные камень-ножницы-бумага с ИИ (whatbeatsrock.com), реплай-ходы, рекорд и автоперевод. [en] WhatBeatsRock — endless AI rock-paper-scissors game (whatbeatsrock.com).",
+      "version": "1.1.0",
+      "kind": "so",
+      "abi": "arm64-v8a, armeabi-v7a",
+      "commands": [
+        {
+          "name": "wbr",
+          "doc": "[ru] Игра WhatBeatsRock: что бьёт камень (с ИИ) [en] WhatBeatsRock AI game",
+          "usage": "[guess]"
+        }
+      ],
+      "size": 630208,
+      "sha256": "69b8f7fb11a52ebf7cee2d75fc5048abf17ce2fb0823dd6708cebe91b75fc1a3",
+      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/whatbeatsrock.so",
+      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/whatbeatsrock.cpp",
+      "license": "MIT",
+      "min_host_version": 60,
+      "size_arm64": 630208,
+      "sha256_arm64": "69b8f7fb11a52ebf7cee2d75fc5048abf17ce2fb0823dd6708cebe91b75fc1a3",
+      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/whatbeatsrock.so",
+      "size_arm32": 442248,
+      "sha256_arm32": "b82a9ede9f520766e636563616e95b0e7c6bced2856acd3c10239300512a03db",
+      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/whatbeatsrock.so",
+      "source": "https://github.com/AresUser1/KoteModules/blob/main/src/whatbeatsrock.cpp",
+      "architectures": {
+        "arm64-v8a": {
+          "sha256": "69b8f7fb11a52ebf7cee2d75fc5048abf17ce2fb0823dd6708cebe91b75fc1a3",
+          "size": 630208,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/whatbeatsrock.so"
+        },
+        "armeabi-v7a": {
+          "sha256": "b82a9ede9f520766e636563616e95b0e7c6bced2856acd3c10239300512a03db",
+          "size": 442248,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/whatbeatsrock.so"
+        }
+      },
+      "verified": true
+    },
+    {
       "id": "dcdl",
       "name": "dcdl",
       "display_name": "Deubaso Composifity (dcdl)",
