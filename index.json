@@ -4,6 +4,97 @@
   "updated": "2026-12-10",
   "modules": [
     {
+      "id": "dcdl",
+      "name": "dcdl",
+      "display_name": "Deubaso Composifity (dcdl)",
+      "author": "Kote",
+      "description": "[ru] Deubaso Composifity — загрузчик видео с Strip2, AnalMedia, Rule34Video, XGroovy и PornoBomba с инлайн-панелью и историей. [en] Deubaso Composifity — video downloader for Strip2, AnalMedia, Rule34Video, XGroovy & PornoBomba.",
+      "version": "1.0.0",
+      "kind": "so",
+      "abi": "arm64-v8a, armeabi-v7a",
+      "commands": [
+        {
+          "name": "dcdl",
+          "doc": "[ru] Загрузчик видео Deubaso Composifity (Strip2, AnalMedia, Rule34Video, XGroovy, PornoBomba) [en] Video downloader (Strip2, AnalMedia, Rule34Video, XGroovy, PornoBomba)",
+          "usage": "[url]"
+        }
+      ],
+      "size": 1302280,
+      "sha256": "61a6e5735526ab8f56607c34e09b4ee5c6d3e3515470c95197cc58f1a99ecc06",
+      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/dcdl.so",
+      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/dcdl.cpp",
+      "license": "MIT",
+      "min_host_version": 60,
+      "size_arm64": 1302280,
+      "sha256_arm64": "61a6e5735526ab8f56607c34e09b4ee5c6d3e3515470c95197cc58f1a99ecc06",
+      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/dcdl.so",
+      "size_arm32": 907720,
+      "sha256_arm32": "b99a00bf140db2b0a445cf166e65844db1dde997835c97b3172fb547a9b1b65f",
+      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/dcdl.so",
+      "source": "https://github.com/AresUser1/KoteModules/blob/main/src/dcdl.cpp",
+      "architectures": {
+        "arm64-v8a": {
+          "sha256": "61a6e5735526ab8f56607c34e09b4ee5c6d3e3515470c95197cc58f1a99ecc06",
+          "size": 1302280,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/dcdl.so"
+        },
+        "armeabi-v7a": {
+          "sha256": "b99a00bf140db2b0a445cf166e65844db1dde997835c97b3172fb547a9b1b65f",
+          "size": 907720,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/dcdl.so"
+        }
+      },
+      "verified": true
+    },
+    {
+      "id": "onitama",
+      "name": "onitama",
+      "display_name": "Onitama",
+      "author": "Kote",
+      "description": "[ru] Onitama — дуэльная стратегия 5×5 с 16 картами ходов и инлайн-полем. [en] Onitama — 2-player 5×5 strategy board game with 16 movement cards.",
+      "version": "1.0.0",
+      "kind": "so",
+      "abi": "arm64-v8a, armeabi-v7a",
+      "commands": [
+        {
+          "name": "ot",
+          "doc": "[ru] Начать дуэль в Onitama (реплай / @username / ID) [en] Start an Onitama duel (reply / @username / ID)",
+          "usage": "[@user | id]"
+        },
+        {
+          "name": "othelp",
+          "doc": "[ru] Показать правила игры Onitama [en] Show Onitama rules",
+          "usage": ""
+        }
+      ],
+      "size": 578632,
+      "sha256": "ab1f5d806eb580661c995c8e979cc0010295b667e14834e80f726149a737f928",
+      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/onitama.so",
+      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/onitama.cpp",
+      "license": "MIT",
+      "min_host_version": 26,
+      "size_arm64": 578632,
+      "sha256_arm64": "ab1f5d806eb580661c995c8e979cc0010295b667e14834e80f726149a737f928",
+      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/onitama.so",
+      "size_arm32": 396304,
+      "sha256_arm32": "4c5ae38ea8c26d792ba62b74e4663049077b42894d83f1560ddfa251723fab2f",
+      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/onitama.so",
+      "source": "https://github.com/AresUser1/KoteModules/blob/main/src/onitama.cpp",
+      "architectures": {
+        "arm64-v8a": {
+          "sha256": "ab1f5d806eb580661c995c8e979cc0010295b667e14834e80f726149a737f928",
+          "size": 578632,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/onitama.so"
+        },
+        "armeabi-v7a": {
+          "sha256": "4c5ae38ea8c26d792ba62b74e4663049077b42894d83f1560ddfa251723fab2f",
+          "size": 396304,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/onitama.so"
+        }
+      },
+      "verified": true
+    },
+    {
       "id": "fonts",
       "name": "fonts",
       "display_name": "Fonts",
