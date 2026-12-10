@@ -1,8 +1,61 @@
 {
   "name": "KoteModules Official Repository",
   "version": "2.0.0",
-  "updated": "2026-12-08",
+  "updated": "2026-12-10",
   "modules": [
+    {
+      "id": "fonts",
+      "name": "fonts",
+      "display_name": "Fonts",
+      "author": "Kote",
+      "description": "[ru] Unicode-шрифты для текста (Small Caps «здᴩᴀʙᴄᴛʙуй», декор, разрядка, зачёркнутый и др.), выбор кнопками и авто-шрифт. [en] Unicode text fonts (Small Caps, fancy, aesthetic, strikethrough, etc.), inline picker & auto-font.",
+      "version": "1.0.0",
+      "kind": "so",
+      "abi": "arm64-v8a, armeabi-v7a",
+      "commands": [
+        {
+          "name": "font",
+          "doc": "[ru] Применить шрифт к тексту (или показать список шрифтов) [en] Apply a font style to text (or list fonts)",
+          "usage": "[style] [text]"
+        },
+        {
+          "name": "fonts",
+          "doc": "[ru] Интерактивный выбор шрифта кнопками [en] Interactive font style picker with buttons",
+          "usage": "[text]"
+        },
+        {
+          "name": "autofont",
+          "doc": "[ru] Включить/выключить авто-шрифт для всех новых сообщений [en] Enable/disable auto-font for all outgoing messages",
+          "usage": "<style | off>"
+        }
+      ],
+      "size": 449824,
+      "sha256": "068eaf12b79d9bb3af3bcb3fbfe5e8942a81c74529ad9683fcb50493579e300a",
+      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/fonts.so",
+      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/fonts.cpp",
+      "license": "MIT",
+      "min_host_version": 26,
+      "size_arm64": 449824,
+      "sha256_arm64": "068eaf12b79d9bb3af3bcb3fbfe5e8942a81c74529ad9683fcb50493579e300a",
+      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/fonts.so",
+      "size_arm32": 287100,
+      "sha256_arm32": "43565f62ceb839b624f33267636f81f22db10fcc4a107b129db649fbd0d4cac4",
+      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/fonts.so",
+      "source": "https://github.com/AresUser1/KoteModules/blob/main/src/fonts.cpp",
+      "architectures": {
+        "arm64-v8a": {
+          "sha256": "068eaf12b79d9bb3af3bcb3fbfe5e8942a81c74529ad9683fcb50493579e300a",
+          "size": 449824,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/fonts.so"
+        },
+        "armeabi-v7a": {
+          "sha256": "43565f62ceb839b624f33267636f81f22db10fcc4a107b129db649fbd0d4cac4",
+          "size": 287100,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/fonts.so"
+        }
+      },
+      "verified": true
+    },
     {
       "id": "tagcleaner",
       "name": "tagcleaner",
