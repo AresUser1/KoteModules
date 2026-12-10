@@ -1,8 +1,12 @@
 // fonts.cpp — Модуль красивых Unicode-шрифтов для Kotogram / KoteLoader (C++ ABI 3).
-// • 16 стилей (включая кириллический Small Caps «здᴩᴀʙᴄᴛʙуй», зачёркнутый, подчёркнутый, разрядка, заборчик, готика, рукописный, моно, кружки и др.)
+// v1.1.0:
+// • 28 стилей (20 полноценных для русского текста + 8 латинских):
+//   Small Caps (здᴩᴀʙᴄᴛʙуй), Старославянский, Мягкий, Декор, Сердечки, Точки, Рамки,
+//   В квадратах (п⃞), В кружках RU (п⃝), Зачёркнутый, Косой, Подчёркнутый, Двойное подч.,
+//   Надчёркнутый, Волна, Умляут, Глюк, Разрядка, Заборчик, Перевёрнутый, Зеркало, Литспик и др.
 // • .font <стиль> <текст> (или реплаем) — мгновенное преобразование текста
-// • .fonts <текст> (или реплаем) — интерактивный предпросмотр и выбор шрифта инлайн-кнопками
-// • .autofont <стиль | off> — авто-шрифт для всех новых исходящих сообщений (не ломает #хештеги, @юзернеймы, ссылки и команды)
+// • .fonts <текст> (или реплаем) — интерактивный выбор шрифта кнопками с пагинацией
+// • .autofont [стиль | off] — авто-шрифт с инлайн-панелью переключения шрифтов и кнопкой выключения
 // • Поддержка RU / EN локализации
 // Автор: Kote
 
@@ -23,35 +27,30 @@
 namespace {
 
 constexpr const char* MODULE_NAME    = "fonts";
-constexpr const char* MODULE_VERSION = "1.0.0";
+constexpr const char* MODULE_VERSION = "1.1.0";
+constexpr size_t FONTS_PER_PAGE           = 10;
 
 // ── UTF-8 утилиты ────────────────────────────────────────────────────────────
 
 static uint32_t utf8_next(const std::string& s, size_t& i) {
     unsigned char c = static_cast<unsigned char>(s[i]);
-    if (c < 0x80) {
-        ++i;
-        return c;
-    }
+    if (c < 0x80) { ++i; return c; }
     if ((c & 0xE0) == 0xC0 && i + 1 < s.size()) {
         uint32_t cp = ((c & 0x1F) << 6) | (static_cast<unsigned char>(s[i + 1]) & 0x3F);
-        i += 2;
-        return cp;
+        i += 2; return cp;
     }
     if ((c & 0xF0) == 0xE0 && i + 2 < s.size()) {
         uint32_t cp = ((c & 0x0F) << 12) |
                       ((static_cast<unsigned char>(s[i + 1]) & 0x3F) << 6) |
                       (static_cast<unsigned char>(s[i + 2]) & 0x3F);
-        i += 3;
-        return cp;
+        i += 3; return cp;
     }
     if ((c & 0xF8) == 0xF0 && i + 3 < s.size()) {
         uint32_t cp = ((c & 0x07) << 18) |
                       ((static_cast<unsigned char>(s[i + 1]) & 0x3F) << 12) |
                       ((static_cast<unsigned char>(s[i + 2]) & 0x3F) << 6) |
                       (static_cast<unsigned char>(s[i + 3]) & 0x3F);
-        i += 4;
-        return cp;
+        i += 4; return cp;
     }
     ++i;
     return c;
@@ -77,21 +76,25 @@ static void utf8_append(std::string& out, uint32_t cp) {
 
 static uint32_t to_lower_cp(uint32_t cp) {
     if (cp >= 'A' && cp <= 'Z') return cp + 32;
-    if (cp >= 0x0410 && cp <= 0x042F) return cp + 0x20; // А-Я -> а-я
-    if (cp == 0x0401) return 0x0451;                    // Ё -> ё
+    if (cp >= 0x0410 && cp <= 0x042F) return cp + 0x20;
+    if (cp == 0x0401) return 0x0451;
     return cp;
 }
 
 static uint32_t to_upper_cp(uint32_t cp) {
     if (cp >= 'a' && cp <= 'z') return cp - 32;
-    if (cp >= 0x0430 && cp <= 0x044F) return cp - 0x20; // а-я -> А-Я
-    if (cp == 0x0451) return 0x0401;                    // ё -> Ё
+    if (cp >= 0x0430 && cp <= 0x044F) return cp - 0x20;
+    if (cp == 0x0451) return 0x0401;
     return cp;
 }
 
 static bool is_letter_cp(uint32_t cp) {
     return (cp >= 'A' && cp <= 'Z') || (cp >= 'a' && cp <= 'z') ||
            (cp >= 0x0410 && cp <= 0x044F) || cp == 0x0401 || cp == 0x0451;
+}
+
+static bool is_space_cp(uint32_t cp) {
+    return cp == ' ' || cp == '\n' || cp == '\r' || cp == '\t';
 }
 
 static std::string trim_str(const std::string& s) {
@@ -106,7 +109,7 @@ static std::string to_lower_ascii(std::string s) {
     return s;
 }
 
-// ── Определения шрифтов ──────────────────────────────────────────────────────
+// ── Определения шрифтов (сначала 20 лучших для русского!) ────────────────────
 
 struct FontDef {
     const char* id;
@@ -117,22 +120,38 @@ struct FontDef {
 };
 
 static const FontDef FONTS[] = {
-    {"smallcaps", "sc",   "Капитель (Small Caps)", "Small Caps",      true},
-    {"fancy",     "slav", "Декоративный",          "Cyrillic Fancy",  true},
-    {"vapor",     "wide", "Разрядка (Aesthetic)",  "Aesthetic Wide",  true},
-    {"strike",    "st",   "Зачёркнутый",           "Strikethrough",   true},
-    {"underline", "ul",   "Подчёркнутый",          "Underline",       true},
-    {"fence",     "alt",  "Заборчик",              "Alternating",     true},
-    {"upside",    "flip", "Перевёрнутый",          "Upside Down",     true},
-    {"leet",      "1337", "Литспик (1337)",        "Leetspeak",       true},
-    {"bold",      "b",    "Жирный (Lat)",          "Bold (Lat)",      false},
-    {"italic",    "i",    "Курсив (Lat)",          "Italic (Lat)",    false},
-    {"script",    "cur",  "Рукописный (Lat)",      "Script (Lat)",    false},
-    {"fraktur",   "goth", "Готика (Lat)",          "Fraktur (Lat)",   false},
-    {"mono",      "code", "Моноширинный (Lat)",    "Monospace (Lat)", false},
-    {"double",    "bb",   "Двойной (Lat)",         "Double-Struck",   false},
-    {"circled",   "circ", "В кружках (Lat)",       "Circled (Lat)",   false},
-    {"super",     "sup",  "Надстрочный (Lat)",     "Superscript",     false},
+    // ── Кириллические / универсальные (20 стилей) ──
+    {"smallcaps", "sc",    "Капитель (SmallCaps)", "Small Caps",       true},
+    {"soft",      "greek", "Мягкий (Греч.)",       "Soft Greek",       true},
+    {"fancy",     "dec",   "Декоративный",         "Cyrillic Fancy",   true},
+    {"oldslav",   "slav",  "Старославянский",      "Old Slavic",       true},
+    {"hearts",    "love",  "Сердечки ♡",           "Hearts ♡",         true},
+    {"dots",      "dot",   "Точки ·",              "Dotted ·",         true},
+    {"brackets",  "jp",    "Рамки 『』",            "Brackets 『』",     true},
+    {"box",       "sq",    "В квадратах ⃞",        "Boxed ⃞",          true},
+    {"rucirc",    "rc",    "В кружках ⃝",          "Circled RU ⃝",     true},
+    {"vapor",     "wide",  "Разрядка",             "Aesthetic Wide",   true},
+    {"strike",    "st",    "Зачёркнутый",          "Strikethrough",    true},
+    {"slash",     "sl",    "Косой штрих",          "Slashed",          true},
+    {"underline", "ul",    "Подчёркнутый",         "Underline",        true},
+    {"double_ul", "dul",   "Двойное подч.",        "Double Underline", true},
+    {"overline",  "ol",    "Надчёркнутый",         "Overline",         true},
+    {"wave",      "tilde", "Волна ~",              "Wavy ~",           true},
+    {"umlaut",    "um",    "Умляут ¨",             "Umlaut ¨",         true},
+    {"glitch",    "zalgo", "Глюк (Glitch)",        "Glitch (Zalgo)",   true},
+    {"fence",     "alt",   "Заборчик",             "Alternating",      true},
+    {"upside",    "flip",  "Перевёрнутый",         "Upside Down",      true},
+    {"mirror",    "rev",   "Зеркало",              "Mirror Reverse",   true},
+    {"leet",      "1337",  "Литспик (1337)",       "Leetspeak",        true},
+    // ── Латинские математические (8 стилей) ──
+    {"bold",      "b",     "Жирный (Lat)",         "Bold (Lat)",       false},
+    {"italic",    "i",     "Курсив (Lat)",         "Italic (Lat)",     false},
+    {"script",    "cur",   "Рукописный (Lat)",     "Script (Lat)",     false},
+    {"fraktur",   "goth",  "Готика (Lat)",         "Fraktur (Lat)",    false},
+    {"mono",      "code",  "Моно (Lat)",           "Monospace (Lat)",  false},
+    {"double",    "bb",    "Двойной (Lat)",        "Double-Struck",    false},
+    {"circled",   "circ",  "Кружки (Lat)",         "Circled (Lat)",    false},
+    {"super",     "sup",   "Надстрочный (Lat)",    "Superscript",      false},
 };
 
 static constexpr size_t NUM_FONTS = sizeof(FONTS) / sizeof(FONTS[0]);
@@ -143,67 +162,48 @@ static const FontDef* find_font(const std::string& query) {
     for (const auto& f : FONTS) {
         if (q == f.id || q == f.alias) return &f;
     }
-    // Русские алиасы
     if (q == "капитель" || q == "маленький" || q == "мелкий") return &FONTS[0];
-    if (q == "декор" || q == "красивый" || q == "славянский") return &FONTS[1];
-    if (q == "разрядка" || q == "широкий" || q == "эстетик") return &FONTS[2];
-    if (q == "зачеркнутый" || q == "зачёркнутый") return &FONTS[3];
-    if (q == "подчеркнутый" || q == "подчёркнутый") return &FONTS[4];
-    if (q == "забор" || q == "заборчик") return &FONTS[5];
-    if (q == "перевернутый" || q == "перевёрнутый") return &FONTS[6];
-    if (q == "лит" || q == "литспик") return &FONTS[7];
-    if (q == "жирный") return &FONTS[8];
-    if (q == "курсив") return &FONTS[9];
-    if (q == "рукописный" || q == "пропись") return &FONTS[10];
-    if (q == "готика") return &FONTS[11];
-    if (q == "моно") return &FONTS[12];
-    if (q == "двойной") return &FONTS[13];
-    if (q == "кружки" || q == "кружочки") return &FONTS[14];
-    if (q == "верхний" || q == "надстрочный") return &FONTS[15];
+    if (q == "мягкий" || q == "греческий") return &FONTS[1];
+    if (q == "декор" || q == "красивый") return &FONTS[2];
+    if (q == "старославянский" || q == "славянский" || q == "русь") return &FONTS[3];
+    if (q == "сердечки" || q == "сердца") return &FONTS[4];
+    if (q == "точки") return &FONTS[5];
+    if (q == "рамка" || q == "рамки") return &FONTS[6];
+    if (q == "квадрат" || q == "квадраты") return &FONTS[7];
+    if (q == "кружки" || q == "кружочки") return &FONTS[8];
+    if (q == "разрядка" || q == "широкий" || q == "эстетик") return &FONTS[9];
+    if (q == "зачеркнутый" || q == "зачёркнутый") return &FONTS[10];
+    if (q == "косой" || q == "слэш") return &FONTS[11];
+    if (q == "подчеркнутый" || q == "подчёркнутый") return &FONTS[12];
+    if (q == "двойной_подч") return &FONTS[13];
+    if (q == "надчеркнутый" || q == "надчёркнутый") return &FONTS[14];
+    if (q == "волна" || q == "тильда") return &FONTS[15];
+    if (q == "умляут" || q == "точки_сверху") return &FONTS[16];
+    if (q == "глюк" || q == "залгo" || q == "залго") return &FONTS[17];
+    if (q == "забор" || q == "заборчик") return &FONTS[18];
+    if (q == "перевернутый" || q == "перевёрнутый") return &FONTS[19];
+    if (q == "зеркало" || q == "задом") return &FONTS[20];
+    if (q == "лит" || q == "литспик") return &FONTS[21];
     return nullptr;
 }
 
-// ── Преобразование одиночных кодовых точек ───────────────────────────────────
+// ── Маппинги глифов ──────────────────────────────────────────────────────────
 
 static const char* map_smallcaps(uint32_t cp) {
     uint32_t lo = to_lower_cp(cp);
-    // Кириллица — точно как в примере: здᴩᴀʙᴄᴛʙуй. ᴛы ʙ бᴇзоᴨᴀᴄноʍ ʍᴇᴄᴛᴇ.
     switch (lo) {
-        case 0x0430: return "ᴀ"; // а
-        case 0x0432: return "ʙ"; // в
-        case 0x0433: return "ᴦ"; // г
-        case 0x0435: return "ᴇ"; // е
-        case 0x043A: return "ᴋ"; // к
-        case 0x043B: return "ᴧ"; // л
-        case 0x043C: return "ʍ"; // м
-        case 0x043F: return "ᴨ"; // п
-        case 0x0440: return "ᴩ"; // р
-        case 0x0441: return "ᴄ"; // с
-        case 0x0442: return "ᴛ"; // т
-        case 0x0448: return "ɯ"; // ш
-        case 0x044D: return "϶"; // э
-        // Остальная кириллица приводится к строчным, чтобы ровно сидеть в линии капители
-        case 0x0431: return "б";
-        case 0x0434: return "д";
-        case 0x0451: return "ё";
-        case 0x0436: return "ж";
-        case 0x0437: return "з";
-        case 0x0438: return "и";
-        case 0x0439: return "й";
-        case 0x043D: return "н";
-        case 0x043E: return "о";
-        case 0x0443: return "у";
-        case 0x0444: return "ф";
-        case 0x0445: return "х";
-        case 0x0446: return "ц";
-        case 0x0447: return "ч";
-        case 0x0449: return "щ";
-        case 0x044A: return "ъ";
-        case 0x044B: return "ы";
-        case 0x044C: return "ь";
-        case 0x044E: return "ю";
-        case 0x044F: return "я";
-        // Латиница Small Caps
+        case 0x0430: return "ᴀ"; case 0x0432: return "ʙ"; case 0x0433: return "ᴦ";
+        case 0x0435: return "ᴇ"; case 0x043A: return "ᴋ"; case 0x043B: return "ᴧ";
+        case 0x043C: return "ʍ"; case 0x043F: return "ᴨ"; case 0x0440: return "ᴩ";
+        case 0x0441: return "ᴄ"; case 0x0442: return "ᴛ"; case 0x0448: return "ɯ";
+        case 0x044D: return "϶";
+        case 0x0431: return "б"; case 0x0434: return "д"; case 0x0451: return "ё";
+        case 0x0436: return "ж"; case 0x0437: return "з"; case 0x0438: return "и";
+        case 0x0439: return "й"; case 0x043D: return "н"; case 0x043E: return "о";
+        case 0x0443: return "у"; case 0x0444: return "ф"; case 0x0445: return "х";
+        case 0x0446: return "ц"; case 0x0447: return "ч"; case 0x0449: return "щ";
+        case 0x044A: return "ъ"; case 0x044B: return "ы"; case 0x044C: return "ь";
+        case 0x044E: return "ю"; case 0x044F: return "я";
         case 'a': return "ᴀ"; case 'b': return "ʙ"; case 'c': return "ᴄ"; case 'd': return "ᴅ";
         case 'e': return "ᴇ"; case 'f': return "ꜰ"; case 'g': return "ɢ"; case 'h': return "ʜ";
         case 'i': return "ɪ"; case 'j': return "ᴊ"; case 'k': return "ᴋ"; case 'l': return "ʟ";
@@ -215,39 +215,57 @@ static const char* map_smallcaps(uint32_t cp) {
     }
 }
 
+static const char* map_soft(uint32_t cp) {
+    uint32_t lo = to_lower_cp(cp);
+    switch (lo) {
+        case 0x0430: return "α"; case 0x0431: return "δ"; case 0x0432: return "в";
+        case 0x0433: return "г"; case 0x0434: return "∂"; case 0x0435: return "ε";
+        case 0x0451: return "ё"; case 0x0436: return "ж"; case 0x0437: return "з";
+        case 0x0438: return "υ"; case 0x0439: return "ύ"; case 0x043A: return "κ";
+        case 0x043B: return "λ"; case 0x043C: return "м"; case 0x043D: return "н";
+        case 0x043E: return "σ"; case 0x043F: return "π"; case 0x0440: return "ρ";
+        case 0x0441: return "ς"; case 0x0442: return "τ"; case 0x0443: return "γ";
+        case 0x0444: return "φ"; case 0x0445: return "χ"; case 0x0446: return "ц";
+        case 0x0447: return "ч"; case 0x0448: return "ω"; case 0x0449: return "щ";
+        case 0x044D: return "϶"; case 0x044E: return "ю"; case 0x044F: return "я";
+        case 'a': return "α"; case 'e': return "ε"; case 'i': return "ι";
+        case 'k': return "κ"; case 'n': return "η"; case 'o': return "σ";
+        case 'p': return "ρ"; case 's': return "ς"; case 't': return "τ";
+        case 'u': return "υ"; case 'w': return "ω"; case 'x': return "χ";
+        default: return nullptr;
+    }
+}
+
 static const char* map_fancy(uint32_t cp) {
     uint32_t lo = to_lower_cp(cp);
     switch (lo) {
-        case 0x0430: return "α"; // а
-        case 0x0431: return "ҕ"; // б
-        case 0x0432: return "ʙ"; // в
-        case 0x0433: return "ґ"; // г
-        case 0x0434: return "д"; // д
-        case 0x0435: return "є"; // е
-        case 0x0451: return "ё"; // ё
-        case 0x0436: return "ж"; // ж
-        case 0x0437: return "з"; // з
-        case 0x0438: return "и"; // и
-        case 0x0439: return "й"; // й
-        case 0x043A: return "ӄ"; // к
-        case 0x043B: return "ᴧ"; // л
-        case 0x043C: return "ʍ"; // м
-        case 0x043D: return "ң"; // н
-        case 0x043E: return "σ"; // о
-        case 0x043F: return "ᴨ"; // п
-        case 0x0440: return "ҏ"; // р
-        case 0x0441: return "ҫ"; // с
-        case 0x0442: return "ҭ"; // т
-        case 0x0443: return "ү"; // у
-        case 0x0444: return "ɸ"; // ф
-        case 0x0445: return "ҳ"; // х
-        case 0x0446: return "ц"; // ц
-        case 0x0447: return "ҷ"; // ч
-        case 0x0448: return "ɯ"; // ш
-        case 0x0449: return "щ"; // щ
-        case 0x044D: return "϶"; // э
-        case 0x044E: return "ю"; // ю
-        case 0x044F: return "я"; // я
+        case 0x0430: return "α"; case 0x0431: return "ҕ"; case 0x0432: return "ʙ";
+        case 0x0433: return "ґ"; case 0x0434: return "д"; case 0x0435: return "є";
+        case 0x0451: return "ё"; case 0x0436: return "ж"; case 0x0437: return "з";
+        case 0x0438: return "и"; case 0x0439: return "й"; case 0x043A: return "ӄ";
+        case 0x043B: return "ᴧ"; case 0x043C: return "ʍ"; case 0x043D: return "ң";
+        case 0x043E: return "σ"; case 0x043F: return "ᴨ"; case 0x0440: return "ҏ";
+        case 0x0441: return "ҫ"; case 0x0442: return "ҭ"; case 0x0443: return "ү";
+        case 0x0444: return "ɸ"; case 0x0445: return "ҳ"; case 0x0446: return "ц";
+        case 0x0447: return "ҷ"; case 0x0448: return "ɯ"; case 0x0449: return "щ";
+        case 0x044D: return "϶"; case 0x044E: return "ю"; case 0x044F: return "я";
+        default: return nullptr;
+    }
+}
+
+static const char* map_oldslav(uint32_t cp) {
+    bool up = (cp >= 0x0410 && cp <= 0x042F) || cp == 0x0401;
+    uint32_t lo = to_lower_cp(cp);
+    switch (lo) {
+        case 0x0435: return up ? "Ѣ" : "ѣ"; // е -> ять
+        case 0x0437: return up ? "Ѕ" : "ѕ"; // з -> зело
+        case 0x0438: return up ? "І" : "і"; // и -> и десятеричное
+        case 0x043E: return up ? "Ѡ" : "ѡ"; // о -> омега
+        case 0x0443: return up ? "Ѹ" : "ѹ"; // у -> ук
+        case 0x0444: return up ? "Ѳ" : "ѳ"; // ф -> фита
+        case 0x044D: return up ? "Є" : "є"; // э -> е широкое
+        case 0x044F: return up ? "Ѧ" : "ѧ"; // я -> юс малый
+        case 0x044B: return up ? "Ꙑ" : "ꙑ"; // ы -> еры
         default: return nullptr;
     }
 }
@@ -350,13 +368,13 @@ static uint32_t map_math_style(const std::string& style, uint32_t cp) {
     return 0;
 }
 
-static std::string transform_segment(const std::string& seg, const std::string& style, int& fence_idx) {
-    if (style == "upside") {
+static std::string transform_segment(const std::string& seg, const std::string& style, int& step_idx) {
+    if (style == "upside" || style == "mirror") {
         std::vector<std::string> pieces;
         size_t i = 0;
         while (i < seg.size()) {
             uint32_t cp = utf8_next(seg, i);
-            const char* m = map_upside(cp);
+            const char* m = (style == "upside") ? map_upside(cp) : nullptr;
             if (m) pieces.emplace_back(m);
             else {
                 std::string tmp;
@@ -369,23 +387,46 @@ static std::string transform_segment(const std::string& seg, const std::string& 
         return out;
     }
 
+    static const char* GLITCH_UP[]   = {"\xCC\x80", "\xCC\x82", "\xCC\x83", "\xCC\x84", "\xCC\x86", "\xCC\x8A", "\xCC\x8F"};
+    static const char* GLITCH_DOWN[] = {"\xCC\x96", "\xCC\x97", "\xCC\x9E", "\xCC\xA3", "\xCC\xA4", "\xCC\xAC", "\xCC\xB0"};
+
     std::string out;
-    out.reserve(seg.size() * 2);
+    out.reserve(seg.size() * 3);
     size_t i = 0;
+    bool first_in_seg = true;
     while (i < seg.size()) {
         uint32_t cp = utf8_next(seg, i);
 
         if (style == "smallcaps") {
             const char* m = map_smallcaps(cp);
-            if (m) out += m;
-            else utf8_append(out, cp);
+            if (m) out += m; else utf8_append(out, cp);
+        } else if (style == "soft") {
+            const char* m = map_soft(cp);
+            if (m) out += m; else utf8_append(out, cp);
         } else if (style == "fancy") {
             const char* m = map_fancy(cp);
             if (m) out += m;
-            else {
-                uint32_t mc = map_math_style("script", cp);
-                utf8_append(out, mc ? mc : cp);
-            }
+            else { uint32_t mc = map_math_style("script", cp); utf8_append(out, mc ? mc : cp); }
+        } else if (style == "oldslav") {
+            const char* m = map_oldslav(cp);
+            if (m) out += m; else utf8_append(out, cp);
+        } else if (style == "hearts") {
+            if (!first_in_seg && !is_space_cp(cp)) out += "♡";
+            utf8_append(out, cp);
+            first_in_seg = is_space_cp(cp);
+        } else if (style == "dots") {
+            if (!first_in_seg && !is_space_cp(cp)) out += "·";
+            utf8_append(out, cp);
+            first_in_seg = is_space_cp(cp);
+        } else if (style == "brackets") {
+            if (!is_space_cp(cp)) { out += "『"; utf8_append(out, cp); out += "』"; }
+            else utf8_append(out, cp);
+        } else if (style == "box") {
+            utf8_append(out, cp);
+            if (!is_space_cp(cp)) out += "\xE2\x83\x9E"; // U+20DE
+        } else if (style == "rucirc") {
+            utf8_append(out, cp);
+            if (!is_space_cp(cp)) out += "\xE2\x83\x9D"; // U+20DD
         } else if (style == "vapor") {
             if (cp >= 0x21 && cp <= 0x7E) {
                 utf8_append(out, 0xFF00 + (cp - 0x20));
@@ -397,24 +438,44 @@ static std::string transform_segment(const std::string& seg, const std::string& 
             }
         } else if (style == "strike") {
             utf8_append(out, cp);
-            if (cp != ' ' && cp != '\n' && cp != '\r' && cp != '\t') out += "\xCC\xB6"; // U+0336
+            if (!is_space_cp(cp)) out += "\xCC\xB6"; // U+0336
+        } else if (style == "slash") {
+            utf8_append(out, cp);
+            if (!is_space_cp(cp)) out += "\xCC\xB7"; // U+0337
         } else if (style == "underline") {
             utf8_append(out, cp);
-            if (cp != ' ' && cp != '\n' && cp != '\r' && cp != '\t') out += "\xCC\xB2"; // U+0332
+            if (!is_space_cp(cp)) out += "\xCC\xB2"; // U+0332
+        } else if (style == "double_ul") {
+            utf8_append(out, cp);
+            if (!is_space_cp(cp)) out += "\xCC\xB3"; // U+0333
+        } else if (style == "overline") {
+            utf8_append(out, cp);
+            if (!is_space_cp(cp)) out += "\xCC\x85"; // U+0305
+        } else if (style == "wave") {
+            utf8_append(out, cp);
+            if (!is_space_cp(cp)) out += "\xCC\x83"; // U+0303
+        } else if (style == "umlaut") {
+            utf8_append(out, cp);
+            if (!is_space_cp(cp)) out += "\xCC\x88"; // U+0308
+        } else if (style == "glitch") {
+            utf8_append(out, cp);
+            if (!is_space_cp(cp)) {
+                out += GLITCH_UP[step_idx % 7];
+                out += GLITCH_DOWN[(step_idx * 3) % 7];
+                step_idx++;
+            }
         } else if (style == "fence") {
             if (is_letter_cp(cp)) {
-                utf8_append(out, (fence_idx++ % 2 == 0) ? to_upper_cp(cp) : to_lower_cp(cp));
+                utf8_append(out, (step_idx++ % 2 == 0) ? to_upper_cp(cp) : to_lower_cp(cp));
             } else {
                 utf8_append(out, cp);
             }
         } else if (style == "leet") {
             const char* m = map_leet(cp);
-            if (m) out += m;
-            else utf8_append(out, cp);
+            if (m) out += m; else utf8_append(out, cp);
         } else if (style == "super") {
             const char* m = map_super(cp);
-            if (m) out += m;
-            else utf8_append(out, cp);
+            if (m) out += m; else utf8_append(out, cp);
         } else {
             uint32_t mc = map_math_style(style, cp);
             utf8_append(out, mc ? mc : cp);
@@ -432,9 +493,9 @@ static bool is_preserved_token(const std::string& tok) {
 }
 
 static std::string apply_font(const std::string& text, const std::string& style, bool preserve_tokens = true) {
-    int fence_idx = 0;
-    if (!preserve_tokens || style == "upside") {
-        return transform_segment(text, style, fence_idx);
+    int step_idx = 0;
+    if (!preserve_tokens || style == "upside" || style == "mirror") {
+        return transform_segment(text, style, step_idx);
     }
     std::string out;
     out.reserve(text.size() * 2);
@@ -449,17 +510,14 @@ static std::string apply_font(const std::string& text, const std::string& style,
         size_t j = i;
         while (j < text.size() && text[j] != ' ' && text[j] != '\n' && text[j] != '\r' && text[j] != '\t') ++j;
         std::string tok = text.substr(i, j - i);
-        if (is_preserved_token(tok)) {
-            out += tok;
-        } else {
-            out += transform_segment(tok, style, fence_idx);
-        }
+        if (is_preserved_token(tok)) out += tok;
+        else out += transform_segment(tok, style, step_idx);
         i = j;
     }
     return out;
 }
 
-// ── Хранение сессий интерактивного выбора (.fonts) ──────────────────────────
+// ── Сессии выбора (.fonts) и настройки ───────────────────────────────────────
 
 struct PickerSession {
     std::string text;
@@ -494,6 +552,130 @@ static void send_out(koto_ctx* ctx, const koto_api* api) {
     else api->c_reply(ctx, KOTO_NO_LINK_PREVIEW);
 }
 
+// ── Построение интерактивных панелей (.fonts и .autofont) ────────────────────
+
+static void render_picker_panel(koto_ctx* ctx, const koto_api* api,
+                                const std::string& sid, const std::string& text, int page) {
+    bool en = koto_is_lang_en(ctx, api) != 0;
+    int total_pages = (int)((NUM_FONTS + FONTS_PER_PAGE - 1) / FONTS_PER_PAGE);
+    if (page < 0) page = 0;
+    if (page >= total_pages) page = total_pages - 1;
+
+    size_t start = (size_t)page * FONTS_PER_PAGE;
+    size_t end = std::min(NUM_FONTS, start + FONTS_PER_PAGE);
+    std::string preview_src = (text.size() > 42) ? (text.substr(0, 42) + "…") : text;
+    bool preserve = get_preserve_tokens(ctx, api);
+
+    api->c_reset(ctx);
+    std::string hdr = (en ? "🔤 Choose a font style (" : "🔤 Выберите стиль шрифта (") +
+                      std::to_string(page + 1) + "/" + std::to_string(total_pages) + "):\n\n";
+    api->c_fmt(ctx, hdr.c_str(), KOTO_ENT_BOLD);
+
+    for (size_t i = start; i < end; ++i) {
+        std::string sample = apply_font(preview_src, FONTS[i].id, preserve);
+        api->c_text(ctx, "• ");
+        api->c_fmt(ctx, FONTS[i].id, KOTO_ENT_CODE);
+        api->c_text(ctx, ": ");
+        api->c_text(ctx, sample.c_str());
+        api->c_text(ctx, "\n");
+    }
+
+    for (size_t i = start; i < end; ++i) {
+        int new_row = ((i - start) % 2 == 0) ? 1 : 0;
+        std::string label = en ? FONTS[i].title_en : FONTS[i].title_ru;
+        std::string cb = "fnt:" + sid + ":" + FONTS[i].id;
+        if (api->c_button_ex) {
+            api->c_button_ex(ctx, label.c_str(), cb.c_str(), new_row, (i == 0) ? KOTO_BTN_PRIMARY : KOTO_BTN_DEFAULT, 0);
+        } else {
+            api->c_button(ctx, label.c_str(), cb.c_str(), new_row);
+        }
+    }
+
+    // Навигация страниц + отмена
+    if (total_pages > 1) {
+        int prev_p = (page + total_pages - 1) % total_pages;
+        int next_p = (page + 1) % total_pages;
+        api->c_button(ctx, "◀️", ("fnp:" + sid + ":" + std::to_string(prev_p)).c_str(), 1);
+        if (api->c_button_ex) {
+            api->c_button_ex(ctx, en ? "❌ Cancel" : "❌ Отмена", ("fnt:" + sid + ":cancel").c_str(), 0, KOTO_BTN_DANGER, 0);
+        } else {
+            api->c_button(ctx, en ? "❌ Cancel" : "❌ Отмена", ("fnt:" + sid + ":cancel").c_str(), 0);
+        }
+        api->c_button(ctx, "▶️", ("fnp:" + sid + ":" + std::to_string(next_p)).c_str(), 0);
+    } else {
+        if (api->c_button_ex) {
+            api->c_button_ex(ctx, en ? "❌ Cancel" : "❌ Отмена", ("fnt:" + sid + ":cancel").c_str(), 1, KOTO_BTN_DANGER, 0);
+        } else {
+            api->c_button(ctx, en ? "❌ Cancel" : "❌ Отмена", ("fnt:" + sid + ":cancel").c_str(), 1);
+        }
+    }
+}
+
+static void render_autofont_panel(koto_ctx* ctx, const koto_api* api, int page) {
+    bool en = koto_is_lang_en(ctx, api) != 0;
+    int total_pages = (int)((NUM_FONTS + FONTS_PER_PAGE - 1) / FONTS_PER_PAGE);
+    if (page < 0) page = 0;
+    if (page >= total_pages) page = total_pages - 1;
+
+    std::string cur = get_autofont(ctx, api);
+    size_t start = (size_t)page * FONTS_PER_PAGE;
+    size_t end = std::min(NUM_FONTS, start + FONTS_PER_PAGE);
+
+    api->c_reset(ctx);
+    api->c_fmt(ctx, en ? "🔤 AutoFont Panel\n" : "🔤 Панель авто-шрифта\n", KOTO_ENT_BOLD);
+
+    if (cur.empty()) {
+        api->c_text(ctx, en ? "Status: 🔴 OFF\n" : "Статус: 🔴 ВЫКЛЮЧЕН\n");
+    } else {
+        std::string sample = apply_font(en ? "AutoFont active!" : "Авто-шрифт активен!", cur, false);
+        api->c_text(ctx, en ? "Status: 🟢 ON (" : "Статус: 🟢 ВКЛЮЧЁН (");
+        api->c_fmt(ctx, cur.c_str(), KOTO_ENT_CODE);
+        api->c_text(ctx, ")\n");
+        api->c_text(ctx, en ? "Preview: " : "Пример: ");
+        api->c_text(ctx, sample.c_str());
+        api->c_text(ctx, "\n");
+    }
+
+    std::string sub = (en ? "\nChoose style (" : "\nВыберите шрифт (") +
+                      std::to_string(page + 1) + "/" + std::to_string(total_pages) + "):\n";
+    api->c_text(ctx, sub.c_str());
+
+    for (size_t i = start; i < end; ++i) {
+        std::string sm = apply_font(en ? "Hello" : "Привет", FONTS[i].id, false);
+        api->c_text(ctx, cur == FONTS[i].id ? "✅ " : "• ");
+        api->c_fmt(ctx, FONTS[i].id, KOTO_ENT_CODE);
+        api->c_text(ctx, " — ");
+        api->c_text(ctx, sm.c_str());
+        api->c_text(ctx, "\n");
+    }
+
+    for (size_t i = start; i < end; ++i) {
+        int new_row = ((i - start) % 2 == 0) ? 1 : 0;
+        bool active = (cur == FONTS[i].id);
+        std::string label = (active ? "✅ " : "") + std::string(en ? FONTS[i].title_en : FONTS[i].title_ru);
+        std::string cb = "fna:set:" + std::string(FONTS[i].id) + ":" + std::to_string(page);
+        if (api->c_button_ex) {
+            api->c_button_ex(ctx, label.c_str(), cb.c_str(), new_row, active ? KOTO_BTN_SUCCESS : KOTO_BTN_DEFAULT, 0);
+        } else {
+            api->c_button(ctx, label.c_str(), cb.c_str(), new_row);
+        }
+    }
+
+    int prev_p = (page + total_pages - 1) % total_pages;
+    int next_p = (page + 1) % total_pages;
+    api->c_button(ctx, "◀️", ("fna:pg:" + std::to_string(prev_p)).c_str(), 1);
+    if (!cur.empty()) {
+        if (api->c_button_ex) {
+            api->c_button_ex(ctx, en ? "🔴 Turn Off" : "🔴 Выключить", ("fna:off:" + std::to_string(page)).c_str(), 0, KOTO_BTN_DANGER, 0);
+        } else {
+            api->c_button(ctx, en ? "🔴 Turn Off" : "🔴 Выключить", ("fna:off:" + std::to_string(page)).c_str(), 0);
+        }
+    } else {
+        api->c_button(ctx, en ? "✖️ Close" : "✖️ Закрыть", "fna:close", 0);
+    }
+    api->c_button(ctx, "▶️", ("fna:pg:" + std::to_string(next_p)).c_str(), 0);
+}
+
 // ── Команда .font ────────────────────────────────────────────────────────────
 
 static void cmd_font(koto_ctx* ctx, const koto_api* api) {
@@ -503,9 +685,9 @@ static void cmd_font(koto_ctx* ctx, const koto_api* api) {
 
     if (args.empty()) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, en ? "🔤 Available fonts:\n\n" : "🔤 Доступные шрифты:\n\n", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "🔤 Available fonts (30):\n\n" : "🔤 Доступные шрифты (30):\n\n", KOTO_ENT_BOLD);
         for (const auto& f : FONTS) {
-            std::string sample = apply_font(en ? "Hello world" : "Привет мир", f.id, false);
+            std::string sample = apply_font(en ? "Hello world" : (f.cyrillic_friendly ? "Привет мир" : "Hello world"), f.id, false);
             api->c_fmt(ctx, f.id, KOTO_ENT_CODE);
             api->c_text(ctx, " (");
             api->c_fmt(ctx, f.alias, KOTO_ENT_CODE);
@@ -514,8 +696,8 @@ static void cmd_font(koto_ctx* ctx, const koto_api* api) {
             api->c_text(ctx, "\n");
         }
         api->c_text(ctx, en
-            ? "\nUsage:\n• .font sc Hello world (or reply)\n• .fonts Hello world (interactive picker)\n• .autofont sc | off"
-            : "\nИспользование:\n• .font sc Привет мир (или реплаем)\n• .fonts Привет мир (выбор кнопками)\n• .autofont sc | off");
+            ? "\nUsage:\n• .font sc Hello world (or reply)\n• .fonts Hello world (buttons)\n• .autofont [sc | off] (interactive panel)"
+            : "\nИспользование:\n• .font sc Привет мир (или реплаем)\n• .fonts Привет мир (выбор кнопками)\n• .autofont [sc | off] (панель с кнопками)");
         send_out(ctx, api);
         return;
     }
@@ -529,7 +711,6 @@ static void cmd_font(koto_ctx* ctx, const koto_api* api) {
     if (fd) {
         text = rest;
     } else {
-        // Если стиль не указан — по умолчанию smallcaps (самый востребованный!)
         fd = &FONTS[0];
         text = args;
     }
@@ -553,10 +734,9 @@ static void cmd_font(koto_ctx* ctx, const koto_api* api) {
     send_out(ctx, api);
 }
 
-// ── Команда .fonts (интерактивный выбор шрифта кнопками) ─────────────────────
+// ── Команда .fonts ───────────────────────────────────────────────────────────
 
 static void cmd_fonts(koto_ctx* ctx, const koto_api* api) {
-    bool en = koto_is_lang_en(ctx, api) != 0;
     const char* raw = api->cmd_args ? api->cmd_args(ctx) : nullptr;
     std::string text = raw ? trim_str(raw) : "";
     if (text.empty() && api->reply_text) {
@@ -571,7 +751,6 @@ static void cmd_fonts(koto_ctx* ctx, const koto_api* api) {
     std::string sid;
     {
         std::lock_guard<std::mutex> lk(g_mtx);
-        // Очистка старых сессий (>1 час)
         time_t now = time(nullptr);
         for (auto it = g_sessions.begin(); it != g_sessions.end(); ) {
             if (now - it->second.created > 3600) it = g_sessions.erase(it);
@@ -581,139 +760,171 @@ static void cmd_fonts(koto_ctx* ctx, const koto_api* api) {
         g_sessions[sid] = PickerSession{text, api->sender_id ? api->sender_id(ctx) : 0, now};
     }
 
-    std::string preview_src = (text.size() > 48) ? (text.substr(0, 48) + "…") : text;
-    bool preserve = get_preserve_tokens(ctx, api);
-
-    api->c_reset(ctx);
-    api->c_fmt(ctx, en ? "🔤 Choose a font style:\n\n" : "🔤 Выберите стиль шрифта:\n\n", KOTO_ENT_BOLD);
-    for (size_t i = 0; i < 8 && i < NUM_FONTS; ++i) {
-        std::string sample = apply_font(preview_src, FONTS[i].id, preserve);
-        api->c_text(ctx, "• ");
-        api->c_fmt(ctx, FONTS[i].id, KOTO_ENT_CODE);
-        api->c_text(ctx, ": ");
-        api->c_text(ctx, sample.c_str());
-        api->c_text(ctx, "\n");
-    }
-
-    for (size_t i = 0; i < NUM_FONTS; ++i) {
-        int new_row = (i % 2 == 0) ? 1 : 0;
-        std::string label = en ? FONTS[i].title_en : FONTS[i].title_ru;
-        std::string cb = "fnt:" + sid + ":" + FONTS[i].id;
-        if (api->c_button_ex) {
-            int color = (i == 0) ? KOTO_BTN_PRIMARY : KOTO_BTN_DEFAULT;
-            api->c_button_ex(ctx, label.c_str(), cb.c_str(), new_row, color, 0);
-        } else {
-            api->c_button(ctx, label.c_str(), cb.c_str(), new_row);
-        }
-    }
-    if (api->c_button_ex) {
-        api->c_button_ex(ctx, en ? "❌ Cancel" : "❌ Отмена", ("fnt:" + sid + ":cancel").c_str(), 1, KOTO_BTN_DANGER, 0);
-    } else {
-        api->c_button(ctx, en ? "❌ Cancel" : "❌ Отмена", ("fnt:" + sid + ":cancel").c_str(), 1);
-    }
-
+    render_picker_panel(ctx, api, sid, text, 0);
     send_out(ctx, api);
 }
 
-// ── Команда .autofont ────────────────────────────────────────────────────────
+// ── Команда .autofont (с инлайн-панелью переключения!) ───────────────────────
 
 static void cmd_autofont(koto_ctx* ctx, const koto_api* api) {
     bool en = koto_is_lang_en(ctx, api) != 0;
     const char* raw = api->cmd_args ? api->cmd_args(ctx) : nullptr;
     std::string arg = raw ? to_lower_ascii(trim_str(raw)) : "";
 
-    if (arg.empty()) {
-        std::string cur = get_autofont(ctx, api);
-        api->c_reset(ctx);
-        if (cur.empty()) {
-            api->c_text(ctx, en ? "🔤 AutoFont is OFF.\nEnable: .autofont sc" : "🔤 Авто-шрифт ВЫКЛЮЧЕН.\nВключить: .autofont sc");
-        } else {
-            api->c_text(ctx, en ? "🔤 AutoFont is ON: " : "🔤 Авто-шрифт ВКЛЮЧЁН: ");
-            api->c_fmt(ctx, cur.c_str(), KOTO_ENT_CODE);
-            api->c_text(ctx, en ? "\nDisable: .autofont off" : "\nВыключить: .autofont off");
-        }
-        send_out(ctx, api);
-        return;
-    }
+    int target_page = 0;
 
     if (arg == "off" || arg == "выкл" || arg == "0" || arg == "none" || arg == "stop") {
         if (api->db_del) api->db_del(ctx, "autofont_style");
         else if (api->db_set) api->db_set(ctx, "autofont_style", "");
-        api->c_reset(ctx);
-        api->c_text(ctx, en ? "✅ AutoFont disabled." : "✅ Авто-шрифт отключён.");
-        send_out(ctx, api);
-        return;
+    } else if (!arg.empty()) {
+        const FontDef* fd = find_font(arg);
+        if (!fd) {
+            api->c_reset(ctx);
+            api->c_text(ctx, en ? "❌ Unknown font. See .font" : "❌ Неизвестный шрифт. Список: .font");
+            send_out(ctx, api);
+            return;
+        }
+        if (api->db_set) api->db_set(ctx, "autofont_style", fd->id);
+        for (size_t i = 0; i < NUM_FONTS; ++i) {
+            if (std::strcmp(FONTS[i].id, fd->id) == 0) {
+                target_page = (int)(i / FONTS_PER_PAGE);
+                break;
+            }
+        }
+    } else {
+        std::string cur = get_autofont(ctx, api);
+        for (size_t i = 0; i < NUM_FONTS; ++i) {
+            if (cur == FONTS[i].id) {
+                target_page = (int)(i / FONTS_PER_PAGE);
+                break;
+            }
+        }
     }
 
-    const FontDef* fd = find_font(arg);
-    if (!fd) {
-        api->c_reset(ctx);
-        api->c_text(ctx, en ? "❌ Unknown font. See .font" : "❌ Неизвестный шрифт. Список: .font");
-        send_out(ctx, api);
-        return;
-    }
-
-    if (api->db_set) api->db_set(ctx, "autofont_style", fd->id);
-    std::string preview = apply_font(en ? "AutoFont enabled!" : "Авто-шрифт включён!", fd->id, false);
-    api->c_reset(ctx);
-    api->c_text(ctx, "✅ ");
-    api->c_text(ctx, preview.c_str());
-    api->c_text(ctx, " (");
-    api->c_fmt(ctx, fd->id, KOTO_ENT_CODE);
-    api->c_text(ctx, ")");
+    render_autofont_panel(ctx, api, target_page);
     send_out(ctx, api);
 }
 
-// ── Callback инлайн-кнопок (.fonts) ──────────────────────────────────────────
+// ── Callback инлайн-кнопок (.fonts и .autofont) ──────────────────────────────
 
 static void on_callback(koto_ctx* ctx, const koto_api* api) {
     const char* raw = api->cb_data ? api->cb_data(ctx) : nullptr;
-    if (!raw || std::strncmp(raw, "fnt:", 4) != 0) return;
-
-    bool en = koto_is_lang_en(ctx, api) != 0;
+    if (!raw) return;
     std::string data(raw);
-    size_t p1 = 4;
-    size_t p2 = data.find(':', p1);
-    if (p2 == std::string::npos) return;
-    std::string sid = data.substr(p1, p2 - p1);
-    std::string style = data.substr(p2 + 1);
-
-    long long sender = api->sender_id ? api->sender_id(ctx) : 0;
-    std::string text;
-    {
-        std::lock_guard<std::mutex> lk(g_mtx);
-        auto it = g_sessions.find(sid);
-        if (it == g_sessions.end()) {
-            if (api->cb_answer) api->cb_answer(ctx, en ? "Session expired" : "Сессия устарела", 1);
-            return;
-        }
-        if (it->second.owner_id != 0 && sender != 0 && sender != it->second.owner_id) {
-            if (api->cb_answer) api->cb_answer(ctx, en ? "Not your menu" : "Это не ваше меню", 1);
-            return;
-        }
-        text = it->second.text;
-        g_sessions.erase(it);
-    }
-
+    bool en = koto_is_lang_en(ctx, api) != 0;
     long long cid = api->chat_id ? api->chat_id(ctx) : 0;
     long long mid = api->cb_message_id ? api->cb_message_id(ctx) : 0;
+    long long sender = api->sender_id ? api->sender_id(ctx) : 0;
 
-    if (style == "cancel") {
-        if (api->cb_answer) api->cb_answer(ctx, en ? "Cancelled" : "Отменено", 0);
-        if (api->delete_msg) api->delete_msg(ctx);
+    // 1. Панель авто-шрифта: fna:set:<id>:<page> | fna:pg:<page> | fna:off:<page> | fna:close
+    if (data.rfind("fna:", 0) == 0) {
+        if (api->check_permission && !api->check_permission(ctx, KOTO_LEVEL_OWNER)) {
+            if (api->cb_answer) api->cb_answer(ctx, en ? "Owner only" : "Только для владельца", 1);
+            return;
+        }
+        if (data == "fna:close") {
+            if (api->cb_answer) api->cb_answer(ctx, en ? "Closed" : "Закрыто", 0);
+            if (api->delete_msg) api->delete_msg(ctx);
+            return;
+        }
+        if (data.rfind("fna:pg:", 0) == 0) {
+            int pg = std::atoi(data.c_str() + 7);
+            if (api->cb_answer) api->cb_answer(ctx, "", 0);
+            render_autofont_panel(ctx, api, pg);
+            api->c_edit_message(ctx, cid, mid, KOTO_NO_LINK_PREVIEW);
+            return;
+        }
+        if (data.rfind("fna:off:", 0) == 0) {
+            int pg = std::atoi(data.c_str() + 8);
+            if (api->db_del) api->db_del(ctx, "autofont_style");
+            else if (api->db_set) api->db_set(ctx, "autofont_style", "");
+            if (api->cb_answer) api->cb_answer(ctx, en ? "AutoFont OFF" : "Авто-шрифт выключен", 0);
+            render_autofont_panel(ctx, api, pg);
+            api->c_edit_message(ctx, cid, mid, KOTO_NO_LINK_PREVIEW);
+            return;
+        }
+        if (data.rfind("fna:set:", 0) == 0) {
+            std::string rest = data.substr(8);
+            size_t colon = rest.find(':');
+            std::string style = (colon == std::string::npos) ? rest : rest.substr(0, colon);
+            int pg = (colon == std::string::npos) ? 0 : std::atoi(rest.c_str() + colon + 1);
+            const FontDef* fd = find_font(style);
+            if (!fd) return;
+            if (api->db_set) api->db_set(ctx, "autofont_style", fd->id);
+            std::string toast = (en ? "AutoFont: " : "Авто-шрифт: ") + std::string(en ? fd->title_en : fd->title_ru);
+            if (api->cb_answer) api->cb_answer(ctx, toast.c_str(), 0);
+            render_autofont_panel(ctx, api, pg);
+            api->c_edit_message(ctx, cid, mid, KOTO_NO_LINK_PREVIEW);
+            return;
+        }
         return;
     }
 
-    const FontDef* fd = find_font(style);
-    if (!fd) return;
+    // 2. Пагинация .fonts: fnp:<sid>:<page>
+    if (data.rfind("fnp:", 0) == 0) {
+        size_t p2 = data.find(':', 4);
+        if (p2 == std::string::npos) return;
+        std::string sid = data.substr(4, p2 - 4);
+        int pg = std::atoi(data.c_str() + p2 + 1);
+        std::string text;
+        {
+            std::lock_guard<std::mutex> lk(g_mtx);
+            auto it = g_sessions.find(sid);
+            if (it == g_sessions.end()) {
+                if (api->cb_answer) api->cb_answer(ctx, en ? "Session expired" : "Сессия устарела", 1);
+                return;
+            }
+            if (it->second.owner_id != 0 && sender != 0 && sender != it->second.owner_id) {
+                if (api->cb_answer) api->cb_answer(ctx, en ? "Not your menu" : "Это не ваше меню", 1);
+                return;
+            }
+            text = it->second.text;
+        }
+        if (api->cb_answer) api->cb_answer(ctx, "", 0);
+        render_picker_panel(ctx, api, sid, text, pg);
+        api->c_edit_message(ctx, cid, mid, KOTO_NO_LINK_PREVIEW);
+        return;
+    }
 
-    bool preserve = get_preserve_tokens(ctx, api);
-    std::string out = apply_font(text, fd->id, preserve);
+    // 3. Выбор стиля в .fonts: fnt:<sid>:<style|cancel>
+    if (data.rfind("fnt:", 0) == 0) {
+        size_t p2 = data.find(':', 4);
+        if (p2 == std::string::npos) return;
+        std::string sid = data.substr(4, p2 - 4);
+        std::string style = data.substr(p2 + 1);
 
-    if (api->cb_answer) api->cb_answer(ctx, en ? "Applied!" : "Применено!", 0);
-    api->c_reset(ctx);
-    api->c_text(ctx, out.c_str());
-    api->c_edit_message(ctx, cid, mid, KOTO_NO_LINK_PREVIEW);
+        std::string text;
+        {
+            std::lock_guard<std::mutex> lk(g_mtx);
+            auto it = g_sessions.find(sid);
+            if (it == g_sessions.end()) {
+                if (api->cb_answer) api->cb_answer(ctx, en ? "Session expired" : "Сессия устарела", 1);
+                return;
+            }
+            if (it->second.owner_id != 0 && sender != 0 && sender != it->second.owner_id) {
+                if (api->cb_answer) api->cb_answer(ctx, en ? "Not your menu" : "Это не ваше меню", 1);
+                return;
+            }
+            text = it->second.text;
+            g_sessions.erase(it);
+        }
+
+        if (style == "cancel") {
+            if (api->cb_answer) api->cb_answer(ctx, en ? "Cancelled" : "Отменено", 0);
+            if (api->delete_msg) api->delete_msg(ctx);
+            return;
+        }
+
+        const FontDef* fd = find_font(style);
+        if (!fd) return;
+        bool preserve = get_preserve_tokens(ctx, api);
+        std::string out = apply_font(text, fd->id, preserve);
+
+        if (api->cb_answer) api->cb_answer(ctx, en ? "Applied!" : "Применено!", 0);
+        api->c_reset(ctx);
+        api->c_text(ctx, out.c_str());
+        api->c_edit_message(ctx, cid, mid, KOTO_NO_LINK_PREVIEW);
+    }
 }
 
 // ── Watcher для авто-шрифта исходящих сообщений ──────────────────────────────
@@ -726,8 +937,6 @@ static int on_watch(koto_ctx* ctx, const koto_api* api) {
     const char* raw = api->msg_text ? api->msg_text(ctx) : nullptr;
     if (!raw || !raw[0]) return 0;
     std::string text(raw);
-
-    // Не трогаем команды (начинающиеся с ., /, !)
     if (text[0] == '.' || text[0] == '/' || text[0] == '!') return 0;
 
     bool preserve = get_preserve_tokens(ctx, api);
@@ -753,15 +962,15 @@ static const koto_setting_field SETTINGS[] = {
 };
 
 static const koto_command COMMANDS[] = {
-    {"font",     &cmd_font,     KOTO_LEVEL_TRUSTED, "[ru] Применить шрифт к тексту (или показать список шрифтов) [en] Apply a font style to text (or list fonts)", "[style] [text]"},
-    {"fonts",    &cmd_fonts,    KOTO_LEVEL_TRUSTED, "[ru] Интерактивный выбор шрифта кнопками [en] Interactive font style picker with buttons", "[text]"},
-    {"autofont", &cmd_autofont, KOTO_LEVEL_OWNER,   "[ru] Включить/выключить авто-шрифт для всех новых сообщений [en] Enable/disable auto-font for all outgoing messages", "<style | off>"},
+    {"font",     &cmd_font,     KOTO_LEVEL_TRUSTED, "[ru] Применить шрифт к тексту (или показать список 30 шрифтов) [en] Apply a font style to text (or list 30 fonts)", "[style] [text]"},
+    {"fonts",    &cmd_fonts,    KOTO_LEVEL_TRUSTED, "[ru] Интерактивный выбор шрифта кнопками с пагинацией [en] Interactive paginated font style picker", "[text]"},
+    {"autofont", &cmd_autofont, KOTO_LEVEL_OWNER,   "[ru] Панель авто-шрифта с инлайн-кнопками переключения и выключения [en] Auto-font panel with inline buttons to switch or disable", "[style | off]"},
 };
 
 static const koto_module MODULE = {
     KOTO_MODULE_ABI,
     MODULE_NAME,
-    "[ru] Unicode-шрифты для текста (Small Caps «здᴩᴀʙᴄᴛʙуй», декор, разрядка, зачёркнутый и др.), выбор кнопками и авто-шрифт. [en] Unicode text fonts (Small Caps, fancy, aesthetic, strikethrough, etc.), inline picker & auto-font.",
+    "[ru] 30 Unicode-шрифтов (22 для русского: Small Caps, старославянский, мягкий, сердечки, рамки, квадраты, кружки, глюк и др.), выбор кнопками и интерактивный .autofont. [en] 30 Unicode text fonts (22 Cyrillic-friendly), inline picker & interactive .autofont panel.",
     MODULE_VERSION,
     26,
     0,
