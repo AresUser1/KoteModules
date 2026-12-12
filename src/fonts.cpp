@@ -27,7 +27,7 @@
 namespace {
 
 constexpr const char* MODULE_NAME    = "fonts";
-constexpr const char* MODULE_VERSION = "1.2.0";
+constexpr const char* MODULE_VERSION = "1.2.1";
 constexpr size_t FONTS_PER_PAGE      = 10;
 
 struct SavedEntity {
@@ -1101,6 +1101,21 @@ static int on_watch(koto_ctx* ctx, const koto_api* api) {
     if (!api->is_outgoing || !api->is_outgoing(ctx)) return 0;
     std::string style = get_autofont(ctx, api);
     if (style.empty()) return 0;
+
+    // Не трогаем пересланные сообщения, сообщения от инлайн-ботов и сервисные сообщения:
+    // Telegram запрещает их редактировать, из-за чего раньше шёл фоллбэк-дубль в чат.
+    if (api->host_call_json) {
+        char buf[4096];
+        int n = api->host_call_json(ctx, "koto.msg_meta.v1", "{}", buf, sizeof(buf));
+        if (n > 0) {
+            std::string meta(buf, static_cast<size_t>(std::min<int>(n, sizeof(buf) - 1)));
+            if (meta.find("\"fwd_from\"") != std::string::npos ||
+                meta.find("\"via_bot_id\"") != std::string::npos ||
+                meta.find("\"is_service\":true") != std::string::npos) {
+                return 0;
+            }
+        }
+    }
 
     const char* raw = api->msg_text ? api->msg_text(ctx) : nullptr;
     if (!raw || !raw[0]) return 0;

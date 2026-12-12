@@ -201,7 +201,7 @@
       "display_name": "Fonts",
       "author": "Kote",
       "description": "[ru] 30 Unicode-шрифтов (22 для русского: Small Caps, старославянский, мягкий, сердечки, рамки, квадраты, кружки, глюк и др.), выбор кнопками и интерактивный .autofont. [en] 30 Unicode text fonts (22 Cyrillic-friendly), inline picker & interactive .autofont panel.",
-      "version": "1.2.0",
+      "version": "1.2.1",
       "kind": "so",
       "abi": "arm64-v8a, armeabi-v7a",
       "commands": [
@@ -221,8 +221,8 @@
           "usage": "<style | off>"
         }
       ],
-      "size": 473728,
-      "sha256": "4cde8ad4b6fd538f66f69a9cf28505874fd92cd3bd5efd36a0a1463ac78079d1",
+      "size": 119672,
+      "sha256": "a2954a5a20045883afa343935c3d895e9dd5f7759862bb34b8d20661b1e77361",
       "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/fonts.so",
       "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/fonts.cpp",
       "license": "MIT",
