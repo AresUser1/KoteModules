@@ -86,12 +86,48 @@ static inline std::vector<std::string> split_raw(const std::string& s, char deli
 
 // ── Хелперы БД (Namespace 'rp') ──────────────────────────────────────────────
 
+static inline std::string sanitize_utf8(const std::string& s) {
+    std::string out;
+    out.reserve(s.size());
+    size_t i = 0, n = s.size();
+    while (i < n) {
+        unsigned char c = static_cast<unsigned char>(s[i]);
+        if (c == 0) { ++i; continue; }
+        if (c < 0x80) {
+            out.push_back(static_cast<char>(c));
+            ++i;
+        } else if ((c & 0xE0) == 0xC0 && i + 1 < n && (static_cast<unsigned char>(s[i + 1]) & 0xC0) == 0x80) {
+            out.append(s, i, 2);
+            i += 2;
+        } else if ((c & 0xF0) == 0xE0 && i + 2 < n &&
+                   (static_cast<unsigned char>(s[i + 1]) & 0xC0) == 0x80 &&
+                   (static_cast<unsigned char>(s[i + 2]) & 0xC0) == 0x80) {
+            out.append(s, i, 3);
+            i += 3;
+        } else if ((c & 0xF8) == 0xF0 && i + 3 < n &&
+                   (static_cast<unsigned char>(s[i + 1]) & 0xC0) == 0x80 &&
+                   (static_cast<unsigned char>(s[i + 2]) & 0xC0) == 0x80 &&
+                   (static_cast<unsigned char>(s[i + 3]) & 0xC0) == 0x80) {
+            out.append(s, i, 4);
+            i += 4;
+        } else {
+            ++i; // пропускаем битый байт UTF-8, чтобы Telegram не вернул MESSAGE_EMPTY
+        }
+    }
+    return out;
+}
+
 static inline std::string db_get_str(koto_ctx* ctx, const koto_api* api, const std::string& key, const std::string& def = "") {
-    char buf[2048] = {0};
-    int n = api->db_get(ctx, key.c_str(), buf, sizeof(buf) - 1);
+    if (!api || !api->db_get) return def;
+    std::vector<char> buf(4096, 0);
+    int n = api->db_get(ctx, key.c_str(), buf.data(), static_cast<int>(buf.size()) - 1);
+    if (n >= static_cast<int>(buf.size()) - 1 && n < 262144) {
+        buf.assign(static_cast<size_t>(n) + 2, 0);
+        n = api->db_get(ctx, key.c_str(), buf.data(), static_cast<int>(buf.size()) - 1);
+    }
     if (n > 0) {
-        buf[n] = '\0';
-        return std::string(buf);
+        size_t len = std::min<size_t>(static_cast<size_t>(n), buf.size() - 1);
+        return sanitize_utf8(std::string(buf.data(), len));
     }
     return def;
 }
@@ -653,26 +689,61 @@ static void cmd_rplist(koto_ctx* ctx, const koto_api* api) {
         if (!g.has_emoji) { g.emoji_id = rc.emoji_id; g.fallback = rc.fallback; g.has_emoji = true; }
     }
 
-    api->c_reset(ctx);
-    emit_static(ctx, api, "LIST");
-    api->c_fmt(ctx, en ? " Available RP commands:" : " \xD0\x94\xD0\xBE\xD1\x81\xD1\x82\xD1\x83\xD0\xBF\xD0\xBD\xD1\x8B\xD0\xB5 RP-\xD0\xBA\xD0\xBE\xD0\xBC\xD0\xB0\xD0\xBD\xD0\xB4\xD1\x8B:", KOTO_ENT_BOLD);
-    api->c_text(ctx, "\n\n");
+    if (groups.empty()) {
+        api->c_reset(ctx);
+        emit_static(ctx, api, "INFO");
+        api->c_fmt(ctx, en ? " RP command list is empty!" : " \xD0\xA1\xD0\xBF\xD0\xB8\xD1\x81\xD0\xBE\xD0\xBA RP-\xD0\xBA\xD0\xBE\xD0\xBC\xD0\xB0\xD0\xBD\xD0\xB4 \xD0\xBF\xD1\x83\xD1\x81\xD1\x82!", KOTO_ENT_BOLD);
+        api->c_edit(ctx, 0);
+        return;
+    }
 
+    bool first_chunk = true;
+    size_t chunk_bytes = 0;
+    auto start_chunk = [&]() {
+        api->c_reset(ctx);
+        if (first_chunk) {
+            emit_static(ctx, api, "LIST");
+            api->c_fmt(ctx, en ? " Available RP commands:" : " \xD0\x94\xD0\xBE\xD1\x81\xD1\x82\xD1\x83\xD0\xBF\xD0\xBD\xD1\x8B\xD0\xB5 RP-\xD0\xBA\xD0\xBE\xD0\xBC\xD0\xB0\xD0\xBD\xD0\xB4\xD1\x8B:", KOTO_ENT_BOLD);
+            api->c_text(ctx, "\n\n");
+        }
+        chunk_bytes = 64;
+    };
+    auto flush_chunk = [&]() {
+        if (first_chunk) {
+            api->c_edit(ctx, 0);
+            first_chunk = false;
+        } else {
+            api->c_send(ctx, api->chat_id(ctx), 0);
+        }
+    };
+
+    start_chunk();
     for (auto& [act, g] : groups) {
-        api->c_text(ctx, "\xE2\x80\xA2 ");
         std::sort(g.aliases.begin(), g.aliases.end());
         std::string al_str;
-        for (size_t i = 0; i < g.aliases.size(); ++i) { if (i > 0) al_str += ", "; al_str += g.aliases[i]; }
+        for (size_t i = 0; i < g.aliases.size(); ++i) {
+            if (i > 0) al_str += ", ";
+            al_str += sanitize_utf8(g.aliases[i]);
+        }
+        std::string clean_act = sanitize_utf8(act);
+        std::string clean_fb = sanitize_utf8(g.fallback);
+        size_t line_est = al_str.size() + clean_act.size() + clean_fb.size() + 16;
+        if (chunk_bytes + line_est > 3400 && chunk_bytes > 64) {
+            flush_chunk();
+            start_chunk();
+        }
+        api->c_text(ctx, "\xE2\x80\xA2 ");
         api->c_fmt(ctx, al_str.c_str(), KOTO_ENT_CODE);
         api->c_text(ctx, " \xE2\x80\x94 ");
-        api->c_fmt(ctx, act.c_str(), KOTO_ENT_BOLD);
-        if (g.emoji_id != 0 || !g.fallback.empty()) {
+        api->c_fmt(ctx, clean_act.c_str(), KOTO_ENT_BOLD);
+        if (g.emoji_id != 0 || !clean_fb.empty()) {
             api->c_text(ctx, " ");
-            emit_emoji_part(ctx, api, g.emoji_id, g.fallback);
+            emit_emoji_part(ctx, api, g.emoji_id, clean_fb);
         }
         api->c_text(ctx, "\n");
+        chunk_bytes += line_est;
     }
-    api->c_edit(ctx, 0);
+    flush_chunk();
 }
 
 // PLACEHOLDER_NICKS
@@ -1168,7 +1239,7 @@ static const koto_module MODULE = {
     KOTO_MODULE_ABI,
     "rp",
     "[ru] Role-Play: \xD0\xBA\xD0\xB0\xD1\x81\xD1\x82\xD0\xBE\xD0\xBC\xD0\xBD\xD1\x8B\xD0\xB5 RP-\xD0\xBA\xD0\xBE\xD0\xBC\xD0\xB0\xD0\xBD\xD0\xB4\xD1\x8B \xD1\x81 \xD0\xBF\xD1\x80\xD0\xB5\xD0\xBC\xD0\xB8\xD1\x83\xD0\xBC-\xD1\x8D\xD0\xBC\xD0\xBE\xD0\xB4\xD0\xB7\xD0\xB8, RP-\xD0\xBD\xD0\xB8\xD0\xBA\xD0\xB8, \xD0\xB4\xD0\xBE\xD1\x81\xD1\x82\xD1\x83\xD0\xBF \xD0\xB8 \xD1\x81\xD0\xBE\xD0\xB7\xD0\xB4\xD0\xB0\xD1\x82\xD0\xB5\xD0\xBB\xD0\xB8 (C++ ABI 3). [en] Role-Play: custom RP commands with premium emojis, RP nicknames, access control and creators (C++ ABI 3).",
-    "3.1.0", 60,
+    "3.1.1", 60,
     0,
     COMMANDS,
     sizeof(COMMANDS) / sizeof(COMMANDS[0]),

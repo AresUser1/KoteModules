@@ -3064,7 +3064,7 @@
       "display_name": "Role-Play (РП команды)",
       "author": "Kote",
       "description": "[ru] Полнофункциональный ролевой модуль: кастомные действия с премиум-эмодзи (.addrp), управление доступом в чатах (.rp), RP-ники (.setrpnick), создатели команд и настраиваемые статичные эмодзи интерфейса (.setrpemoji). [en] Interactive roleplay actions (.kiss, .hug, .slap, etc.).",
-      "version": "3.1.0",
+      "version": "3.1.1",
       "kind": "so",
       "abi": "arm64-v8a, armeabi-v7a",
       "commands": [
@@ -3134,8 +3134,8 @@
           "usage": ""
         }
       ],
-      "size": 1054032,
-      "sha256": "fd1d0b1c8cd8f60cad152a1f3078be5033aff1315ac77b4ebcc2441d3bb603f2",
+      "size": 178776,
+      "sha256": "e722982612bc75256d7d26cd5de2cc2462483d1eb5ddb7141e6020832190612a",
       "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/rp.so",
       "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/rp.cpp",
       "license": "MIT",
