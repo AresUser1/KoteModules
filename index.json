@@ -1397,21 +1397,21 @@
       "min_host_version": 28,
       "size": 479848,
       "sha256": "f472385e6f567fcf0d9b824dfb7fa4bbc0baea093ea29c09bde7cef906e7a914",
-      "size_arm64": 1274832,
-      "sha256_arm64": "fa6c912acfe816b2817d95961abfaf1f65c75e04ae5d62c64602247c00d7ff00",
+      "size_arm64": 479848,
+      "sha256_arm64": "f472385e6f567fcf0d9b824dfb7fa4bbc0baea093ea29c09bde7cef906e7a914",
       "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/dox.so",
-      "size_arm32": 885540,
-      "sha256_arm32": "3cf31179f8b70f1573ef99a7e2f2c80251c66a1c8d4300ddc6f93f4e024decf8",
+      "size_arm32": 404772,
+      "sha256_arm32": "fd95774f14dc52967744c9bc1f3612e7c3fd65bd4192fef75ac178d88adc697b",
       "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/dox.so",
       "architectures": {
         "arm64-v8a": {
-          "sha256": "fa6c912acfe816b2817d95961abfaf1f65c75e04ae5d62c64602247c00d7ff00",
-          "size": 1274832,
+          "sha256": "f472385e6f567fcf0d9b824dfb7fa4bbc0baea093ea29c09bde7cef906e7a914",
+          "size": 479848,
           "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/dox.so"
         },
         "armeabi-v7a": {
-          "sha256": "3cf31179f8b70f1573ef99a7e2f2c80251c66a1c8d4300ddc6f93f4e024decf8",
-          "size": 885540,
+          "sha256": "fd95774f14dc52967744c9bc1f3612e7c3fd65bd4192fef75ac178d88adc697b",
+          "size": 404772,
           "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/dox.so"
         }
       },
@@ -1544,22 +1544,22 @@
       "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/fonts.cpp",
       "license": "MIT",
       "min_host_version": 26,
-      "size_arm64": 473728,
-      "sha256_arm64": "4cde8ad4b6fd538f66f69a9cf28505874fd92cd3bd5efd36a0a1463ac78079d1",
+      "size_arm64": 119672,
+      "sha256_arm64": "a2954a5a20045883afa343935c3d895e9dd5f7759862bb34b8d20661b1e77361",
       "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/fonts.so",
-      "size_arm32": 308932,
-      "sha256_arm32": "d0af9ae0cd5dcf8cf1fe5c2d60198c31bea0c5afbc91fec71c12830dc22a2daf",
+      "size_arm32": 83320,
+      "sha256_arm32": "99c045c33bd782cc92f828a586fc92eb75e81d34c6fb14b376dd12279ef84be7",
       "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/fonts.so",
       "source": "https://github.com/AresUser1/KoteModules/blob/main/src/fonts.cpp",
       "architectures": {
         "arm64-v8a": {
-          "sha256": "4cde8ad4b6fd538f66f69a9cf28505874fd92cd3bd5efd36a0a1463ac78079d1",
-          "size": 473728,
+          "sha256": "a2954a5a20045883afa343935c3d895e9dd5f7759862bb34b8d20661b1e77361",
+          "size": 119672,
           "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/fonts.so"
         },
         "armeabi-v7a": {
-          "sha256": "d0af9ae0cd5dcf8cf1fe5c2d60198c31bea0c5afbc91fec71c12830dc22a2daf",
-          "size": 308932,
+          "sha256": "99c045c33bd782cc92f828a586fc92eb75e81d34c6fb14b376dd12279ef84be7",
+          "size": 83320,
           "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/fonts.so"
         }
       },
@@ -2375,22 +2375,22 @@
       "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/iris.cpp",
       "license": "MIT",
       "min_host_version": 26,
-      "size_arm64": 495816,
-      "sha256_arm64": "5e0cf2771a27eae03d933afa2b77a419ed29d474acde06b86b4cb115d9525968",
+      "size_arm64": 463744,
+      "sha256_arm64": "82ad1b8c251210801359d22000a1e2e2c4ff7e1450b70b219c34f773f96ba546",
       "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/iris.so",
-      "size_arm32": 331528,
-      "sha256_arm32": "af6a1d30ddf1ca6c60577f8d55c6713078f719e0c48d037b58fc9ede30c83284",
+      "size_arm32": 379836,
+      "sha256_arm32": "7d0100efcedff1dd594a044ecec0011c47785e9917cdeed68c56151ae4c6ad24",
       "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/iris.so",
       "source": "https://github.com/AresUser1/KoteModules/blob/main/src/iris.cpp",
       "architectures": {
         "arm64-v8a": {
-          "sha256": "5e0cf2771a27eae03d933afa2b77a419ed29d474acde06b86b4cb115d9525968",
-          "size": 495816,
+          "sha256": "82ad1b8c251210801359d22000a1e2e2c4ff7e1450b70b219c34f773f96ba546",
+          "size": 463744,
           "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/iris.so"
         },
         "armeabi-v7a": {
-          "sha256": "af6a1d30ddf1ca6c60577f8d55c6713078f719e0c48d037b58fc9ede30c83284",
-          "size": 331528,
+          "sha256": "7d0100efcedff1dd594a044ecec0011c47785e9917cdeed68c56151ae4c6ad24",
+          "size": 379836,
           "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/iris.so"
         }
       },
@@ -4425,21 +4425,21 @@
       "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/rp.cpp",
       "license": "MIT",
       "min_host_version": 60,
-      "size_arm64": 1054032,
-      "sha256_arm64": "fd1d0b1c8cd8f60cad152a1f3078be5033aff1315ac77b4ebcc2441d3bb603f2",
+      "size_arm64": 178776,
+      "sha256_arm64": "e722982612bc75256d7d26cd5de2cc2462483d1eb5ddb7141e6020832190612a",
       "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/rp.so",
-      "size_arm32": 698212,
-      "sha256_arm32": "eedc7c3b858a2c37c943188f99bee50061d8b1123d711c3a4c07c91bead9bc3c",
+      "size_arm32": 136492,
+      "sha256_arm32": "053a55e44a7c2a530e0cc4dfda2d0c6b2932210c265643fc42e2cf4c72b2a669",
       "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/rp.so",
       "architectures": {
         "arm64-v8a": {
-          "sha256": "fd1d0b1c8cd8f60cad152a1f3078be5033aff1315ac77b4ebcc2441d3bb603f2",
-          "size": 1054032,
+          "sha256": "e722982612bc75256d7d26cd5de2cc2462483d1eb5ddb7141e6020832190612a",
+          "size": 178776,
           "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/rp.so"
         },
         "armeabi-v7a": {
-          "sha256": "eedc7c3b858a2c37c943188f99bee50061d8b1123d711c3a4c07c91bead9bc3c",
-          "size": 698212,
+          "sha256": "053a55e44a7c2a530e0cc4dfda2d0c6b2932210c265643fc42e2cf4c72b2a669",
+          "size": 136492,
           "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/rp.so"
         }
       },
@@ -4989,21 +4989,21 @@
       "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/tagger.cpp",
       "license": "MIT",
       "min_host_version": 26,
-      "size_arm64": 1238696,
-      "sha256_arm64": "a7817becb4d5cd7e9d0ed960b8723f37aaccc85475a88f0710a11cfa8c659e9e",
+      "size_arm64": 440264,
+      "sha256_arm64": "b2b897fecf18707b53df87c57bf5e73a10e25f5eb14bbd975dea569f058f57c9",
       "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/tagger.so",
-      "size_arm32": 852784,
-      "sha256_arm32": "6609052e292a57f26b72ef0fcd4f8127441caae927976458c03c0825243523c1",
+      "size_arm32": 366484,
+      "sha256_arm32": "f25b4ea959c75c68197be84e3e1695dbefe1a7ec233dadacea4c7257a4e8a147",
       "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/tagger.so",
       "architectures": {
         "arm64-v8a": {
-          "sha256": "a7817becb4d5cd7e9d0ed960b8723f37aaccc85475a88f0710a11cfa8c659e9e",
-          "size": 1238696,
+          "sha256": "b2b897fecf18707b53df87c57bf5e73a10e25f5eb14bbd975dea569f058f57c9",
+          "size": 440264,
           "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/tagger.so"
         },
         "armeabi-v7a": {
-          "sha256": "6609052e292a57f26b72ef0fcd4f8127441caae927976458c03c0825243523c1",
-          "size": 852784,
+          "sha256": "f25b4ea959c75c68197be84e3e1695dbefe1a7ec233dadacea4c7257a4e8a147",
+          "size": 366484,
           "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/tagger.so"
         }
       },
