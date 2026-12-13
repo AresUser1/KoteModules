@@ -48,7 +48,7 @@ namespace {
 using json = nlohmann::json;
 
 constexpr const char* MODULE_NAME    = "bakufarm";
-constexpr const char* MODULE_VERSION = "1.3.1";
+constexpr const char* MODULE_VERSION = "1.3.2";
 
 constexpr const char* BOT_BAKU_1 = "MafiaBakuBlackBot";
 constexpr const char* BOT_BAKU_2 = "MafiaBakuBlack1Bot";
@@ -364,12 +364,15 @@ static int parse_dollars(const std::string& text) {
 
 static bool is_role_message(const std::string& text) {
     return contains_str(text, "Твоя роль") || contains_str(text, "твоя роль") ||
+           contains_str(text, "Мафия проводит голосование") ||
            contains_ci_ascii(text, "Your role");
 }
 
 static bool is_don_role(const std::string& text) {
     if (!is_role_message(text)) return false;
-    return contains_str(text, "Дон") || contains_str(text, "дон") || contains_ci_ascii(text, "Don");
+    return contains_str(text, "Дон") || contains_str(text, "дон") ||
+           contains_str(text, "Мафия проводит голосование") ||
+           contains_ci_ascii(text, "Don");
 }
 
 static bool is_joined_message(const std::string& text) {
@@ -977,7 +980,7 @@ static void cmd_bakufarm(koto_ctx* ctx, const koto_api* api) {
             for (size_t idx : squad) {
                 long long uid = accounts[idx].uid;
                 if (joined.count(uid)) continue;
-                auto dm = get_raw_history(ctx, api, uid, accounts[idx].bot_uid, 5);
+                auto dm = get_raw_history(ctx, api, uid, accounts[idx].bot_uid, 3);
                 for (const auto& m : dm) {
                     if (!is_incoming_bot_msg(m)) continue;
                     int mid = m.value("id", 0);
@@ -1017,7 +1020,7 @@ static void cmd_bakufarm(koto_ctx* ctx, const koto_api* api) {
             for (size_t idx : squad) {
                 long long uid = accounts[idx].uid;
                 if (got_role.count(uid)) continue;
-                auto dm = get_raw_history(ctx, api, uid, accounts[idx].bot_uid, 5);
+                auto dm = get_raw_history(ctx, api, uid, accounts[idx].bot_uid, 3);
                 for (const auto& m : dm) {
                     if (!is_incoming_bot_msg(m)) continue;
                     int mid = m.value("id", 0);
