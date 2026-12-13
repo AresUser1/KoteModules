@@ -1492,6 +1492,32 @@ static void execute_tagging(koto_ctx* ctx, const koto_api* api, long long target
     int c_max = std::max(c_min, config.chunk_max);
 
     bool use_sync_send = koto::services::available(ctx, api, 121);
+    long long start_mid = api->msg_id ? api->msg_id(ctx) : 0;
+
+    auto check_chat_stoptag = [&]() -> bool {
+        if (!tag_is_active(target_chat_id)) return true;
+        if (!api->get_history_json) return false;
+        char hbuf[8192] = {0};
+        int hlen = api->get_history_json(ctx, target_chat_id, 0, 3, 0, hbuf, sizeof(hbuf) - 1);
+        if (hlen <= 2) return false;
+        try {
+            auto hist = nlohmann::json::parse(std::string(hbuf, static_cast<size_t>(hlen)));
+            if (hist.is_array()) {
+                for (const auto& m : hist) {
+                    long long mid = m.value("id", 0LL);
+                    if (start_mid > 0 && mid <= start_mid) continue;
+                    std::string txt = m.value("text", "");
+                    std::string low;
+                    for (char c : txt) low.push_back((char)std::tolower((unsigned char)c));
+                    if (low.find("stoptag") != std::string::npos) {
+                        tag_stop(target_chat_id);
+                        return true;
+                    }
+                }
+            }
+        } catch (...) {}
+        return false;
+    };
 
 
 
@@ -1499,7 +1525,7 @@ static void execute_tagging(koto_ctx* ctx, const koto_api* api, long long target
 
     size_t idx = 0;
 
-    while (idx < targets.size() && tag_is_active(target_chat_id)) {
+    while (idx < targets.size() && !check_chat_stoptag()) {
 
         int current_chunk_size = c_min;
 
@@ -3257,7 +3283,7 @@ static const koto_module MODULE = {
 
     "[ru] Продвинутый теггер участников чата с вайтлистами, кастомными никами и инлайн-панелью (C++ ABI 3). [en] Advanced chat member tagger with whitelists, custom nicknames, and inline panel (C++ ABI 3).",
 
-    "3.5.2",
+    "3.5.3",
 
     26,
 

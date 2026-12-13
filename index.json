@@ -3565,7 +3565,7 @@
       "display_name": "Tagger",
       "author": "Kote",
       "description": "[ru] Продвинутый теггер участников чата с вайтлистами, кастомными никами, диапазонами, задержкой и интерактивной панелью настроек (C++ ABI 3). [en] Mention all chat participants with custom delay and format.",
-      "version": "3.5.2",
+      "version": "3.5.3",
       "kind": "so",
       "abi": "arm64-v8a, armeabi-v7a",
       "commands": [
@@ -3640,8 +3640,8 @@
           "usage": ""
         }
       ],
-      "size": 1238696,
-      "sha256": "a7817becb4d5cd7e9d0ed960b8723f37aaccc85475a88f0710a11cfa8c659e9e",
+      "size": 440264,
+      "sha256": "b2b897fecf18707b53df87c57bf5e73a10e25f5eb14bbd975dea569f058f57c9",
       "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/tagger.so",
       "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/tagger.cpp",
       "license": "MIT",
