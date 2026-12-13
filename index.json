@@ -1865,7 +1865,7 @@
       "display_name": "Iris Helper",
       "author": "Kote",
       "description": "[ru] Помощник и реальная авто-ферма Iris (отправка «Фарма» каждые 4 часа по таймеру, парсинг кулдауна и коинов). [en] Iris bot assistant & real 4h auto-farm timer with cooldown and coin tracking.",
-      "version": "2.0.0",
+      "version": "2.0.1",
       "kind": "so",
       "abi": "arm64-v8a, armeabi-v7a",
       "commands": [
@@ -1895,8 +1895,8 @@
           "usage": ""
         }
       ],
-      "size": 463552,
-      "sha256": "8f35532215c640b8cc48906a1cd6a1ed49f0e9227766505abf6ac0ad2cbb74e7",
+      "size": 463744,
+      "sha256": "82ad1b8c251210801359d22000a1e2e2c4ff7e1450b70b219c34f773f96ba546",
       "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/iris.so",
       "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/iris.cpp",
       "license": "MIT",

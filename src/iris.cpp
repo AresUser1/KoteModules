@@ -26,7 +26,7 @@
 namespace {
 using json = nlohmann::json;
 
-constexpr const char* VERSION = "2.0.0";
+constexpr const char* VERSION = "2.0.1";
 constexpr const char* TIMER_ID = "iris_farm_tick";
 constexpr long long DEFAULT_INTERVAL_SEC = 4 * 3600 + 60; // 4 ч 1 мин
 
@@ -299,24 +299,27 @@ static void cmd_irfarm(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
     IrisState st = load_state(ctx, api);
     long long cid = api->chat_id ? api->chat_id(ctx) : 0;
-    if (st.target_chat_id == 0 && cid != 0) {
-        st.target_chat_id = cid;
-        save_state(ctx, api, st);
+    long long now = static_cast<long long>(std::time(nullptr));
+    if (st.target_chat_id == 0 && cid != 0) st.target_chat_id = cid;
+    st.last_sent_at = now;
+    save_state(ctx, api, st);
+
+    // Iris игнорирует отредактированные сообщения — удаляем .irfarm и шлём НОВОЕ сообщение!
+    if (api->is_outgoing && api->is_outgoing(ctx) && api->delete_msg) {
+        api->delete_msg(ctx);
     }
-    std::string fcmd = get_farm_cmd(ctx, api);
-    api->c_reset(ctx);
-    api->c_text(ctx, fcmd.c_str());
-    if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
-    else api->c_reply(ctx, 0);
+    send_farm_message(ctx, api, cid, get_farm_cmd(ctx, api));
 }
 
 // ── Command: .irbag ──────────────────────────────────────────────────────────
 static void cmd_irbag(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
-    api->c_reset(ctx);
-    api->c_text(ctx, "Мешок");
-    if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
-    else api->c_reply(ctx, 0);
+    long long cid = api->chat_id ? api->chat_id(ctx) : 0;
+    // Iris игнорирует отредактированные сообщения — удаляем .irbag и шлём НОВОЕ сообщение!
+    if (api->is_outgoing && api->is_outgoing(ctx) && api->delete_msg) {
+        api->delete_msg(ctx);
+    }
+    send_farm_message(ctx, api, cid, "Мешок");
 }
 
 // ── Command: .irlogs ─────────────────────────────────────────────────────────
@@ -452,6 +455,10 @@ static int on_watch(koto_ctx* ctx, const koto_api* api) {
     if (st.target_chat_id != 0 && cid != st.target_chat_id) return 0;
 
     long long now = static_cast<long long>(std::time(nullptr));
+    // Считаем ответ Ириса НАШИМ только если мы сами отправляли «Фарма» в последние 45 секунд
+    // (чтобы не накручивать чужие сборы из общего чата).
+    if (st.last_sent_at <= 0 || now - st.last_sent_at > 45) return 0;
+
     std::string t_str = format_time_hms(static_cast<std::time_t>(now));
     st.last_log = "[" + t_str + "] " + (text.size() > 140 ? text.substr(0, 137) + "…" : text);
 
@@ -465,6 +472,7 @@ static int on_watch(koto_ctx* ctx, const koto_api* api) {
         if (cd > 0 && cd <= 24 * 3600) {
             st.next_farm_at = now + cd + 15;
         }
+        st.last_sent_at = 0; // ответ обработан
     } else if (text.find("ЗАЧЁТ") != std::string::npos ||
                text.find("ЗАЧЕТ") != std::string::npos ||
                text.find("собрана") != std::string::npos ||
@@ -474,6 +482,7 @@ static int on_watch(koto_ctx* ctx, const koto_api* api) {
         long long earned = parse_earned_coins(text);
         if (earned > 0) st.coins += earned;
         st.next_farm_at = now + get_interval_sec(ctx, api);
+        st.last_sent_at = 0; // ответ обработан, не считаем повторно
     }
 
     save_state(ctx, api, st);
