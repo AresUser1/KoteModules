@@ -546,7 +546,7 @@
       "display_name": "BakuFarm (Автофарм Mafia Baku 1 & 2)",
       "author": "Kote",
       "description": "[ru] Автофарм долларов в Mafia Baku Black 1 & 2 (@MafiaBakuBlackBot / @MafiaBakuBlack1Bot) через твинков: авто-настройка русского языка, отключение зелёных баффов в /profile, очередь фарма до нужного баланса (20$), авто-вход четвёрками, старт админом и умный /leave Дона или мирных. [en] Twin-powered auto-farm for Mafia Baku Black 1 & 2.",
-      "version": "1.3.3",
+      "version": "1.3.4",
       "kind": "so",
       "abi": "arm64-v8a, armeabi-v7a",
       "commands": [
@@ -576,28 +576,28 @@
           "usage": "[1|2]"
         }
       ],
-      "size": 484504,
-      "sha256": "d2b564921794b1272c42b878d323915f85815ef6003e97c0d1a41ec07fd07e27",
-      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@ec79d2a/dist/android-arm64-v8a/bakufarm.so",
+      "size": 492848,
+      "sha256": "98bab0b7189982fa0fe66962916dd9ed53f3a338edfb0a76ce3c4ccabc8afffa",
+      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@ce69719/dist/android-arm64-v8a/bakufarm.so",
       "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/bakufarm.cpp",
       "license": "MIT",
       "min_host_version": 122,
-      "size_arm64": 484504,
-      "sha256_arm64": "d2b564921794b1272c42b878d323915f85815ef6003e97c0d1a41ec07fd07e27",
-      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@ec79d2a/dist/android-arm64-v8a/bakufarm.so",
-      "size_arm32": 401144,
-      "sha256_arm32": "3a03267b267fd582e23d616cda8066811d3fb8c7e1d9cfbb0b1be7fac8a2e693",
-      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@ec79d2a/dist/android-armeabi-v7a/bakufarm.so",
+      "size_arm64": 492848,
+      "sha256_arm64": "98bab0b7189982fa0fe66962916dd9ed53f3a338edfb0a76ce3c4ccabc8afffa",
+      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@ce69719/dist/android-arm64-v8a/bakufarm.so",
+      "size_arm32": 405296,
+      "sha256_arm32": "7eec8f28b61d5255321aa7cd1851267b98edbfa1280ccb7eb0748b3687cc0450",
+      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@ce69719/dist/android-armeabi-v7a/bakufarm.so",
       "architectures": {
         "arm64-v8a": {
-          "sha256": "d2b564921794b1272c42b878d323915f85815ef6003e97c0d1a41ec07fd07e27",
-          "size": 484504,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@ec79d2a/dist/android-arm64-v8a/bakufarm.so"
+          "sha256": "98bab0b7189982fa0fe66962916dd9ed53f3a338edfb0a76ce3c4ccabc8afffa",
+          "size": 492848,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@ce69719/dist/android-arm64-v8a/bakufarm.so"
         },
         "armeabi-v7a": {
-          "sha256": "3a03267b267fd582e23d616cda8066811d3fb8c7e1d9cfbb0b1be7fac8a2e693",
-          "size": 401144,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@ec79d2a/dist/android-armeabi-v7a/bakufarm.so"
+          "sha256": "7eec8f28b61d5255321aa7cd1851267b98edbfa1280ccb7eb0748b3687cc0450",
+          "size": 405296,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@ce69719/dist/android-armeabi-v7a/bakufarm.so"
         }
       },
       "verified": true
