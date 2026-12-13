@@ -541,6 +541,63 @@
       "verified": true
     },
     {
+      "id": "bakufarm",
+      "name": "bakufarm",
+      "display_name": "BakuFarm (Автофарм Mafia Baku 1 & 2)",
+      "author": "Kote",
+      "description": "[ru] Автофарм долларов в Mafia Baku Black 1 & 2 (@MafiaBakuBlackBot / @MafiaBakuBlack1Bot) через твинков: авто-настройка русского языка, отключение зелёных баффов в /profile, очередь фарма до нужного баланса (20$), авто-вход четвёрками, старт админом и умный /leave Дона или мирных. [en] Twin-powered auto-farm for Mafia Baku Black 1 & 2.",
+      "version": "1.0.0",
+      "kind": "so",
+      "abi": "arm64-v8a, armeabi-v7a",
+      "commands": [
+        {
+          "name": "bakufarm",
+          "doc": "[ru] Запустить автофарм в группе (1 = Baku1, 2 = Baku2; check — только проверить балансы и выключить баффы) [en] Start Mafia Baku auto-farm in current group",
+          "usage": "[1|2] [цель_$] | check [1|2]"
+        },
+        {
+          "name": "bfarm",
+          "doc": "[ru] Алиас для .bakufarm [en] Alias for .bakufarm",
+          "usage": "[1|2] [цель_$]"
+        },
+        {
+          "name": "stopbakufarm",
+          "doc": "[ru] Остановить автофарм [en] Stop auto-farm",
+          "usage": ""
+        },
+        {
+          "name": "bakufarmstat",
+          "doc": "[ru] Показать текущий статус и балансы [en] Show current status and balances",
+          "usage": ""
+        }
+      ],
+      "size": 434032,
+      "sha256": "458fb211e55495eb6f9395e00e81b29de7877428145a9f9f5f79cf87d18b7f14",
+      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/bakufarm.so",
+      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/bakufarm.cpp",
+      "license": "MIT",
+      "min_host_version": 122,
+      "size_arm64": 434032,
+      "sha256_arm64": "458fb211e55495eb6f9395e00e81b29de7877428145a9f9f5f79cf87d18b7f14",
+      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/bakufarm.so",
+      "size_arm32": 359880,
+      "sha256_arm32": "52df07f7a4304f005ea1c8b0bad16473a76ff52a7a99c15907b86a7527df475c",
+      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/bakufarm.so",
+      "architectures": {
+        "arm64-v8a": {
+          "sha256": "458fb211e55495eb6f9395e00e81b29de7877428145a9f9f5f79cf87d18b7f14",
+          "size": 434032,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/bakufarm.so"
+        },
+        "armeabi-v7a": {
+          "sha256": "52df07f7a4304f005ea1c8b0bad16473a76ff52a7a99c15907b86a7527df475c",
+          "size": 359880,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/bakufarm.so"
+        }
+      },
+      "verified": true
+    },
+    {
       "id": "bakusearch",
       "name": "bakusearch",
       "display_name": "BakuSearch (Помощник Baku Mafia)",

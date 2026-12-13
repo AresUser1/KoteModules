@@ -1,0 +1,981 @@
+// bakufarm.cpp — Автофарм долларов в Mafia Baku Black 1 & 2 (@MafiaBakuBlackBot / @MafiaBakuBlack1Bot) через твинков.
+// Требует Kotogram / KoteLoader v0.4.25+ (Host 122 / Layer 237: account_id + telegram.tl.invoke.v1 + telegram.messages.send.v1).
+//
+// Как работает:
+// 1. Проходит по всем онлайн-твинкам (и основе, если включено):
+//    • Открывает ЛС бота; если диалога нет — шлёт /start и выбирает 🇷🇺 Русский.
+//    • Шлёт /profile (если бот снова просит язык или приветствует — повторяет выбор языка и /profile).
+//    • Парсит 💵 Доллар: N и отключает все зелёные баффы (🟢 ON).
+// 2. Всех, у кого < target_dollars (по умолчанию 20$), ставит в очередь.
+// 3. Собирает четвёрку (недостающие до 4 слотов добирает из уже нафармленных хелперов).
+// 4. Запускает /game@Bot в чате, вытаскивает ссылку ?start=... из кнопки «Присоединиться к игре»,
+//    заводит всех 4 через /start <payload> в ЛС бота.
+// 5. Если среди наших аккаунтов есть админ чата — он жмёт /start@Bot, иначе просит админа в чате начать игру.
+// 6. Ждёт НОВЫЕ сообщения в ЛС бота с «Твоя роль», определяет Дона:
+//    • Если Дон без денег, а мирные уже с деньгами — мирные пишут /leave@Bot в чат (выигрывает Дон, +10$).
+//    • Иначе /leave@Bot в чат пишет Дон (выигрывают 3 мирных, по +10$).
+// 7. Ждёт 5 сек и переходит к следующему раунду, пока все аккаунты не дойдут до цели!
+//
+// Команды:
+// • .bakufarm [1|2] [цель_$] (алиас .bfarm) — запустить автофарм в текущем чате
+// • .bakufarm check [1|2] — только проверить балансы и выключить баффы
+// • .stopbakufarm (алиасы .bakufarmstop, .bfarmstop) — остановить автофарм
+// • .bakufarmstat (алиас .bfarmstat) — показать текущий статус/балансы
+// Автор: Kote
+
+#include "module_abi.h"
+#include "koto_services.hpp"
+#include "koto_utils.hpp"
+#include "nlohmann/json.hpp"
+
+#include <algorithm>
+#include <atomic>
+#include <cctype>
+#include <chrono>
+#include <cstdlib>
+#include <cstring>
+#include <ctime>
+#include <mutex>
+#include <sstream>
+#include <string>
+#include <thread>
+#include <unordered_map>
+#include <unordered_set>
+#include <vector>
+
+namespace {
+using json = nlohmann::json;
+
+constexpr const char* MODULE_NAME    = "bakufarm";
+constexpr const char* MODULE_VERSION = "1.0.0";
+
+constexpr const char* BOT_BAKU_1 = "MafiaBakuBlackBot";
+constexpr const char* BOT_BAKU_2 = "MafiaBakuBlack1Bot";
+
+struct FarmAccount {
+    long long uid = 0;
+    std::string name;
+    bool is_main = false;
+    bool online = false;
+    bool is_admin = false;
+    bool bot_ready = false;
+    long long bot_uid = 0;
+    int dollars = -1; // -1 = неизвестно / ошибка
+    int buffs_off = 0;
+};
+
+struct FarmState {
+    bool running = false;
+    long long chat_id = 0;
+    std::string bot_username;
+    int target_dollars = 20;
+    int rounds_done = 0;
+    std::string phase;
+    std::vector<FarmAccount> accounts;
+};
+
+static std::atomic<bool> g_stop_flag{false};
+static std::mutex g_state_mtx;
+static FarmState g_state;
+
+// ── Утилиты ──────────────────────────────────────────────────────────────────
+
+static std::string trim_str(const std::string& s) {
+    auto a = s.find_first_not_of(" \t\n\r");
+    if (a == std::string::npos) return "";
+    auto b = s.find_last_not_of(" \t\n\r");
+    return s.substr(a, b - a + 1);
+}
+
+static bool get_cfg_bool(koto_ctx* ctx, const koto_api* api, const char* key, bool def) {
+    if (!api || !api->cfg_get) return def;
+    char buf[64] = {0};
+    int n = api->cfg_get(ctx, key, buf, sizeof(buf) - 1);
+    if (n <= 0) return def;
+    buf[n] = '\0';
+    return buf[0] == '1' || buf[0] == 't' || buf[0] == 'T' || buf[0] == 'y';
+}
+
+static int get_cfg_int(koto_ctx* ctx, const koto_api* api, const char* key, int def, int lo, int hi) {
+    if (!api || !api->cfg_get) return def;
+    char buf[64] = {0};
+    int n = api->cfg_get(ctx, key, buf, sizeof(buf) - 1);
+    if (n <= 0) return def;
+    buf[n] = '\0';
+    int v = std::atoi(buf);
+    if (v < lo) v = lo;
+    if (v > hi) v = hi;
+    return v;
+}
+
+static void sleep_interruptible(int ms) {
+    int left = ms;
+    while (left > 0 && !g_stop_flag.load()) {
+        int step = std::min(left, 200);
+        std::this_thread::sleep_for(std::chrono::milliseconds(step));
+        left -= step;
+    }
+}
+
+static bool contains_ci_ascii(const std::string& hay, const std::string& needle) {
+    if (needle.empty()) return true;
+    auto it = std::search(
+        hay.begin(), hay.end(),
+        needle.begin(), needle.end(),
+        [](char a, char b) {
+            return std::tolower(static_cast<unsigned char>(a)) ==
+                   std::tolower(static_cast<unsigned char>(b));
+        });
+    return it != hay.end();
+}
+
+static bool contains_str(const std::string& hay, const std::string& needle) {
+    return !needle.empty() && hay.find(needle) != std::string::npos;
+}
+
+static std::vector<FarmAccount> get_online_accounts(koto_ctx* ctx, const koto_api* api, bool include_main) {
+    std::vector<FarmAccount> out;
+    if (!api || !api->get_twins_json) return out;
+    std::vector<char> buf(32768, 0);
+    int n = api->get_twins_json(ctx, buf.data(), static_cast<int>(buf.size()) - 1);
+    if (n <= 0) return out;
+    auto j = json::parse(std::string(buf.data(), static_cast<size_t>(n)), nullptr, false);
+    if (!j.is_array()) return out;
+
+    for (const auto& item : j) {
+        if (!item.is_object()) continue;
+        FarmAccount a;
+        a.uid = item.value("uid", 0LL);
+        a.name = item.value("name", std::string{});
+        a.is_main = item.value("is_main", false);
+        a.online = item.value("online", false);
+        if (a.uid == 0 || !a.online) continue;
+        if (a.is_main && !include_main) continue;
+        if (a.name.empty()) a.name = "UID:" + std::to_string(a.uid);
+        out.push_back(std::move(a));
+    }
+    return out;
+}
+
+// ── TL / Host Service хелперы ────────────────────────────────────────────────
+
+static json tl_invoke(koto_ctx* ctx, const koto_api* api, long long account_id,
+                      const std::string& rpc_method, const json& params) {
+    json req = {
+        {"method", rpc_method},
+        {"params", params},
+        {"account_id", account_id}
+    };
+    std::string raw = koto::services::call(ctx, api, "telegram.tl.invoke.v1", req.dump());
+    auto j = json::parse(raw, nullptr, false);
+    return j.is_object() ? j : json::object();
+}
+
+static long long resolve_bot_for_account(koto_ctx* ctx, const koto_api* api,
+                                         long long account_id, const std::string& bot_user) {
+    json req = {
+        {"target", "@" + bot_user},
+        {"account_id", account_id}
+    };
+    std::string raw = koto::services::call(ctx, api, "telegram.peer.resolve.v1", req.dump());
+    auto j = json::parse(raw, nullptr, false);
+    if (j.is_object() && j.value("ok", false)) {
+        long long cid = j.value("chat_id", 0LL);
+        if (cid > 0) return cid;
+        if (j.contains("peer") && j["peer"].is_object()) {
+            long long pid = j["peer"].value("id", 0LL);
+            if (pid > 0) return pid;
+        }
+    }
+    return 0;
+}
+
+static bool send_text_as(koto_ctx* ctx, const koto_api* api, long long account_id,
+                         long long chat_id, const std::string& text) {
+    json req = {
+        {"chat_id", chat_id},
+        {"text", text},
+        {"no_webpage", true},
+        {"account_id", account_id}
+    };
+    std::string raw = koto::services::call(ctx, api, "telegram.messages.send.v1", req.dump());
+    auto j = json::parse(raw, nullptr, false);
+    return j.is_object() && j.value("ok", false);
+}
+
+static json get_raw_history(koto_ctx* ctx, const koto_api* api, long long account_id,
+                            const json& peer_val, int limit = 6) {
+    json params = {
+        {"peer", peer_val},
+        {"offset_id", 0},
+        {"offset_date", 0},
+        {"add_offset", 0},
+        {"limit", limit},
+        {"max_id", 0},
+        {"min_id", 0},
+        {"hash", 0}
+    };
+    auto res = tl_invoke(ctx, api, account_id, "messages.getHistory", params);
+    if (!res.value("ok", false)) return json::array();
+    if (res.contains("result") && res["result"].is_object() &&
+        res["result"].contains("messages") && res["result"]["messages"].is_array()) {
+        return res["result"]["messages"];
+    }
+    return json::array();
+}
+
+static bool click_callback_as(koto_ctx* ctx, const koto_api* api, long long account_id,
+                              const json& peer_val, int msg_id, const std::string& data_b64) {
+    json params = {
+        {"peer", peer_val},
+        {"msg_id", msg_id},
+        {"data", data_b64}
+    };
+    auto res = tl_invoke(ctx, api, account_id, "messages.getBotCallbackAnswer", params);
+    return res.value("ok", false);
+}
+
+struct InlineBtn {
+    std::string text;
+    std::string callback_data;
+    std::string url;
+};
+
+// Поддержка и Layer 237 (keyboardInlineButton + nested type), и legacy кнопок!
+static std::vector<InlineBtn> extract_buttons(const json& msg) {
+    std::vector<InlineBtn> out;
+    if (!msg.is_object() || !msg.contains("reply_markup") || !msg["reply_markup"].is_object()) {
+        return out;
+    }
+    const auto& rm = msg["reply_markup"];
+    if (!rm.contains("rows") || !rm["rows"].is_array()) return out;
+
+    for (const auto& row : rm["rows"]) {
+        if (!row.is_object() || !row.contains("buttons") || !row["buttons"].is_array()) continue;
+        for (const auto& b : row["buttons"]) {
+            if (!b.is_object()) continue;
+            InlineBtn ib;
+            ib.text = b.value("text", std::string{});
+            // Layer 237: b["type"] = {"_": "keyboardButtonTypeCallback", "data": "..."} или {"_": "keyboardButtonTypeUrl", "url": "..."}
+            if (b.contains("type") && b["type"].is_object()) {
+                const auto& bt = b["type"];
+                if (bt.contains("data") && bt["data"].is_string()) ib.callback_data = bt["data"].get<std::string>();
+                if (bt.contains("url") && bt["url"].is_string()) ib.url = bt["url"].get<std::string>();
+            }
+            // Legacy fallback
+            if (ib.callback_data.empty() && b.contains("data") && b["data"].is_string()) {
+                ib.callback_data = b["data"].get<std::string>();
+            }
+            if (ib.url.empty() && b.contains("url") && b["url"].is_string()) {
+                ib.url = b["url"].get<std::string>();
+            }
+            out.push_back(std::move(ib));
+        }
+    }
+    return out;
+}
+
+static int latest_msg_id(const json& msgs) {
+    int mx = 0;
+    if (!msgs.is_array()) return 0;
+    for (const auto& m : msgs) {
+        if (m.is_object()) {
+            int id = m.value("id", 0);
+            if (id > mx) mx = id;
+        }
+    }
+    return mx;
+}
+
+static bool is_incoming_bot_msg(const json& m) {
+    if (!m.is_object()) return false;
+    if (m.value("out", false)) return false;
+    return m.value("_", "") == "message";
+}
+
+// Парсим «💵 Доллар: 123» или «Доллар: 123» / «Dollar: 123»
+static int parse_dollars(const std::string& text) {
+    const char* keys[] = {"Доллар:", "доллар:", "Dollar:", "dollar:"};
+    for (const char* k : keys) {
+        auto pos = text.find(k);
+        if (pos == std::string::npos) continue;
+        pos += std::strlen(k);
+        while (pos < text.size() && (text[pos] == ' ' || text[pos] == '\t')) ++pos;
+        if (pos < text.size() && std::isdigit(static_cast<unsigned char>(text[pos]))) {
+            int val = 0;
+            while (pos < text.size() && std::isdigit(static_cast<unsigned char>(text[pos]))) {
+                val = val * 10 + (text[pos] - '0');
+                ++pos;
+            }
+            return val;
+        }
+    }
+    return -1;
+}
+
+static bool is_role_message(const std::string& text) {
+    return contains_str(text, "Твоя роль") || contains_str(text, "твоя роль") ||
+           contains_ci_ascii(text, "Your role");
+}
+
+static bool is_don_role(const std::string& text) {
+    if (!is_role_message(text)) return false;
+    return contains_str(text, "Дон") || contains_str(text, "дон") || contains_ci_ascii(text, "Don");
+}
+
+static bool is_joined_message(const std::string& text) {
+    return contains_str(text, "присоединился к игре") ||
+           contains_str(text, "присоединилась к игре") ||
+           contains_str(text, "уже в игре") ||
+           contains_ci_ascii(text, "joined the game");
+}
+
+static std::string extract_start_payload(const std::string& url) {
+    auto pos = url.find("start=");
+    if (pos == std::string::npos) return "";
+    pos += 6;
+    auto end = url.find_first_of("&# \t\r\n", pos);
+    return end == std::string::npos ? url.substr(pos) : url.substr(pos, end - pos);
+}
+
+static std::unordered_set<long long> get_chat_admin_uids(koto_ctx* ctx, const koto_api* api, long long chat_id) {
+    std::unordered_set<long long> admins;
+    json req = {{"chat_id", chat_id}};
+    std::string raw = koto::services::call(ctx, api, "telegram.chat.admins.v1", req.dump());
+    auto j = json::parse(raw, nullptr, false);
+    if (!j.is_object() || !j.value("ok", false)) return admins;
+    const char* arr_keys[] = {"admins", "participants", "users"};
+    for (const char* k : arr_keys) {
+        if (j.contains(k) && j[k].is_array()) {
+            for (const auto& it : j[k]) {
+                if (!it.is_object()) continue;
+                long long uid = it.value("user_id", it.value("id", 0LL));
+                if (uid > 0) admins.insert(uid);
+            }
+        }
+    }
+    return admins;
+}
+
+// ── Подготовка одного аккаунта: язык -> /profile -> баланс -> выключить 🟢 ON ─
+
+static void prepare_account(koto_ctx* ctx, const koto_api* api, FarmAccount& acc,
+                            const std::string& bot_user, bool disable_buffs) {
+    if (g_stop_flag.load()) return;
+
+    acc.bot_uid = resolve_bot_for_account(ctx, api, acc.uid, bot_user);
+    if (acc.bot_uid <= 0) {
+        acc.bot_ready = false;
+        acc.dollars = -1;
+        return;
+    }
+
+    json bot_peer = "@" + bot_user;
+    auto hist = get_raw_history(ctx, api, acc.uid, bot_peer, 5);
+    bool empty_dialog = !hist.is_array() || hist.empty();
+
+    if (empty_dialog) {
+        send_text_as(ctx, api, acc.uid, acc.bot_uid, "/start");
+        sleep_interruptible(1800);
+        hist = get_raw_history(ctx, api, acc.uid, bot_peer, 5);
+    }
+
+    int profile_msg_id = 0;
+    int last_bot_id = 0;
+
+    // До 6 попыток: обрабатываем и первый «Выберите язык», и баг бота со вторым «Выберите язык» после /profile!
+    for (int attempt = 0; attempt < 6 && !g_stop_flag.load(); ++attempt) {
+        // Ищем самое свежее входящее сообщение от бота
+        json latest_bot;
+        for (const auto& m : hist) {
+            if (!is_incoming_bot_msg(m)) continue;
+            int id = m.value("id", 0);
+            if (id > latest_bot.value("id", 0)) latest_bot = m;
+        }
+
+        if (latest_bot.is_object()) {
+            int mid = latest_bot.value("id", 0);
+            std::string txt = latest_bot.value("message", std::string{});
+            auto btns = extract_buttons(latest_bot);
+
+            // 1. Если бот просит выбрать язык — жмём «Русский»!
+            std::string ru_data;
+            for (const auto& b : btns) {
+                if (contains_str(b.text, "Русский") && !b.callback_data.empty()) {
+                    ru_data = b.callback_data;
+                    break;
+                }
+            }
+            if (!ru_data.empty()) {
+                click_callback_as(ctx, api, acc.uid, bot_peer, mid, ru_data);
+                sleep_interruptible(1500);
+                // После выбора языка шлём /profile
+                send_text_as(ctx, api, acc.uid, acc.bot_uid, "/profile");
+                sleep_interruptible(2000);
+                hist = get_raw_history(ctx, api, acc.uid, bot_peer, 5);
+                continue;
+            }
+
+            // 2. Если это уже профиль (свежий или из текущего ответа после /profile)
+            int parsed = parse_dollars(txt);
+            if (parsed >= 0 && (attempt > 0 || mid > last_bot_id)) {
+                acc.dollars = parsed;
+                acc.bot_ready = true;
+                profile_msg_id = mid;
+                break;
+            }
+            last_bot_id = mid;
+        }
+
+        // Шлём /profile и ждём ответа
+        send_text_as(ctx, api, acc.uid, acc.bot_uid, "/profile");
+        sleep_interruptible(2000);
+        hist = get_raw_history(ctx, api, acc.uid, bot_peer, 5);
+    }
+
+    // Отключаем все зелёные баффы (кнопки с «🟢» и «ON»)
+    if (acc.bot_ready && disable_buffs && profile_msg_id > 0 && !g_stop_flag.load()) {
+        for (int pass = 0; pass < 7 && !g_stop_flag.load(); ++pass) {
+            hist = get_raw_history(ctx, api, acc.uid, bot_peer, 5);
+            json prof_msg;
+            for (const auto& m : hist) {
+                if (m.is_object() && m.value("id", 0) == profile_msg_id) {
+                    prof_msg = m;
+                    break;
+                }
+            }
+            if (!prof_msg.is_object()) break;
+
+            auto btns = extract_buttons(prof_msg);
+            std::string green_data;
+            for (const auto& b : btns) {
+                if (!b.callback_data.empty() &&
+                    contains_str(b.text, "ON") &&
+                    (contains_str(b.text, "🟢") || contains_str(b.text, "- ON"))) {
+                    green_data = b.callback_data;
+                    break;
+                }
+            }
+            if (green_data.empty()) break; // Все баффы уже выключены!
+            click_callback_as(ctx, api, acc.uid, bot_peer, profile_msg_id, green_data);
+            acc.buffs_off++;
+            sleep_interruptible(550);
+        }
+    }
+}
+
+// ── Форматирование статуса ───────────────────────────────────────────────────
+
+static std::string build_status_text(const FarmState& st) {
+    std::ostringstream oss;
+    oss << "🎲 <b>BakuFarm</b> (@" << st.bot_username << ")\n";
+    oss << "📌 Статус: <b>" << st.phase << "</b>\n";
+    oss << "🎯 Цель: <b>" << st.target_dollars << "$</b> | Раундов: <b>" << st.rounds_done << "</b>\n\n";
+
+    int done_cnt = 0, need_cnt = 0;
+    for (const auto& a : st.accounts) {
+        if (a.dollars >= st.target_dollars) {
+            done_cnt++;
+            oss << "✅ ";
+        } else if (a.dollars >= 0) {
+            need_cnt++;
+            oss << "⏳ ";
+        } else {
+            oss << "⚠️ ";
+        }
+        oss << a.name;
+        if (a.is_main) oss << " [основа]";
+        if (a.is_admin) oss << " 👑";
+        oss << " — ";
+        if (a.dollars >= 0) oss << "<b>" << a.dollars << "$</b>";
+        else oss << "нет ответа";
+        if (a.buffs_off > 0) oss << " (баффы -" << a.buffs_off << ")";
+        oss << "\n";
+    }
+    oss << "\n📊 Готово: " << done_cnt << " | В очереди: " << need_cnt;
+    if (st.running) oss << "\n⏹ Остановить: <code>.stopbakufarm</code>";
+    return oss.str();
+}
+
+static void edit_progress(koto_ctx* ctx, const koto_api* api, long long chat_id, int msg_id) {
+    std::string html;
+    {
+        std::lock_guard<std::mutex> lk(g_state_mtx);
+        html = build_status_text(g_state);
+    }
+    if (msg_id > 0) {
+        json req = {
+            {"chat_id", chat_id},
+            {"msg_id", msg_id},
+            {"text", html},
+            {"parse_mode", "html"},
+            {"no_webpage", true}
+        };
+        koto::services::call(ctx, api, "telegram.messages.edit.v1", req.dump());
+    }
+}
+
+static void set_phase(const std::string& p) {
+    std::lock_guard<std::mutex> lk(g_state_mtx);
+    g_state.phase = p;
+}
+
+// ── Основная команда .bakufarm [1|2] [цель_$] | check [1|2] ──────────────────
+
+static void cmd_bakufarm(koto_ctx* ctx, const koto_api* api) {
+    if (!api->check_permission(ctx, KOTO_LEVEL_OWNER)) return;
+
+    if (!koto::services::available(ctx, api, 122)) {
+        api->c_reset(ctx);
+        api->c_text(ctx, "❌ Нужен KoteLoader v0.4.25+ (Host 122).");
+        api->c_edit(ctx, KOTO_NO_LINK_PREVIEW);
+        return;
+    }
+
+    {
+        std::lock_guard<std::mutex> lk(g_state_mtx);
+        if (g_state.running) {
+            api->c_reset(ctx);
+            api->c_text(ctx, "⚠️ Автофарм уже запущен! Остановить: .stopbakufarm");
+            api->c_edit(ctx, KOTO_NO_LINK_PREVIEW);
+            return;
+        }
+    }
+
+    long long chat_id = api->chat_id ? api->chat_id(ctx) : 0;
+    int status_msg_id = static_cast<int>(api->msg_id ? api->msg_id(ctx) : 0);
+    if (chat_id >= 0) {
+        api->c_reset(ctx);
+        api->c_text(ctx, "❌ Запускай .bakufarm в группе, где добавлен бот Mafia Baku!");
+        api->c_edit(ctx, KOTO_NO_LINK_PREVIEW);
+        return;
+    }
+
+    // Парсим аргументы: .bakufarm [1|2] [target] или .bakufarm check [1|2]
+    const char* raw_args = api->cmd_args ? api->cmd_args(ctx) : nullptr;
+    std::string args_str = raw_args ? trim_str(raw_args) : "";
+    bool check_only = false;
+    int bot_num = 1;
+    int target_dollars = get_cfg_int(ctx, api, "target_dollars", 20, 10, 10000);
+
+    {
+        std::istringstream iss(args_str);
+        std::string tok;
+        bool bot_set = false;
+        while (iss >> tok) {
+            if (contains_ci_ascii(tok, "check") || contains_ci_ascii(tok, "scan") || tok == "чек") {
+                check_only = true;
+            } else if (!bot_set && (tok == "1" || tok == "2")) {
+                bot_num = std::atoi(tok.c_str());
+                bot_set = true;
+            } else if (contains_ci_ascii(tok, "black1")) {
+                bot_num = 2;
+                bot_set = true;
+            } else if (std::all_of(tok.begin(), tok.end(), [](unsigned char c) { return std::isdigit(c); })) {
+                int v = std::atoi(tok.c_str());
+                if (v >= 10) target_dollars = v;
+            }
+        }
+    }
+
+    std::string bot_user = (bot_num == 2) ? BOT_BAKU_2 : BOT_BAKU_1;
+    bool include_main = get_cfg_bool(ctx, api, "include_main", true);
+    bool disable_buffs = get_cfg_bool(ctx, api, "disable_buffs", true);
+    int cmd_delay_ms = get_cfg_int(ctx, api, "cmd_delay_ms", 3300, 1000, 15000);
+    int round_delay_sec = get_cfg_int(ctx, api, "round_delay_sec", 5, 3, 60);
+
+    auto accounts = get_online_accounts(ctx, api, include_main);
+    if (!check_only && accounts.size() < 4) {
+        api->c_reset(ctx);
+        std::string msg = "❌ Нужно минимум 4 онлайн-аккаунта (основа + твинки), сейчас онлайн: " + std::to_string(accounts.size());
+        api->c_text(ctx, msg.c_str());
+        api->c_edit(ctx, KOTO_NO_LINK_PREVIEW);
+        return;
+    }
+    if (accounts.empty()) {
+        api->c_reset(ctx);
+        api->c_text(ctx, "❌ Нет онлайн-аккаунтов.");
+        api->c_edit(ctx, KOTO_NO_LINK_PREVIEW);
+        return;
+    }
+
+    // Проверяем, кто из наших аккаунтов админ в этом чате
+    auto admin_uids = get_chat_admin_uids(ctx, api, chat_id);
+    long long admin_uid = 0;
+    for (auto& a : accounts) {
+        if (admin_uids.count(a.uid)) {
+            a.is_admin = true;
+            if (admin_uid == 0) admin_uid = a.uid;
+        }
+    }
+
+    g_stop_flag.store(false);
+    {
+        std::lock_guard<std::mutex> lk(g_state_mtx);
+        g_state.running = true;
+        g_state.chat_id = chat_id;
+        g_state.bot_username = bot_user;
+        g_state.target_dollars = target_dollars;
+        g_state.rounds_done = 0;
+        g_state.phase = "Проверка профилей и отключение баффов...";
+        g_state.accounts = accounts;
+    }
+    edit_progress(ctx, api, chat_id, status_msg_id);
+
+    // ── ЭТАП 1: Проходим по всем аккаунтам — язык, /profile, баланс, баффы ──
+    for (size_t i = 0; i < accounts.size() && !g_stop_flag.load(); ++i) {
+        set_phase("Проверка [" + std::to_string(i + 1) + "/" + std::to_string(accounts.size()) + "] " + accounts[i].name + "...");
+        edit_progress(ctx, api, chat_id, status_msg_id);
+
+        prepare_account(ctx, api, accounts[i], bot_user, disable_buffs);
+
+        {
+            std::lock_guard<std::mutex> lk(g_state_mtx);
+            g_state.accounts = accounts;
+        }
+        edit_progress(ctx, api, chat_id, status_msg_id);
+    }
+
+    if (check_only || g_stop_flag.load()) {
+        {
+            std::lock_guard<std::mutex> lk(g_state_mtx);
+            g_state.running = false;
+            g_state.phase = g_stop_flag.load() ? "Остановлено пользователем" : "Проверка завершена";
+            g_state.accounts = accounts;
+        }
+        edit_progress(ctx, api, chat_id, status_msg_id);
+        return;
+    }
+
+    // Проверяем, сколько аккаунтов готовы к игре
+    std::vector<size_t> ready_indices;
+    for (size_t i = 0; i < accounts.size(); ++i) {
+        if (accounts[i].bot_ready && accounts[i].dollars >= 0) ready_indices.push_back(i);
+    }
+    if (ready_indices.size() < 4) {
+        {
+            std::lock_guard<std::mutex> lk(g_state_mtx);
+            g_state.running = false;
+            g_state.phase = "Ошибка: готовых аккаунтов < 4 (" + std::to_string(ready_indices.size()) + ")";
+            g_state.accounts = accounts;
+        }
+        edit_progress(ctx, api, chat_id, status_msg_id);
+        return;
+    }
+
+    // ── ЭТАП 2: Основной цикл раундов фарма ──────────────────────────────────
+    long long main_reader_uid = accounts[0].uid;
+    json bot_peer = "@" + bot_user;
+
+    while (!g_stop_flag.load()) {
+        // Собираем очередь тех, у кого < target_dollars
+        std::vector<size_t> needy, helpers;
+        for (size_t idx : ready_indices) {
+            if (accounts[idx].dollars < target_dollars) needy.push_back(idx);
+            else helpers.push_back(idx);
+        }
+        if (needy.empty()) break; // Все нафармлены!
+
+        // Сортируем needy по возрастанию баланса (сначала у кого 0$, потом 10$)
+        std::sort(needy.begin(), needy.end(), [&](size_t a, size_t b) {
+            return accounts[a].dollars < accounts[b].dollars;
+        });
+
+        // Формируем четвёрку на этот раунд
+        std::vector<size_t> squad;
+        for (size_t idx : needy) {
+            if (squad.size() < 4) squad.push_back(idx);
+        }
+        for (size_t idx : helpers) {
+            if (squad.size() < 4) squad.push_back(idx);
+        }
+        if (squad.size() < 4) break;
+
+        int round_num = 0;
+        {
+            std::lock_guard<std::mutex> lk(g_state_mtx);
+            round_num = g_state.rounds_done + 1;
+            g_state.phase = "Раунд #" + std::to_string(round_num) + ": запуск /game@" + bot_user + "...";
+        }
+        edit_progress(ctx, api, chat_id, status_msg_id);
+
+        // Запоминаем последние msg_id ДО начала раунда (чтобы не ловить старые сообщения!)
+        int pre_chat_id = latest_msg_id(get_raw_history(ctx, api, main_reader_uid, chat_id, 5));
+        std::unordered_map<long long, int> pre_join_dm_id;
+        for (size_t idx : squad) {
+            pre_join_dm_id[accounts[idx].uid] = latest_msg_id(get_raw_history(ctx, api, accounts[idx].uid, bot_peer, 3));
+        }
+
+        // Отправляем /game@Bot в чат
+        long long starter_uid = (admin_uid != 0) ? admin_uid : accounts[squad[0]].uid;
+        send_text_as(ctx, api, starter_uid, chat_id, "/game@" + bot_user);
+
+        // Ждём сообщение «Ведётся набор в игру» с кнопкой ?start=... (до 20 сек)
+        std::string start_payload;
+        for (int t = 0; t < 20 && !g_stop_flag.load(); ++t) {
+            sleep_interruptible(1000);
+            auto chat_msgs = get_raw_history(ctx, api, main_reader_uid, chat_id, 8);
+            for (const auto& m : chat_msgs) {
+                if (!m.is_object() || m.value("id", 0) <= pre_chat_id) continue;
+                auto btns = extract_buttons(m);
+                for (const auto& b : btns) {
+                    if (!b.url.empty() && contains_ci_ascii(b.url, bot_user) && b.url.find("start=") != std::string::npos) {
+                        start_payload = extract_start_payload(b.url);
+                        break;
+                    }
+                }
+                if (!start_payload.empty()) break;
+            }
+            if (!start_payload.empty()) break;
+        }
+
+        if (g_stop_flag.load()) break;
+        if (start_payload.empty()) {
+            set_phase("Раунд #" + std::to_string(round_num) + ": бот не ответил на /game, повтор через 5с...");
+            edit_progress(ctx, api, chat_id, status_msg_id);
+            sleep_interruptible(5000);
+            continue;
+        }
+
+        // Заводим всех 4 игроков через /start <payload> в ЛС бота
+        set_phase("Раунд #" + std::to_string(round_num) + ": вход 4 аккаунтов в игру...");
+        edit_progress(ctx, api, chat_id, status_msg_id);
+
+        for (size_t idx : squad) {
+            if (g_stop_flag.load()) break;
+            send_text_as(ctx, api, accounts[idx].uid, accounts[idx].bot_uid, "/start " + start_payload);
+            sleep_interruptible(450);
+        }
+        if (g_stop_flag.load()) break;
+
+        // Ждём подтверждения входа («Ты присоединился к игре!») и фиксируем pre_start_dm_id
+        std::unordered_map<long long, int> pre_start_dm_id = pre_join_dm_id;
+        std::unordered_set<long long> joined;
+        for (int t = 0; t < 15 && joined.size() < squad.size() && !g_stop_flag.load(); ++t) {
+            sleep_interruptible(1000);
+            for (size_t idx : squad) {
+                long long uid = accounts[idx].uid;
+                if (joined.count(uid)) continue;
+                auto dm = get_raw_history(ctx, api, uid, bot_peer, 5);
+                for (const auto& m : dm) {
+                    if (!is_incoming_bot_msg(m)) continue;
+                    int mid = m.value("id", 0);
+                    if (mid <= pre_join_dm_id[uid]) continue;
+                    std::string txt = m.value("message", std::string{});
+                    if (is_joined_message(txt)) {
+                        joined.insert(uid);
+                        if (mid > pre_start_dm_id[uid]) pre_start_dm_id[uid] = mid;
+                    }
+                }
+            }
+        }
+        if (g_stop_flag.load()) break;
+
+        // Выдерживаем кулдаун 3+ сек перед /start@Bot
+        sleep_interruptible(cmd_delay_ms);
+        if (g_stop_flag.load()) break;
+
+        // Запускаем игру (/start@Bot если есть админ, иначе просим в чат)
+        if (admin_uid != 0) {
+            set_phase("Раунд #" + std::to_string(round_num) + ": старт игры (/start@" + bot_user + ")...");
+            edit_progress(ctx, api, chat_id, status_msg_id);
+            send_text_as(ctx, api, admin_uid, chat_id, "/start@" + bot_user);
+        } else {
+            set_phase("Раунд #" + std::to_string(round_num) + ": ждём, пока админ напишет /start@" + bot_user + "...");
+            edit_progress(ctx, api, chat_id, status_msg_id);
+            send_text_as(ctx, api, main_reader_uid, chat_id,
+                         "⏳ Все 4 аккаунта зашли! Админ, напишите /start@" + bot_user + " чтобы начать раунд.");
+        }
+
+        // Ждём НОВЫЕ сообщения с ролями («Твоя роль - ...») строго после pre_start_dm_id!
+        long long don_uid = 0;
+        std::unordered_set<long long> got_role;
+        int role_wait_sec = (admin_uid != 0) ? 25 : 90;
+        for (int t = 0; t < role_wait_sec && !g_stop_flag.load(); ++t) {
+            sleep_interruptible(1000);
+            for (size_t idx : squad) {
+                long long uid = accounts[idx].uid;
+                if (got_role.count(uid)) continue;
+                auto dm = get_raw_history(ctx, api, uid, bot_peer, 5);
+                for (const auto& m : dm) {
+                    if (!is_incoming_bot_msg(m)) continue;
+                    int mid = m.value("id", 0);
+                    if (mid <= pre_start_dm_id[uid]) continue;
+                    std::string txt = m.value("message", std::string{});
+                    if (is_role_message(txt)) {
+                        got_role.insert(uid);
+                        if (is_don_role(txt)) don_uid = uid;
+                        break;
+                    }
+                }
+            }
+            if (don_uid != 0 || got_role.size() >= squad.size()) break;
+        }
+
+        if (g_stop_flag.load()) break;
+
+        if (don_uid == 0) {
+            set_phase("Раунд #" + std::to_string(round_num) + ": роль Дона не найдена, повтор через 5с...");
+            edit_progress(ctx, api, chat_id, status_msg_id);
+            sleep_interruptible(round_delay_sec * 1000);
+            continue;
+        }
+
+        // Определяем, кто ливает (/leave@Bot в ЧАТ):
+        // • Если Дон без денег (< target), а среди остальных 3 мирных НИКТО не нуждается в деньгах — выходят мирные (выигрывает Дон, +10$).
+        // • Иначе (у мирных есть нуждающиеся, или Дон уже с деньгами) — выходит Дон (выигрывают 3 мирных, по +10$).
+        size_t don_idx = squad[0];
+        int peaceful_needy = 0;
+        std::vector<size_t> peaceful_squad;
+        for (size_t idx : squad) {
+            if (accounts[idx].uid == don_uid) {
+                don_idx = idx;
+            } else {
+                peaceful_squad.push_back(idx);
+                if (accounts[idx].dollars < target_dollars) peaceful_needy++;
+            }
+        }
+        bool don_needs = accounts[don_idx].dollars < target_dollars;
+
+        // Соблюдаем 3с кулдаун после /start перед /leave
+        sleep_interruptible(cmd_delay_ms);
+        if (g_stop_flag.load()) break;
+
+        if (don_needs && peaceful_needy == 0) {
+            set_phase("Раунд #" + std::to_string(round_num) + ": Дон (" + accounts[don_idx].name + ") фармит — выходят мирные!");
+            edit_progress(ctx, api, chat_id, status_msg_id);
+            for (size_t pi = 0; pi < peaceful_squad.size() && !g_stop_flag.load(); ++pi) {
+                send_text_as(ctx, api, accounts[peaceful_squad[pi]].uid, chat_id, "/leave@" + bot_user);
+                if (pi + 1 < peaceful_squad.size()) sleep_interruptible(1500);
+            }
+            accounts[don_idx].dollars += 10;
+        } else {
+            set_phase("Раунд #" + std::to_string(round_num) + ": ливает Дон (" + accounts[don_idx].name + ") — мирные +10$!");
+            edit_progress(ctx, api, chat_id, status_msg_id);
+            send_text_as(ctx, api, don_uid, chat_id, "/leave@" + bot_user);
+            for (size_t pidx : peaceful_squad) {
+                accounts[pidx].dollars += 10;
+            }
+        }
+
+        {
+            std::lock_guard<std::mutex> lk(g_state_mtx);
+            g_state.rounds_done++;
+            g_state.accounts = accounts;
+            g_state.phase = "Раунд #" + std::to_string(g_state.rounds_done) + " завершён, пауза " + std::to_string(round_delay_sec) + "с...";
+        }
+        edit_progress(ctx, api, chat_id, status_msg_id);
+        sleep_interruptible(round_delay_sec * 1000);
+    }
+
+    // Финал
+    {
+        std::lock_guard<std::mutex> lk(g_state_mtx);
+        g_state.running = false;
+        g_state.accounts = accounts;
+        g_state.phase = g_stop_flag.load() ? "Остановлено пользователем ⏹" : "Все аккаунты достигли цели! 🎉";
+    }
+    edit_progress(ctx, api, chat_id, status_msg_id);
+}
+
+static void cmd_stopbakufarm(koto_ctx* ctx, const koto_api* api) {
+    if (!api->check_permission(ctx, KOTO_LEVEL_OWNER)) return;
+    g_stop_flag.store(true);
+    api->c_reset(ctx);
+    api->c_text(ctx, "⏹ Сигнал остановки BakuFarm отправлен.");
+    if (api->is_outgoing && api->is_outgoing(ctx)) api->c_edit(ctx, KOTO_NO_LINK_PREVIEW);
+    else api->c_reply(ctx, KOTO_NO_LINK_PREVIEW);
+}
+
+static void cmd_bakufarmstat(koto_ctx* ctx, const koto_api* api) {
+    if (!api->check_permission(ctx, KOTO_LEVEL_OWNER)) return;
+    std::string html;
+    {
+        std::lock_guard<std::mutex> lk(g_state_mtx);
+        if (g_state.accounts.empty()) {
+            html = "ℹ️ BakuFarm ещё не запускался в этой сессии.";
+        } else {
+            html = build_status_text(g_state);
+        }
+    }
+    long long cid = api->chat_id ? api->chat_id(ctx) : 0;
+    int mid = static_cast<int>(api->msg_id ? api->msg_id(ctx) : 0);
+    if (api->is_outgoing && api->is_outgoing(ctx) && mid > 0) {
+        json req = {{"chat_id", cid}, {"msg_id", mid}, {"text", html}, {"parse_mode", "html"}, {"no_webpage", true}};
+        koto::services::call(ctx, api, "telegram.messages.edit.v1", req.dump());
+    } else {
+        json req = {{"chat_id", cid}, {"text", html}, {"parse_mode", "html"}, {"no_webpage", true}};
+        koto::services::call(ctx, api, "telegram.messages.send.v1", req.dump());
+    }
+}
+
+static const koto_setting_field SETTINGS[] = {
+    {
+        "target_dollars",
+        "[ru] Целевой баланс долларов на каждый аккаунт (по умолчанию 20) [en] Target dollar balance per account (default 20)",
+        KOTO_FIELD_INT,
+        "20",
+        nullptr
+    },
+    {
+        "include_main",
+        "[ru] Участвовать основой вместе с твинками (1 = да, 0 = только твинки) [en] Include main account along with twins (1 = yes, 0 = twins only)",
+        KOTO_FIELD_BOOL,
+        "1",
+        nullptr
+    },
+    {
+        "disable_buffs",
+        "[ru] Автоматически отключать зелёные баффы (🟢 ON) в /profile [en] Automatically disable green buffs (🟢 ON) in /profile",
+        KOTO_FIELD_BOOL,
+        "1",
+        nullptr
+    },
+    {
+        "cmd_delay_ms",
+        "[ru] Пауза перед командами боту в мс (по умолчанию 3300 из-за 3с кд бота) [en] Delay between bot commands in ms (default 3300)",
+        KOTO_FIELD_INT,
+        "3300",
+        nullptr
+    },
+    {
+        "round_delay_sec",
+        "[ru] Пауза между раундами после /leave в секундах (по умолчанию 5) [en] Delay between rounds after /leave in seconds (default 5)",
+        KOTO_FIELD_INT,
+        "5",
+        nullptr
+    }
+};
+
+static const koto_command COMMANDS[] = {
+    {"bakufarm",     &cmd_bakufarm,     KOTO_LEVEL_OWNER, "[ru] Автофарм долларов в Mafia Baku 1/2 через твинков (.bakufarm [1|2] [цель_$] | check [1|2]) [en] Auto-farm dollars in Mafia Baku 1/2 with twins", "[1|2] [цель_$]"},
+    {"bfarm",        &cmd_bakufarm,     KOTO_LEVEL_OWNER, "[ru] Алиас для .bakufarm [en] Alias for .bakufarm", "[1|2] [цель_$]"},
+    {"stopbakufarm", &cmd_stopbakufarm, KOTO_LEVEL_OWNER, "[ru] Остановить автофарм BakuFarm [en] Stop BakuFarm", nullptr},
+    {"bakufarmstop", &cmd_stopbakufarm, KOTO_LEVEL_OWNER, "[ru] Алиас для .stopbakufarm [en] Alias for .stopbakufarm", nullptr},
+    {"bfarmstop",    &cmd_stopbakufarm, KOTO_LEVEL_OWNER, "[ru] Алиас для .stopbakufarm [en] Alias for .stopbakufarm", nullptr},
+    {"bakufarmstat", &cmd_bakufarmstat, KOTO_LEVEL_OWNER, "[ru] Показать статус и балансы BakuFarm [en] Show BakuFarm status and balances", nullptr},
+    {"bfarmstat",    &cmd_bakufarmstat, KOTO_LEVEL_OWNER, "[ru] Алиас для .bakufarmstat [en] Alias for .bakufarmstat", nullptr}
+};
+
+static const koto_module MODULE = {
+    KOTO_MODULE_ABI,
+    MODULE_NAME,
+    "[ru] Автофарм долларов в Mafia Baku Black 1 & 2 (@MafiaBakuBlackBot / @MafiaBakuBlack1Bot) через твинков: авто-настройка языка, отключение баффов, очередь фарма, умный /leave Дона или мирных. [en] Mafia Baku Black 1 & 2 auto-farm with twins.",
+    MODULE_VERSION,
+    122,
+    KOTO_MOD_NO_TWIN,
+    COMMANDS,
+    static_cast<int>(sizeof(COMMANDS) / sizeof(COMMANDS[0])),
+    nullptr,
+    0,
+    nullptr,
+    SETTINGS,
+    static_cast<int>(sizeof(SETTINGS) / sizeof(SETTINGS[0])),
+    "https://github.com/AresUser1/KoteModules/blob/main/src/bakufarm.cpp"
+};
+
+} // namespace
+
+extern "C" __attribute__((visibility("default"))) const koto_module* koto_module_register(void) {
+    return &MODULE;
+}
