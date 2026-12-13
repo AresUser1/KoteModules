@@ -48,7 +48,7 @@ namespace {
 using json = nlohmann::json;
 
 constexpr const char* MODULE_NAME    = "bakufarm";
-constexpr const char* MODULE_VERSION = "1.2.0";
+constexpr const char* MODULE_VERSION = "1.3.0";
 
 constexpr const char* BOT_BAKU_1 = "MafiaBakuBlackBot";
 constexpr const char* BOT_BAKU_2 = "MafiaBakuBlack1Bot";
@@ -65,6 +65,7 @@ struct FarmAccount {
     bool is_main = false;
     bool online = false;
     bool is_admin = false;
+    bool in_chat = true;
     bool bot_ready = false;
     long long bot_uid = 0;
     int dollars = -1; // -1 = неизвестно / ошибка
@@ -212,7 +213,7 @@ static bool send_text_as(koto_ctx* ctx, const koto_api* api, long long account_i
 }
 
 static json get_raw_history(koto_ctx* ctx, const koto_api* api, long long account_id,
-                            const json& peer_val, int limit = 6) {
+                            const json& peer_val, int limit = 2, std::string* out_err = nullptr) {
     json params = {
         {"peer", peer_val},
         {"offset_id", 0},
@@ -225,14 +226,35 @@ static json get_raw_history(koto_ctx* ctx, const koto_api* api, long long accoun
     };
     auto res = tl_invoke(ctx, api, account_id, "messages.getHistory", params);
     if (!res.value("ok", false)) {
-        bf_log(ctx, api, 2, "getHistory fail uid=" + std::to_string(account_id) + " err=" + res.value("error", std::string("unknown")));
+        std::string err = res.value("error", std::string("unknown"));
+        if (limit > 1 && (err.find("too_large") != std::string::npos || err.find("invalid_host_response") != std::string::npos)) {
+            return get_raw_history(ctx, api, account_id, peer_val, 1, out_err);
+        }
+        if (out_err) *out_err = err;
+        bf_log(ctx, api, 2, "getHistory fail uid=" + std::to_string(account_id) + " err=" + err);
         return json::array();
     }
     if (res.contains("result") && res["result"].is_object() &&
         res["result"].contains("messages") && res["result"]["messages"].is_array()) {
         return res["result"]["messages"];
     }
+    if (out_err) *out_err = "no_messages_field";
     return json::array();
+}
+
+static bool check_account_in_chat(koto_ctx* ctx, const koto_api* api, long long account_id, long long chat_id) {
+    json params = {
+        {"peer", chat_id},
+        {"offset_id", 0},
+        {"offset_date", 0},
+        {"add_offset", 0},
+        {"limit", 1},
+        {"max_id", 0},
+        {"min_id", 0},
+        {"hash", 0}
+    };
+    auto res = tl_invoke(ctx, api, account_id, "messages.getHistory", params);
+    return res.value("ok", false);
 }
 
 static bool click_callback_as(koto_ctx* ctx, const koto_api* api, long long account_id,
@@ -433,7 +455,9 @@ static std::string build_status_text(const FarmState& st) {
 
     int done_cnt = 0, need_cnt = 0;
     for (const auto& a : st.accounts) {
-        if (a.dollars >= st.target_dollars) {
+        if (!a.in_chat) {
+            oss << "🚫 ";
+        } else if (a.dollars >= st.target_dollars) {
             done_cnt++;
             oss << "✅ ";
         } else if (a.dollars >= 0) {
@@ -446,7 +470,8 @@ static std::string build_status_text(const FarmState& st) {
         if (a.is_main) oss << " [основа]";
         if (a.is_admin) oss << " 👑";
         oss << " — ";
-        if (a.dollars >= 0) oss << "<b>" << a.dollars << "$</b>";
+        if (!a.in_chat) oss << "не в группе";
+        else if (a.dollars >= 0) oss << "<b>" << a.dollars << "$</b>";
         else if (!a.last_err.empty()) oss << "<code>" << a.last_err << "</code>";
         else oss << "нет ответа";
         if (a.buffs_off > 0) oss << " (баффы -" << a.buffs_off << ")";
@@ -511,6 +536,7 @@ static void prepare_all_accounts_sync(koto_ctx* ctx, const koto_api* api,
 
     bool any_started = false;
     for (size_t i = 0; i < N && !g_stop_flag.load(); ++i) {
+        if (!accounts[i].in_chat) continue;
         accounts[i].bot_uid = resolve_bot_for_account(ctx, api, accounts[i].uid, bot_user);
         if (accounts[i].bot_uid <= 0) {
             accounts[i].last_err = "resolve_bot_fail";
@@ -518,8 +544,11 @@ static void prepare_all_accounts_sync(koto_ctx* ctx, const koto_api* api,
             continue;
         }
 
-        auto hist = get_raw_history(ctx, api, accounts[i].uid, accounts[i].bot_uid, 5);
-        if (!hist.is_array() || hist.empty()) {
+        std::string herr;
+        auto hist = get_raw_history(ctx, api, accounts[i].uid, accounts[i].bot_uid, 2, &herr);
+        if (!herr.empty()) {
+            accounts[i].last_err = herr;
+        } else if (!hist.is_array() || hist.empty()) {
             send_text_as(ctx, api, accounts[i].uid, accounts[i].bot_uid, "/start");
             bf_log(ctx, api, 1, "Sent /start (new dialog) for " + accounts[i].name);
             any_started = true;
@@ -540,8 +569,10 @@ static void prepare_all_accounts_sync(koto_ctx* ctx, const koto_api* api,
     auto click_ru_for_all = [&]() -> int {
         int clicked = 0;
         for (size_t i = 0; i < N && !g_stop_flag.load(); ++i) {
-            if (accounts[i].bot_uid <= 0 || accounts[i].bot_ready) continue;
-            auto hist = get_raw_history(ctx, api, accounts[i].uid, accounts[i].bot_uid, 5);
+            if (!accounts[i].in_chat || accounts[i].bot_uid <= 0 || accounts[i].bot_ready) continue;
+            std::string herr;
+            auto hist = get_raw_history(ctx, api, accounts[i].uid, accounts[i].bot_uid, 2, &herr);
+            if (!herr.empty()) { accounts[i].last_err = herr; continue; }
             json latest = find_latest_bot_msg(hist);
             std::string ru_data;
             if (is_lang_prompt_msg(latest, ru_data)) {
@@ -571,7 +602,7 @@ static void prepare_all_accounts_sync(koto_ctx* ctx, const koto_api* api,
     for (int pass = 0; pass < 5 && !g_stop_flag.load(); ++pass) {
         int need_profile = 0;
         for (size_t i = 0; i < N && !g_stop_flag.load(); ++i) {
-            if (accounts[i].bot_uid <= 0 || accounts[i].bot_ready) continue;
+            if (!accounts[i].in_chat || accounts[i].bot_uid <= 0 || accounts[i].bot_ready) continue;
             send_text_as(ctx, api, accounts[i].uid, accounts[i].bot_uid, "/profile");
             need_profile++;
             sleep_interruptible(150);
@@ -585,10 +616,18 @@ static void prepare_all_accounts_sync(koto_ctx* ctx, const koto_api* api,
 
         int clicked_lang = 0;
         for (size_t i = 0; i < N && !g_stop_flag.load(); ++i) {
-            if (accounts[i].bot_uid <= 0 || accounts[i].bot_ready) continue;
-            auto hist = get_raw_history(ctx, api, accounts[i].uid, accounts[i].bot_uid, 5);
+            if (!accounts[i].in_chat || accounts[i].bot_uid <= 0 || accounts[i].bot_ready) continue;
+            std::string herr;
+            auto hist = get_raw_history(ctx, api, accounts[i].uid, accounts[i].bot_uid, 2, &herr);
+            if (!herr.empty()) {
+                accounts[i].last_err = herr;
+                continue;
+            }
             json latest = find_latest_bot_msg(hist);
-            if (latest.empty()) continue;
+            if (latest.empty()) {
+                accounts[i].last_err = "no_bot_reply";
+                continue;
+            }
 
             std::string ru_data;
             if (is_lang_prompt_msg(latest, ru_data)) {
@@ -643,7 +682,7 @@ static void prepare_all_accounts_sync(koto_ctx* ctx, const koto_api* api,
                 int clicked_this_pass = 0;
                 for (size_t i = 0; i < N && !g_stop_flag.load(); ++i) {
                     if (!accounts[i].bot_ready || accounts[i].bot_uid <= 0 || profile_msg_ids[i] <= 0) continue;
-                    auto hist = get_raw_history(ctx, api, accounts[i].uid, accounts[i].bot_uid, 5);
+                    auto hist = get_raw_history(ctx, api, accounts[i].uid, accounts[i].bot_uid, 2);
                     json prof_msg = json::object();
                     for (const auto& m : hist) {
                         if (m.is_object() && m.value("id", 0) == profile_msg_ids[i]) {
@@ -679,7 +718,7 @@ static void prepare_all_accounts_sync(koto_ctx* ctx, const koto_api* api,
             // Финальный пересчёт реально выключенных баффов
             for (size_t i = 0; i < N && !g_stop_flag.load(); ++i) {
                 if (!accounts[i].bot_ready || accounts[i].bot_uid <= 0 || profile_msg_ids[i] <= 0 || initial_green[i] <= 0) continue;
-                auto hist = get_raw_history(ctx, api, accounts[i].uid, accounts[i].bot_uid, 5);
+                auto hist = get_raw_history(ctx, api, accounts[i].uid, accounts[i].bot_uid, 2);
                 for (const auto& m : hist) {
                     if (m.is_object() && m.value("id", 0) == profile_msg_ids[i]) {
                         std::string dummy;
@@ -758,18 +797,11 @@ static void cmd_bakufarm(koto_ctx* ctx, const koto_api* api) {
 
     std::string bot_user = (bot_num == 2) ? BOT_BAKU_2 : BOT_BAKU_1;
     bool include_main = get_cfg_bool(ctx, api, "include_main", true);
-    bool disable_buffs = get_cfg_bool(ctx, api, "disable_buffs", true);
+    bool disable_buffs = get_cfg_bool(ctx, api, "disable_buffs", false);
     int cmd_delay_ms = get_cfg_int(ctx, api, "cmd_delay_ms", 3300, 1000, 15000);
     int round_delay_sec = get_cfg_int(ctx, api, "round_delay_sec", 5, 3, 60);
 
     auto accounts = get_online_accounts(ctx, api, include_main);
-    if (!check_only && accounts.size() < 4) {
-        api->c_reset(ctx);
-        std::string msg = "❌ Нужно минимум 4 онлайн-аккаунта (основа + твинки), сейчас онлайн: " + std::to_string(accounts.size());
-        api->c_text(ctx, msg.c_str());
-        api->c_edit(ctx, KOTO_NO_LINK_PREVIEW);
-        return;
-    }
     if (accounts.empty()) {
         api->c_reset(ctx);
         api->c_text(ctx, "❌ Нет онлайн-аккаунтов.");
@@ -777,14 +809,26 @@ static void cmd_bakufarm(koto_ctx* ctx, const koto_api* api) {
         return;
     }
 
-    // Проверяем, кто из наших аккаунтов админ в этом чате
+    // Проверяем, кто из наших аккаунтов админ в этом чате и кто вообще состоит в этой группе!
     auto admin_uids = get_chat_admin_uids(ctx, api, chat_id);
     long long admin_uid = 0;
+    int in_chat_cnt = 0;
     for (auto& a : accounts) {
         if (admin_uids.count(a.uid)) {
             a.is_admin = true;
             if (admin_uid == 0) admin_uid = a.uid;
         }
+        if (!check_only) {
+            a.in_chat = a.is_main ? true : check_account_in_chat(ctx, api, a.uid, chat_id);
+        }
+        if (a.in_chat) in_chat_cnt++;
+    }
+    if (!check_only && in_chat_cnt < 4) {
+        api->c_reset(ctx);
+        std::string msg = "❌ В этой группе нужно минимум 4 наших онлайн-аккаунта, сейчас в группе: " + std::to_string(in_chat_cnt);
+        api->c_text(ctx, msg.c_str());
+        api->c_edit(ctx, KOTO_NO_LINK_PREVIEW);
+        return;
     }
 
     g_stop_flag.store(false);
@@ -814,16 +858,16 @@ static void cmd_bakufarm(koto_ctx* ctx, const koto_api* api) {
         return;
     }
 
-    // Проверяем, сколько аккаунтов готовы к игре
+    // Проверяем, сколько аккаунтов в группе готовы к игре
     std::vector<size_t> ready_indices;
     for (size_t i = 0; i < accounts.size(); ++i) {
-        if (accounts[i].bot_ready && accounts[i].dollars >= 0) ready_indices.push_back(i);
+        if (accounts[i].in_chat && accounts[i].bot_ready && accounts[i].dollars >= 0) ready_indices.push_back(i);
     }
     if (ready_indices.size() < 4) {
         {
             std::lock_guard<std::mutex> lk(g_state_mtx);
             g_state.running = false;
-            g_state.phase = "Ошибка: готовых аккаунтов < 4 (" + std::to_string(ready_indices.size()) + ")";
+            g_state.phase = "Ошибка: готовых аккаунтов в группе меньше 4 (" + std::to_string(ready_indices.size()) + ")";
             g_state.accounts = accounts;
         }
         edit_progress(ctx, api, chat_id, status_msg_id);
@@ -1045,6 +1089,64 @@ static void cmd_bakufarm(koto_ctx* ctx, const koto_api* api) {
     edit_progress(ctx, api, chat_id, status_msg_id);
 }
 
+static void cmd_bakubuffs(koto_ctx* ctx, const koto_api* api) {
+    if (!api->check_permission(ctx, KOTO_LEVEL_OWNER)) return;
+    if (!koto::services::available(ctx, api, 122)) {
+        api->c_reset(ctx);
+        api->c_text(ctx, "❌ Нужен KoteLoader v0.4.25+ (Host 122).");
+        api->c_edit(ctx, KOTO_NO_LINK_PREVIEW);
+        return;
+    }
+    {
+        std::lock_guard<std::mutex> lk(g_state_mtx);
+        if (g_state.running) {
+            api->c_reset(ctx);
+            api->c_text(ctx, "⚠️ BakuFarm уже занят! Остановить: .stopbakufarm");
+            api->c_edit(ctx, KOTO_NO_LINK_PREVIEW);
+            return;
+        }
+    }
+
+    long long chat_id = api->chat_id ? api->chat_id(ctx) : 0;
+    int status_msg_id = static_cast<int>(api->msg_id ? api->msg_id(ctx) : 0);
+    const char* raw_args = api->cmd_args ? api->cmd_args(ctx) : nullptr;
+    std::string arg = raw_args ? trim_str(raw_args) : "";
+    int bot_num = (arg == "2" || contains_ci_ascii(arg, "black1")) ? 2 : 1;
+    std::string bot_user = (bot_num == 2) ? BOT_BAKU_2 : BOT_BAKU_1;
+    bool include_main = get_cfg_bool(ctx, api, "include_main", true);
+
+    auto accounts = get_online_accounts(ctx, api, include_main);
+    if (accounts.empty()) {
+        api->c_reset(ctx);
+        api->c_text(ctx, "❌ Нет онлайн-аккаунтов.");
+        api->c_edit(ctx, KOTO_NO_LINK_PREVIEW);
+        return;
+    }
+
+    g_stop_flag.store(false);
+    {
+        std::lock_guard<std::mutex> lk(g_state_mtx);
+        g_state.running = true;
+        g_state.chat_id = chat_id;
+        g_state.bot_username = bot_user;
+        g_state.target_dollars = get_cfg_int(ctx, api, "target_dollars", 20, 10, 10000);
+        g_state.rounds_done = 0;
+        g_state.phase = "Отключение зелёных баффов на всех аккаунтах...";
+        g_state.accounts = accounts;
+    }
+    edit_progress(ctx, api, chat_id, status_msg_id);
+
+    prepare_all_accounts_sync(ctx, api, accounts, bot_user, /*disable_buffs=*/true, chat_id, status_msg_id);
+
+    {
+        std::lock_guard<std::mutex> lk(g_state_mtx);
+        g_state.running = false;
+        g_state.accounts = accounts;
+        g_state.phase = g_stop_flag.load() ? "Остановлено ⏹" : "Отключение баффов завершено ✅";
+    }
+    edit_progress(ctx, api, chat_id, status_msg_id);
+}
+
 static void cmd_stopbakufarm(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_OWNER)) return;
     g_stop_flag.store(true);
@@ -1093,9 +1195,9 @@ static const koto_setting_field SETTINGS[] = {
     },
     {
         "disable_buffs",
-        "[ru] Автоматически отключать зелёные баффы (🟢 ON) в /profile [en] Automatically disable green buffs (🟢 ON) in /profile",
+        "[ru] Автоматически отключать зелёные баффы во время .bakufarm (по умолч. 0 — используй .bakubuffs) [en] Auto-disable green buffs during .bakufarm (default 0 — use .bakubuffs)",
         KOTO_FIELD_BOOL,
-        "1",
+        "0",
         nullptr
     },
     {
@@ -1124,6 +1226,8 @@ static const koto_setting_field SETTINGS[] = {
 static const koto_command COMMANDS[] = {
     {"bakufarm",     &cmd_bakufarm,     KOTO_LEVEL_OWNER, "[ru] Автофарм долларов в Mafia Baku 1/2 через твинков (.bakufarm [1|2] [цель_$] | check [1|2]) [en] Auto-farm dollars in Mafia Baku 1/2 with twins", "[1|2] [цель_$]"},
     {"bfarm",        &cmd_bakufarm,     KOTO_LEVEL_OWNER, "[ru] Алиас для .bakufarm [en] Alias for .bakufarm", "[1|2] [цель_$]"},
+    {"bakubuffs",    &cmd_bakubuffs,    KOTO_LEVEL_OWNER, "[ru] Отдельно отключить все зелёные баффы (🟢 ON) на всех аккаунтах (.bakubuffs [1|2]) [en] Disable all green buffs across all accounts", "[1|2]"},
+    {"bbuffs",       &cmd_bakubuffs,    KOTO_LEVEL_OWNER, "[ru] Алиас для .bakubuffs [en] Alias for .bakubuffs", "[1|2]"},
     {"stopbakufarm", &cmd_stopbakufarm, KOTO_LEVEL_OWNER, "[ru] Остановить автофарм BakuFarm [en] Stop BakuFarm", nullptr},
     {"bakufarmstop", &cmd_stopbakufarm, KOTO_LEVEL_OWNER, "[ru] Алиас для .stopbakufarm [en] Alias for .stopbakufarm", nullptr},
     {"bfarmstop",    &cmd_stopbakufarm, KOTO_LEVEL_OWNER, "[ru] Алиас для .stopbakufarm [en] Alias for .stopbakufarm", nullptr},
