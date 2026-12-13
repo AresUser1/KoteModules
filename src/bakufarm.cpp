@@ -28,6 +28,7 @@
 #include "koto_utils.hpp"
 #include "nlohmann/json.hpp"
 
+#include <android/log.h>
 #include <algorithm>
 #include <atomic>
 #include <cctype>
@@ -47,11 +48,16 @@ namespace {
 using json = nlohmann::json;
 
 constexpr const char* MODULE_NAME    = "bakufarm";
-constexpr const char* MODULE_VERSION = "1.1.0";
+constexpr const char* MODULE_VERSION = "1.2.0";
 
 constexpr const char* BOT_BAKU_1 = "MafiaBakuBlackBot";
 constexpr const char* BOT_BAKU_2 = "MafiaBakuBlack1Bot";
 constexpr const char* CB_LANG_RU = "page2:Language:ru";
+
+static void bf_log(koto_ctx* /*ctx*/, const koto_api* /*api*/, int level, const std::string& msg) {
+    int prio = (level >= 2) ? ANDROID_LOG_WARN : ANDROID_LOG_INFO;
+    __android_log_print(prio, "BakuFarm", "%s", msg.c_str());
+}
 
 struct FarmAccount {
     long long uid = 0;
@@ -63,6 +69,7 @@ struct FarmAccount {
     long long bot_uid = 0;
     int dollars = -1; // -1 = неизвестно / ошибка
     int buffs_off = 0;
+    std::string last_err;
 };
 
 struct FarmState {
@@ -217,7 +224,10 @@ static json get_raw_history(koto_ctx* ctx, const koto_api* api, long long accoun
         {"hash", 0}
     };
     auto res = tl_invoke(ctx, api, account_id, "messages.getHistory", params);
-    if (!res.value("ok", false)) return json::array();
+    if (!res.value("ok", false)) {
+        bf_log(ctx, api, 2, "getHistory fail uid=" + std::to_string(account_id) + " err=" + res.value("error", std::string("unknown")));
+        return json::array();
+    }
     if (res.contains("result") && res["result"].is_object() &&
         res["result"].contains("messages") && res["result"]["messages"].is_array()) {
         return res["result"]["messages"];
@@ -233,7 +243,16 @@ static bool click_callback_as(koto_ctx* ctx, const koto_api* api, long long acco
         {"data", data_b64}
     };
     auto res = tl_invoke(ctx, api, account_id, "messages.getBotCallbackAnswer", params);
-    return res.value("ok", false);
+    bool ok = res.value("ok", false);
+    if (!ok) {
+        std::string err = res.value("error", std::string("unknown"));
+        // BOT_RESPONSE_TIMEOUT часто бывает нормой, если бот тихо отредактировал сообщение без toast
+        if (err.find("BOT_RESPONSE_TIMEOUT") == std::string::npos) {
+            bf_log(ctx, api, 2, "click_cb fail uid=" + std::to_string(account_id) +
+                   " mid=" + std::to_string(msg_id) + " err=" + err);
+        }
+    }
+    return ok;
 }
 
 struct InlineBtn {
@@ -428,6 +447,7 @@ static std::string build_status_text(const FarmState& st) {
         if (a.is_admin) oss << " 👑";
         oss << " — ";
         if (a.dollars >= 0) oss << "<b>" << a.dollars << "$</b>";
+        else if (!a.last_err.empty()) oss << "<code>" << a.last_err << "</code>";
         else oss << "нет ответа";
         if (a.buffs_off > 0) oss << " (баффы -" << a.buffs_off << ")";
         oss << "\n";
@@ -460,42 +480,65 @@ static void set_phase(const std::string& p) {
     g_state.phase = p;
 }
 
+static int count_green_buffs(const json& prof_msg, std::string& first_green_data) {
+    first_green_data.clear();
+    int cnt = 0;
+    auto btns = extract_buttons(prof_msg);
+    for (const auto& b : btns) {
+        if (!b.callback_data.empty() &&
+            contains_str(b.text, "ON") &&
+            (contains_str(b.text, "🟢") || contains_str(b.text, "- ON"))) {
+            if (first_green_data.empty()) first_green_data = b.callback_data;
+            cnt++;
+        }
+    }
+    return cnt;
+}
+
 static void prepare_all_accounts_sync(koto_ctx* ctx, const koto_api* api,
                                       std::vector<FarmAccount>& accounts,
                                       const std::string& bot_user, bool disable_buffs,
                                       long long status_cid, int status_mid) {
     const size_t N = accounts.size();
+    const int bot_cd_ms = get_cfg_int(ctx, api, "bot_action_delay_ms", 5200, 2000, 15000);
     std::vector<int> profile_msg_ids(N, 0);
+    std::vector<int> initial_green(N, -1);
 
     // Фаза 1: Резолв бота для всех аккаунтов + проверка, у кого пустой диалог -> синхронный /start
     set_phase("Резолв бота и проверка диалогов (" + std::to_string(N) + " акк.)...");
     edit_progress(ctx, api, status_cid, status_mid);
+    bf_log(ctx, api, 1, "Start sync prepare for " + std::to_string(N) + " accounts, bot=@" + bot_user);
 
     bool any_started = false;
     for (size_t i = 0; i < N && !g_stop_flag.load(); ++i) {
         accounts[i].bot_uid = resolve_bot_for_account(ctx, api, accounts[i].uid, bot_user);
-        if (accounts[i].bot_uid <= 0) continue;
+        if (accounts[i].bot_uid <= 0) {
+            accounts[i].last_err = "resolve_bot_fail";
+            bf_log(ctx, api, 2, "Failed to resolve @" + bot_user + " for " + accounts[i].name);
+            continue;
+        }
 
         auto hist = get_raw_history(ctx, api, accounts[i].uid, accounts[i].bot_uid, 5);
         if (!hist.is_array() || hist.empty()) {
             send_text_as(ctx, api, accounts[i].uid, accounts[i].bot_uid, "/start");
+            bf_log(ctx, api, 1, "Sent /start (new dialog) for " + accounts[i].name);
             any_started = true;
-            sleep_interruptible(120);
+            sleep_interruptible(150);
         }
     }
     if (g_stop_flag.load()) return;
 
-    // Фаза 2: Если кому-то отправляли /start — ждём ровно 5 секунд!
+    // Фаза 2: Если кому-то отправляли /start — ждём 5.2 сек (защита бота)
     if (any_started) {
-        set_phase("Отправлен /start новым аккаунтам — ждём 5 сек...");
+        set_phase("Отправлен /start новым аккаунтам — ждём 5с...");
         edit_progress(ctx, api, status_cid, status_mid);
-        sleep_interruptible(5000);
+        sleep_interruptible(bot_cd_ms);
         if (g_stop_flag.load()) return;
     }
 
-    // Фаза 3: Синхронно нажимаем кнопку Русский (page2:Language:ru) у всех, кому бот показал выбор языка
-    auto click_ru_for_all = [&]() -> bool {
-        bool clicked_any = false;
+    // Хелпер: синхронно кликает page2:Language:ru всем, у кого последнее сообщение от бота — выбор языка
+    auto click_ru_for_all = [&]() -> int {
+        int clicked = 0;
         for (size_t i = 0; i < N && !g_stop_flag.load(); ++i) {
             if (accounts[i].bot_uid <= 0 || accounts[i].bot_ready) continue;
             auto hist = get_raw_history(ctx, api, accounts[i].uid, accounts[i].bot_uid, 5);
@@ -505,38 +548,42 @@ static void prepare_all_accounts_sync(koto_ctx* ctx, const koto_api* api,
                 int mid = latest.value("id", 0);
                 if (mid > 0) {
                     click_callback_as(ctx, api, accounts[i].uid, accounts[i].bot_uid, mid, ru_data);
-                    clicked_any = true;
+                    bf_log(ctx, api, 1, "Clicked RU lang (" + ru_data + ") for " + accounts[i].name + " mid=" + std::to_string(mid));
+                    clicked++;
                     sleep_interruptible(150);
                 }
             }
         }
-        return clicked_any;
+        return clicked;
     };
 
-    if (click_ru_for_all()) {
-        set_phase("Выбран русский язык (page2:Language:ru) — ждём 2с...");
+    // Фаза 3: Если после /start или с прошлого раза висит «Выберите язык» — жмём Русский и ждём 5.2 сек!
+    int lang_clicked = click_ru_for_all();
+    if (lang_clicked > 0) {
+        set_phase("Выбран русский язык (" + std::to_string(lang_clicked) + " акк.) — ждём 5с...");
         edit_progress(ctx, api, status_cid, status_mid);
-        sleep_interruptible(2000);
+        sleep_interruptible(bot_cd_ms);
         if (g_stop_flag.load()) return;
     }
 
-    // Фаза 4: Синхронный /profile всем (до 4 проходов — с обработкой повторного «Выберите язык» и «Привет!»)
-    for (int pass = 0; pass < 4 && !g_stop_flag.load(); ++pass) {
+    // Фаза 4: Синхронный /profile всем (до 5 проходов с паузой 5.2с на защиту бота!)
+    // Если бот снова выкинул «Выберите язык» — жмём page2:Language:ru, ждём 5.2с, и на след. проходе шлём /profile!
+    for (int pass = 0; pass < 5 && !g_stop_flag.load(); ++pass) {
         int need_profile = 0;
         for (size_t i = 0; i < N && !g_stop_flag.load(); ++i) {
             if (accounts[i].bot_uid <= 0 || accounts[i].bot_ready) continue;
             send_text_as(ctx, api, accounts[i].uid, accounts[i].bot_uid, "/profile");
             need_profile++;
-            sleep_interruptible(120);
+            sleep_interruptible(150);
         }
         if (need_profile == 0) break;
 
-        set_phase("Запрос /profile (" + std::to_string(need_profile) + " акк., проход " + std::to_string(pass + 1) + ")...");
+        set_phase("Запрос /profile (" + std::to_string(need_profile) + " акк., проход " + std::to_string(pass + 1) + "/5, ждём 5с)...");
         edit_progress(ctx, api, status_cid, status_mid);
-        sleep_interruptible(3000);
+        sleep_interruptible(bot_cd_ms);
         if (g_stop_flag.load()) return;
 
-        bool clicked_lang = false;
+        int clicked_lang = 0;
         for (size_t i = 0; i < N && !g_stop_flag.load(); ++i) {
             if (accounts[i].bot_uid <= 0 || accounts[i].bot_ready) continue;
             auto hist = get_raw_history(ctx, api, accounts[i].uid, accounts[i].bot_uid, 5);
@@ -548,7 +595,8 @@ static void prepare_all_accounts_sync(koto_ctx* ctx, const koto_api* api,
                 int mid = latest.value("id", 0);
                 if (mid > 0) {
                     click_callback_as(ctx, api, accounts[i].uid, accounts[i].bot_uid, mid, ru_data);
-                    clicked_lang = true;
+                    bf_log(ctx, api, 1, "Pass " + std::to_string(pass + 1) + ": clicked RU lang for " + accounts[i].name);
+                    clicked_lang++;
                     sleep_interruptible(150);
                 }
                 continue;
@@ -559,7 +607,13 @@ static void prepare_all_accounts_sync(koto_ctx* ctx, const koto_api* api,
             if (parsed >= 0) {
                 accounts[i].dollars = parsed;
                 accounts[i].bot_ready = true;
+                accounts[i].last_err.clear();
                 profile_msg_ids[i] = latest.value("id", 0);
+                std::string dummy;
+                initial_green[i] = count_green_buffs(latest, dummy);
+                bf_log(ctx, api, 1, "Profile OK: " + accounts[i].name + " = " + std::to_string(parsed) + "$ (green buffs=" + std::to_string(initial_green[i]) + ")");
+            } else {
+                accounts[i].last_err = "не профиль (mid=" + std::to_string(latest.value("id", 0)) + ")";
             }
         }
 
@@ -569,50 +623,78 @@ static void prepare_all_accounts_sync(koto_ctx* ctx, const koto_api* api,
         }
         edit_progress(ctx, api, status_cid, status_mid);
 
-        if (clicked_lang) sleep_interruptible(2000);
+        if (clicked_lang > 0) {
+            set_phase("Нажат Русский (" + std::to_string(clicked_lang) + " акк.) — ждём 5с перед /profile...");
+            edit_progress(ctx, api, status_cid, status_mid);
+            sleep_interruptible(bot_cd_ms);
+        }
     }
 
-    // Фаза 5: Синхронное отключение всех зелёных баффов (🟢 ON) у всех аккаунтов разом
+    // Фаза 5: Синхронное отключение всех зелёных баффов (🟢 ON) с паузой 5.2с на каждый клик!
     if (disable_buffs && !g_stop_flag.load()) {
-        set_phase("Отключение зелёных баффов (🟢 ON) у всех аккаунтов...");
-        edit_progress(ctx, api, status_cid, status_mid);
+        // Проверяем, есть ли вообще у кого-то включённые зелёные баффы
+        bool any_has_green = false;
+        for (size_t i = 0; i < N; ++i) {
+            if (accounts[i].bot_ready && initial_green[i] > 0) { any_has_green = true; break; }
+        }
 
-        for (int bpass = 0; bpass < 6 && !g_stop_flag.load(); ++bpass) {
-            bool any_clicked = false;
+        if (any_has_green) {
+            for (int bpass = 0; bpass < 6 && !g_stop_flag.load(); ++bpass) {
+                int clicked_this_pass = 0;
+                for (size_t i = 0; i < N && !g_stop_flag.load(); ++i) {
+                    if (!accounts[i].bot_ready || accounts[i].bot_uid <= 0 || profile_msg_ids[i] <= 0) continue;
+                    auto hist = get_raw_history(ctx, api, accounts[i].uid, accounts[i].bot_uid, 5);
+                    json prof_msg = json::object();
+                    for (const auto& m : hist) {
+                        if (m.is_object() && m.value("id", 0) == profile_msg_ids[i]) {
+                            prof_msg = m;
+                            break;
+                        }
+                    }
+                    if (prof_msg.empty()) continue;
+
+                    std::string green_data;
+                    int cur_green = count_green_buffs(prof_msg, green_data);
+                    if (initial_green[i] >= 0) {
+                        accounts[i].buffs_off = std::max(0, initial_green[i] - cur_green);
+                    }
+                    if (cur_green == 0 || green_data.empty()) continue;
+
+                    click_callback_as(ctx, api, accounts[i].uid, accounts[i].bot_uid, profile_msg_ids[i], green_data);
+                    clicked_this_pass++;
+                    sleep_interruptible(150);
+                }
+
+                {
+                    std::lock_guard<std::mutex> lk(g_state_mtx);
+                    g_state.accounts = accounts;
+                }
+                if (clicked_this_pass == 0) break;
+
+                set_phase("Отключение баффов: шаг " + std::to_string(bpass + 1) + " (" + std::to_string(clicked_this_pass) + " акк., ждём 5с)...");
+                edit_progress(ctx, api, status_cid, status_mid);
+                sleep_interruptible(bot_cd_ms);
+            }
+
+            // Финальный пересчёт реально выключенных баффов
             for (size_t i = 0; i < N && !g_stop_flag.load(); ++i) {
-                if (!accounts[i].bot_ready || accounts[i].bot_uid <= 0 || profile_msg_ids[i] <= 0) continue;
+                if (!accounts[i].bot_ready || accounts[i].bot_uid <= 0 || profile_msg_ids[i] <= 0 || initial_green[i] <= 0) continue;
                 auto hist = get_raw_history(ctx, api, accounts[i].uid, accounts[i].bot_uid, 5);
-                json prof_msg = json::object();
                 for (const auto& m : hist) {
                     if (m.is_object() && m.value("id", 0) == profile_msg_ids[i]) {
-                        prof_msg = m;
+                        std::string dummy;
+                        int cur_green = count_green_buffs(m, dummy);
+                        accounts[i].buffs_off = std::max(0, initial_green[i] - cur_green);
                         break;
                     }
                 }
-                if (prof_msg.empty()) continue;
-
-                auto btns = extract_buttons(prof_msg);
-                for (const auto& b : btns) {
-                    if (!b.callback_data.empty() &&
-                        contains_str(b.text, "ON") &&
-                        (contains_str(b.text, "🟢") || contains_str(b.text, "- ON"))) {
-                        click_callback_as(ctx, api, accounts[i].uid, accounts[i].bot_uid, profile_msg_ids[i], b.callback_data);
-                        accounts[i].buffs_off++;
-                        any_clicked = true;
-                        sleep_interruptible(120);
-                        break; // 1 бафф за проход, чтобы бот успел обновить кнопки
-                    }
-                }
             }
-            if (!any_clicked) break;
-            sleep_interruptible(700);
+            {
+                std::lock_guard<std::mutex> lk(g_state_mtx);
+                g_state.accounts = accounts;
+            }
+            edit_progress(ctx, api, status_cid, status_mid);
         }
-
-        {
-            std::lock_guard<std::mutex> lk(g_state_mtx);
-            g_state.accounts = accounts;
-        }
-        edit_progress(ctx, api, status_cid, status_mid);
     }
 }
 
@@ -1021,6 +1103,13 @@ static const koto_setting_field SETTINGS[] = {
         "[ru] Пауза перед командами боту в мс (по умолчанию 3300 из-за 3с кд бота) [en] Delay between bot commands in ms (default 3300)",
         KOTO_FIELD_INT,
         "3300",
+        nullptr
+    },
+    {
+        "bot_action_delay_ms",
+        "[ru] Пауза в мс между действиями в ЛС бота (язык, /profile, выкл. баффов; по умолч. 5200 из-за защиты бота) [en] Delay in ms between bot DM actions (default 5200)",
+        KOTO_FIELD_INT,
+        "5200",
         nullptr
     },
     {
