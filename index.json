@@ -863,6 +863,73 @@
       "verified": true
     },
     {
+      "id": "chatcopy",
+      "name": "chatcopy",
+      "display_name": "ChatCopy (Копирование чатов и топиков)",
+      "author": "@SenkoGuardianModules / Ported to C++ ABI 3 by Kote",
+      "description": "[ru] Модуль для копирования чатов и каналов с поддержкой топиков (форумов), фото, видео, документов, диапазонов ID, FloodWait, живой слежки (.ccwatch) и интерактивной панели (.ccpanel). [en] Copy chats/channels with forum topics, filters, live watch and inline panel.",
+      "version": "1.7.0",
+      "kind": "so",
+      "abi": "arm64-v8a, armeabi-v7a",
+      "commands": [
+        {
+          "name": "chatcopy",
+          "doc": "[ru] Копировать историю чата с поддержкой топиков, фильтров и диапазона ID [en] Copy chat history with topics, filters and ID range",
+          "usage": "<src> <dest> [start:end] [-n] [-dmc] [--noflood] [-status] [--itopic 1] [-theme123] [--media|--photo_video|--docs|--text]"
+        },
+        {
+          "name": "ccwatch",
+          "doc": "[ru] Наблюдение за чатом с авто-пересылкой новых сообщений (list / del <id|all>) [en] Watch chat and auto-forward new messages",
+          "usage": "<src> <dest> [флаги]"
+        },
+        {
+          "name": "ccpanel",
+          "doc": "[ru] Интерактивная панель управления ChatCopy [en] Interactive ChatCopy control panel",
+          "usage": ""
+        },
+        {
+          "name": "cchelp",
+          "doc": "[ru] Подробная документация по модулю ChatCopy [en] Detailed ChatCopy documentation",
+          "usage": ""
+        },
+        {
+          "name": "ccclear",
+          "doc": "[ru] Очистить кэш маппинга топиков или список слежки [en] Clear topic mapping cache or watch list",
+          "usage": "topics|watch|all"
+        },
+        {
+          "name": "stopchatcopy",
+          "doc": "[ru] Остановить активное копирование [en] Stop active copying",
+          "usage": ""
+        }
+      ],
+      "size": 518408,
+      "sha256": "25d53a16f24f1af4016dcc5367009eed208bae0a7a3f360765214d20ac972508",
+      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/chatcopy.so",
+      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/chatcopy.cpp",
+      "license": "MIT",
+      "min_host_version": 122,
+      "size_arm64": 518408,
+      "sha256_arm64": "25d53a16f24f1af4016dcc5367009eed208bae0a7a3f360765214d20ac972508",
+      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/chatcopy.so",
+      "size_arm32": 427884,
+      "sha256_arm32": "ecd560af78d6dfcb0ff9440b238fb5417d532ee7aaf03c55fb187ca7f122247a",
+      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/chatcopy.so",
+      "architectures": {
+        "arm64-v8a": {
+          "sha256": "25d53a16f24f1af4016dcc5367009eed208bae0a7a3f360765214d20ac972508",
+          "size": 518408,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/chatcopy.so"
+        },
+        "armeabi-v7a": {
+          "sha256": "ecd560af78d6dfcb0ff9440b238fb5417d532ee7aaf03c55fb187ca7f122247a",
+          "size": 427884,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/chatcopy.so"
+        }
+      },
+      "verified": true
+    },
+    {
       "id": "checkers",
       "name": "checkers",
       "display_name": "Шашки (Checkers PvP)",
@@ -2376,6 +2443,63 @@
           "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/kodel.so"
         }
       }
+    },
+    {
+      "id": "kotetime",
+      "name": "kotetime",
+      "display_name": "KoteTime (Статистика времени в Kotogram)",
+      "author": "@SunnexGB / Ported to C++ ABI 3 by Kote",
+      "description": "[ru] Показывает, сколько всего времени вы используете Kotogram с момента установки модуля, и автоматически раскрывает плейсхолдеры {alltime} / {kotetime} в исходящих сообщениях. [en] Shows total Kotogram usage time since installation + {alltime}/{kotetime} placeholders.",
+      "version": "1.0.0",
+      "kind": "so",
+      "abi": "arm64-v8a, armeabi-v7a",
+      "commands": [
+        {
+          "name": "kotetime",
+          "doc": "[ru] Показать общее время использования Kotogram [en] Show total Kotogram usage time",
+          "usage": ""
+        },
+        {
+          "name": "ktime",
+          "doc": "[ru] Алиас для .kotetime [en] Alias for .kotetime",
+          "usage": ""
+        },
+        {
+          "name": "alltime",
+          "doc": "[ru] Алиас для .kotetime [en] Alias for .kotetime",
+          "usage": ""
+        },
+        {
+          "name": "kotetimereset",
+          "doc": "[ru] Сбросить счётчик KoteTime [en] Reset KoteTime counter",
+          "usage": ""
+        }
+      ],
+      "size": 58568,
+      "sha256": "eae093f9ac6acb88508cce337b90cb5ce4be0fefc30f436a785b873cf5e6d2e4",
+      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/kotetime.so",
+      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/kotetime.cpp",
+      "license": "MIT",
+      "min_host_version": 26,
+      "size_arm64": 58568,
+      "sha256_arm64": "eae093f9ac6acb88508cce337b90cb5ce4be0fefc30f436a785b873cf5e6d2e4",
+      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/kotetime.so",
+      "size_arm32": 21552,
+      "sha256_arm32": "0d5f167c830c3e8b3e3e9e10d65bac50ddacfe154a7ab3b0b67f406adb739ef5",
+      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/kotetime.so",
+      "architectures": {
+        "arm64-v8a": {
+          "sha256": "eae093f9ac6acb88508cce337b90cb5ce4be0fefc30f436a785b873cf5e6d2e4",
+          "size": 58568,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/kotetime.so"
+        },
+        "armeabi-v7a": {
+          "sha256": "0d5f167c830c3e8b3e3e9e10d65bac50ddacfe154a7ab3b0b67f406adb739ef5",
+          "size": 21552,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/kotetime.so"
+        }
+      },
+      "verified": true
     },
     {
       "id": "kotserv",
