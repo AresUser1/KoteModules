@@ -662,4 +662,209 @@ inline std::string overlay_bar(koto_ctx* ctx, const koto_api* api, const std::st
     return call(ctx, api, "koto.overlay_bar.v1", req);
 }
 
+// ─── Host 122+ (Layer 237): Rich Messages, Full Forum Topics & HTML Widgets ─
+
+inline std::string rich_send_html(koto_ctx* ctx, const koto_api* api, long long chat_id,
+                                  const std::string& html, int reply_to_msg_id = 0,
+                                  int topic_id = 0, bool rtl = false, bool noautolink = false) {
+    std::string req = "{\"chat_id\":" + std::to_string(chat_id) +
+        ",\"rich_message\":{\"html\":\"" + detail::json_escape(html) + "\"";
+    if (rtl) req += ",\"rtl\":true";
+    if (noautolink) req += ",\"noautolink\":true";
+    req += "}";
+    if (reply_to_msg_id > 0) req += ",\"reply_to_msg_id\":" + std::to_string(reply_to_msg_id);
+    if (topic_id > 0) req += ",\"topic_id\":" + std::to_string(topic_id);
+    req += "}";
+    return call(ctx, api, "telegram.messages.send.v1", req);
+}
+
+inline std::string rich_send_md(koto_ctx* ctx, const koto_api* api, long long chat_id,
+                                const std::string& markdown, int reply_to_msg_id = 0,
+                                int topic_id = 0, bool rtl = false, bool noautolink = false) {
+    std::string req = "{\"chat_id\":" + std::to_string(chat_id) +
+        ",\"rich_message\":{\"markdown\":\"" + detail::json_escape(markdown) + "\"";
+    if (rtl) req += ",\"rtl\":true";
+    if (noautolink) req += ",\"noautolink\":true";
+    req += "}";
+    if (reply_to_msg_id > 0) req += ",\"reply_to_msg_id\":" + std::to_string(reply_to_msg_id);
+    if (topic_id > 0) req += ",\"topic_id\":" + std::to_string(topic_id);
+    req += "}";
+    return call(ctx, api, "telegram.messages.send.v1", req);
+}
+
+inline std::string rich_edit_html(koto_ctx* ctx, const koto_api* api, long long chat_id,
+                                  int msg_id, const std::string& html, bool rtl = false) {
+    std::string req = "{\"chat_id\":" + std::to_string(chat_id) +
+        ",\"msg_id\":" + std::to_string(msg_id) +
+        ",\"rich_message\":{\"html\":\"" + detail::json_escape(html) + "\"";
+    if (rtl) req += ",\"rtl\":true";
+    req += "}}";
+    return call(ctx, api, "telegram.messages.edit.v1", req);
+}
+
+inline std::string rich_inline_send(koto_ctx* ctx, const koto_api* api, const std::string& req_json) {
+    return call(ctx, api, "telegram.inline.rich.v1", req_json.empty() ? "{}" : req_json);
+}
+
+inline std::string rich_inline_edit(koto_ctx* ctx, const koto_api* api, const std::string& req_json) {
+    return call(ctx, api, "telegram.inline.rich_edit.v1", req_json.empty() ? "{}" : req_json);
+}
+
+inline std::string rich_get(koto_ctx* ctx, const koto_api* api, long long chat_id, int msg_id) {
+    std::string req = "{\"chat_id\":" + std::to_string(chat_id) + ",\"msg_id\":" + std::to_string(msg_id) + "}";
+    return call(ctx, api, "telegram.rich.get.v1", req);
+}
+
+inline std::string rich_translate(koto_ctx* ctx, const koto_api* api, const std::string& req_json) {
+    return call(ctx, api, "telegram.rich.translate.v1", req_json.empty() ? "{}" : req_json);
+}
+
+inline std::string rich_compose_ai(koto_ctx* ctx, const koto_api* api, const std::string& req_json) {
+    return call(ctx, api, "telegram.rich.compose_ai.v1", req_json.empty() ? "{}" : req_json);
+}
+
+inline std::string bot_widget_send(koto_ctx* ctx, const koto_api* api, const std::string& req_json) {
+    return call(ctx, api, "telegram.bot.widget.send.v1", req_json.empty() ? "{}" : req_json);
+}
+
+inline std::string bot_widget_edit(koto_ctx* ctx, const koto_api* api, const std::string& req_json) {
+    return call(ctx, api, "telegram.bot.widget.edit.v1", req_json.empty() ? "{}" : req_json);
+}
+
+inline std::string bot_settings(koto_ctx* ctx, const koto_api* api, const std::string& req_json) {
+    return call(ctx, api, "telegram.bot.settings.v1", req_json.empty() ? "{}" : req_json);
+}
+
+inline std::string forum_topics_by_id(koto_ctx* ctx, const koto_api* api, long long chat_id,
+                                      const std::vector<int>& topic_ids) {
+    std::string req = "{\"chat_id\":" + std::to_string(chat_id) + ",\"topics\":[";
+    for (size_t i = 0; i < topic_ids.size(); ++i) {
+        if (i) req += ",";
+        req += std::to_string(topic_ids[i]);
+    }
+    req += "]}";
+    return call(ctx, api, "telegram.forum.topics_by_id.v1", req);
+}
+
+inline std::string forum_edit_topic(koto_ctx* ctx, const koto_api* api, const std::string& req_json) {
+    return call(ctx, api, "telegram.forum.edit_topic.v1", req_json.empty() ? "{}" : req_json);
+}
+
+inline std::string forum_delete_topic(koto_ctx* ctx, const koto_api* api, long long chat_id, int topic_id) {
+    std::string req = "{\"chat_id\":" + std::to_string(chat_id) + ",\"topic_id\":" + std::to_string(topic_id) + "}";
+    return call(ctx, api, "telegram.forum.delete_topic.v1", req);
+}
+
+inline std::string forum_pin_topic(koto_ctx* ctx, const koto_api* api, long long chat_id, int topic_id, bool pinned = true) {
+    std::string req = "{\"chat_id\":" + std::to_string(chat_id) +
+        ",\"topic_id\":" + std::to_string(topic_id) +
+        ",\"pinned\":" + (pinned ? "true" : "false") + "}";
+    return call(ctx, api, "telegram.forum.pin_topic.v1", req);
+}
+
+inline std::string forum_reorder_pinned(koto_ctx* ctx, const koto_api* api, long long chat_id,
+                                        const std::vector<int>& order, bool force = false) {
+    std::string req = "{\"chat_id\":" + std::to_string(chat_id) + ",\"order\":[";
+    for (size_t i = 0; i < order.size(); ++i) {
+        if (i) req += ",";
+        req += std::to_string(order[i]);
+    }
+    req += "]";
+    if (force) req += ",\"force\":true";
+    req += "}";
+    return call(ctx, api, "telegram.forum.reorder_pinned.v1", req);
+}
+
+inline std::string forum_toggle(koto_ctx* ctx, const koto_api* api, long long chat_id,
+                                bool enabled = true, bool tabs = false, bool sidebar = false) {
+    std::string req = "{\"chat_id\":" + std::to_string(chat_id) +
+        ",\"enabled\":" + (enabled ? "true" : "false") +
+        ",\"tabs\":" + (tabs ? "true" : "false") +
+        ",\"sidebar\":" + (sidebar ? "true" : "false") + "}";
+    return call(ctx, api, "telegram.forum.toggle.v1", req);
+}
+
+// ─── Host 122+ (Layer 237): 100% Channels, Reactions & Stats ────────────────
+
+inline std::string messages_react(koto_ctx* ctx, const koto_api* api, long long chat_id, int msg_id,
+                                  const std::string& emoji, long long account_id = 0, bool big = false) {
+    std::string req = "{\"chat_id\":" + std::to_string(chat_id) +
+        ",\"msg_id\":" + std::to_string(msg_id) +
+        ",\"emoji\":\"" + detail::json_escape(emoji) + "\"";
+    if (big) req += ",\"big\":true";
+    if (account_id != 0) req += ",\"account_id\":" + std::to_string(account_id);
+    req += "}";
+    return call(ctx, api, "telegram.messages.react.v1", req);
+}
+
+inline std::string messages_paid_react(koto_ctx* ctx, const koto_api* api, long long chat_id, int msg_id,
+                                       int count = 1, bool anonymous = false, long long account_id = 0) {
+    std::string req = "{\"chat_id\":" + std::to_string(chat_id) +
+        ",\"msg_id\":" + std::to_string(msg_id) +
+        ",\"count\":" + std::to_string(count);
+    if (anonymous) req += ",\"anonymous\":true";
+    if (account_id != 0) req += ",\"account_id\":" + std::to_string(account_id);
+    req += "}";
+    return call(ctx, api, "telegram.messages.paid_react.v1", req);
+}
+
+inline std::string channel_discussion(koto_ctx* ctx, const koto_api* api, long long chat_id, int msg_id) {
+    return call(ctx, api, "telegram.channel.discussion.v1",
+                "{\"chat_id\":" + std::to_string(chat_id) + ",\"msg_id\":" + std::to_string(msg_id) + "}");
+}
+
+inline std::string channel_set_discussion(koto_ctx* ctx, const koto_api* api, const std::string& req_json) {
+    return call(ctx, api, "telegram.channel.set_discussion.v1", req_json.empty() ? "{}" : req_json);
+}
+
+inline std::string channel_suggested_post(koto_ctx* ctx, const koto_api* api, const std::string& req_json) {
+    return call(ctx, api, "telegram.channel.suggested_post.v1", req_json.empty() ? "{}" : req_json);
+}
+
+inline std::string channel_paid_price(koto_ctx* ctx, const koto_api* api, long long chat_id,
+                                      long long stars, bool broadcast_messages_allowed = true) {
+    return call(ctx, api, "telegram.channel.paid_price.v1",
+                "{\"chat_id\":" + std::to_string(chat_id) +
+                ",\"stars\":" + std::to_string(stars) +
+                ",\"broadcast_messages_allowed\":" + (broadcast_messages_allowed ? "true" : "false") + "}");
+}
+
+inline std::string channel_stats(koto_ctx* ctx, const koto_api* api, const std::string& req_json) {
+    return call(ctx, api, "telegram.channel.stats.v1", req_json.empty() ? "{}" : req_json);
+}
+
+inline std::string channel_settings(koto_ctx* ctx, const koto_api* api, const std::string& req_json) {
+    return call(ctx, api, "telegram.channel.settings.v1", req_json.empty() ? "{}" : req_json);
+}
+
+inline std::string channel_search_posts(koto_ctx* ctx, const koto_api* api, const std::string& req_json) {
+    return call(ctx, api, "telegram.channel.search_posts.v1", req_json.empty() ? "{}" : req_json);
+}
+
+inline std::string channel_export_link(koto_ctx* ctx, const koto_api* api, long long chat_id, int msg_id,
+                                       bool grouped = false, bool thread = false) {
+    std::string req = "{\"chat_id\":" + std::to_string(chat_id) + ",\"msg_id\":" + std::to_string(msg_id);
+    if (grouped) req += ",\"grouped\":true";
+    if (thread) req += ",\"thread\":true";
+    req += "}";
+    return call(ctx, api, "telegram.channel.export_link.v1", req);
+}
+
+inline std::string channel_send_as(koto_ctx* ctx, const koto_api* api, long long chat_id) {
+    return call(ctx, api, "telegram.channel.send_as.v1", "{\"chat_id\":" + std::to_string(chat_id) + "}");
+}
+
+inline std::string channel_boost(koto_ctx* ctx, const koto_api* api, long long chat_id) {
+    return call(ctx, api, "telegram.channel.boost.v1", "{\"chat_id\":" + std::to_string(chat_id) + "}");
+}
+
+inline std::string channel_delete(koto_ctx* ctx, const koto_api* api, long long chat_id) {
+    return call(ctx, api, "telegram.channel.delete.v1", "{\"chat_id\":" + std::to_string(chat_id) + "}");
+}
+
+inline std::string channel_personal_history(koto_ctx* ctx, const koto_api* api, long long user_id, int limit = 20) {
+    return call(ctx, api, "telegram.channel.personal_history.v1",
+                "{\"chat_id\":" + std::to_string(user_id) + ",\"limit\":" + std::to_string(limit) + "}");
+}
+
 } // namespace koto::services

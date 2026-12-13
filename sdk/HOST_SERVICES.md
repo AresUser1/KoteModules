@@ -158,6 +158,48 @@ koto.host_action_json("telegram.channel.leave.v1", '{"channel_id":123456789}')
 | `koto.timer.cancel.v1` | `timer_cancel` | `id` | Отмена таймера модуля по `id` |
 | `koto.overlay_bar.v1` | `overlay_bar` | `action` (`show`/`hide`/`toggle`/`state`), опц. `title`, `buttons` | Управление плавающей панелью быстрого доступа поверх экрана (Combat/Overlay Bar) |
 
+#### Rich Messages, HTML-виджеты и расширенные топики форумов (Layer 237 / Host 122+)
+| Метод | C++ обёртка (`koto::services`) | Параметры запроса | Назначение / возвращаемые данные |
+| :--- | :--- | :--- | :--- |
+| `telegram.messages.send.v1` *(обновлён)* | `rich_send_html` / `rich_send_md` | `chat_id`, `rich_message` (`{html, markdown, blocks, rtl, noautolink, files}`), опц. `reply_to_msg_id`, `topic_id` | Отправка Rich Message напрямую от Premium-аккаунта (`messages.sendMessage#fef48f62`) |
+| `telegram.messages.edit.v1` *(обновлён)* | `rich_edit_html` | `chat_id`, `msg_id`, `rich_message` | Редактирование Rich Message (`messages.editMessage#b106e66c`) |
+| `telegram.inline.rich.v1` | `rich_inline_send` | `chat_id`, `html`/`markdown`/`blocks`, опц. `title`, `description`, `buttons`, `reply_to_msg_id`, `topic_id` | Отправка Rich Message с таблицами и кнопками внутри текста через инлайн-бота (`inputBotInlineMessageRichMessage#b43df56c`), возвращает `msg_id` и `rich_token` |
+| `telegram.inline.rich_edit.v1` | `rich_inline_edit` | `rich_token` (или `inline_msg_id`), `html`/`markdown`/`blocks`, опц. `buttons` | Редактирование инлайн Rich Message на месте (`messages.editInlineBotMessage#a423bb51`) |
+| `telegram.rich.get.v1` | `rich_get` | `chat_id`, `msg_id` | Получение полной структуры `RichMessage` (`messages.getRichMessage#501569cf`) |
+| `telegram.rich.translate.v1` | `rich_translate` | `to_lang`, `chat_id`+`ids`/`msg_id` или `rich_message`, опц. `tone` | Перевод Rich Message (`messages.translateRichMessage#1a542004`) |
+| `telegram.rich.compose_ai.v1` | `rich_compose_ai` | `rich_message`, `proofread`, `emojify`, `translate_to_lang` | AI-редактура Rich Message (`messages.composeRichMessageWithAI#8d7ae6af`) |
+| `telegram.bot.widget.send.v1` | `bot_widget_send` | `chat_id`, `html` (или `widget_id`), `width`, `height`, `allow_queries`, `shared_widget`, `public_data`, `chat_data` | Отправка HTML-виджета от бота (`inputMediaWidget#44f6c04e`) |
+| `telegram.bot.widget.edit.v1` | `bot_widget_edit` | `chat_id`+`msg_id` или `rich_token`, `public_data`, `chat_data` | Обновление данных HTML-виджета (`messages.editMessageWidgetData`) |
+| `telegram.bot.settings.v1` | `bot_settings` | `forum_view`, `forum_can_manage_topics`, `forum_sidebar`, `inline_mode`, `callback_mode`, … | Настройка бота через `bots.setBotSettings#7cc0c0ca` |
+| `telegram.forum.topics.v1` *(обновлён)* | `forum_topics` | `chat_id`, `q`, `icon_emoji_id`, `closed`, `limit`, `offset_*` | Список топиков с фильтрами Layer 237 (`icon_emoji_id`, `closed`) и `top_icons` |
+| `telegram.forum.topics_by_id.v1` | `forum_topics_by_id` | `chat_id`, `topics` (`[int, ...]`) или `topic_id` | Получение топиков по ID (`messages.getForumTopicsByID#af0a4a08`) |
+| `telegram.forum.edit_topic.v1` | `forum_edit_topic` | `chat_id`, `topic_id`, опц. `title`, `icon_emoji_id`, `closed`, `hidden` | Редактирование/закрытие/скрытие топика (`messages.editForumTopic#cecc1134`) |
+| `telegram.forum.delete_topic.v1` | `forum_delete_topic` | `chat_id`, `topic_id` | Полное удаление топика и его истории (`messages.deleteTopicHistory#d2816f10`) |
+| `telegram.forum.pin_topic.v1` | `forum_pin_topic` | `chat_id`, `topic_id`, `pinned` (bool) | Закрепление/открепление топика (`messages.updatePinnedForumTopic#175df251`) |
+| `telegram.forum.reorder_pinned.v1` | `forum_reorder_pinned` | `chat_id`, `order` (`[int, ...]`), `force` (bool) | Сортировка закреплённых топиков (`messages.reorderPinnedForumTopics#e7841f0`) |
+| `telegram.forum.toggle.v1` | `forum_toggle` | `chat_id`, `enabled`, `tabs`, `sidebar` | Включение/выключение форума с выбором `tabs` и `sidebar` (`channels.toggleForum#a2952b54`) |
+| `telegram.history.v1` *(обновлён)* | `history` | `peer`, `limit`, опц. `topic_id` / `top_msg_id` | При указании `topic_id` читает ленту именно этого топика (`messages.getReplies`) |
+
+#### Каналы, реакции и статистика (Layer 237 / Host 122+, поддержка `account_id` твинка)
+| Метод | C++ обёртка (`koto::services`) | Параметры запроса | Назначение / возвращаемые данные |
+| :--- | :--- | :--- | :--- |
+| `telegram.messages.react.v1` | `messages_react` | `chat_id`, `msg_id`, `emoji` / `document_id` / `reactions` / `clear`, опц. `big`, `account_id` | Установка или снятие реакции (обычной или кастом-эмодзи), в т. ч. с твинка |
+| `telegram.messages.paid_react.v1` | `messages_paid_react` | `chat_id`, `msg_id`, `count`, опц. `anonymous`, `account_id` | Отправка платной реакции за Telegram Stars (`messages.sendPaidReaction`) |
+| `telegram.channel.discussion.v1` | `channel_discussion` | `chat_id`, `msg_id` | Получение привязанной группы и корневого `root_msg_id` комментариев поста |
+| `telegram.channel.set_discussion.v1` | `channel_set_discussion` | `chat_id`, `group_chat_id` (или `list_available: true`) | Привязка/отвязка группы комментариев или список доступных групп |
+| `telegram.channel.suggested_post.v1` | `channel_suggested_post` | `chat_id`, `msg_id`, `reject`, опц. `schedule_date`, `reject_comment` | Одобрение, планирование или отклонение предложенного поста (`suggested_post`) |
+| `telegram.channel.paid_price.v1` | `channel_paid_price` | `chat_id`, `stars`, `broadcast_messages_allowed` | Настройка цены платных сообщений в ЛС канала (`monoforum`) |
+| `telegram.channel.stats.v1` | `channel_stats` | `chat_id`, `type` (`broadcast`/`megagroup`/`message`/`forwards`/`story`/`poll`), опц. `msg_id`, `dark` | Статистика канала, группы, поста, публичных репостов, сторис и опросов (`stats.*`) |
+| `telegram.channel.settings.v1` | `channel_settings` | `chat_id`, опц. `signatures`, `profiles`, `autotranslation`, `join_request`, `guard_bot`, `restrict_sponsored`, `anti_spam`, `color`, `emoji_status_id`, `boosts_to_unblock`, `main_profile_tab` | Универсальная настройка параметров и оформления канала Layer 237 |
+| `telegram.channel.search_posts.v1` | `channel_search_posts` | `hashtag` / `query`, `limit`, опц. `allow_paid_stars` | Глобальный поиск по публичным постам каналов (`channels.searchPosts`) |
+| `telegram.channel.export_link.v1` | `channel_export_link` | `chat_id`, `msg_id`, опц. `grouped`, `thread` | Экспорт прямой ссылки и HTML-вставки на пост канала |
+| `telegram.channel.send_as.v1` | `channel_send_as` | `chat_id`, опц. `for_paid_reactions`, `for_live_stories` | Список доступных пиров «отправлять от имени» |
+| `telegram.channel.boost.v1` | `channel_boost` | `chat_id`, опц. `slots` | Применение буста Telegram Premium к каналу |
+| `telegram.channel.delete.v1` | `channel_delete` | `chat_id` | Удаление канала (`channels.deleteChannel`) |
+| `telegram.channel.personal_history.v1` | `channel_personal_history` | `chat_id` (user_id), `limit` | История постов личного канала пользователя |
+
+> **Поддержка твинков (Host 122+):** любой Host-сервис `telegram.*` принимает опциональный параметр `account_id` (UID твинка) для выполнения RPC от имени выбранного твинка.
+
 > **Примечание по кэшированию пользователей (Host 121+):** функции `api->user_username` и `api->user_full_json` теперь автоматически используют механизм **stale-while-revalidate** для всех модулей (включая сторонние): закэшированные пользователи возвращаются за 0 мс, а устаревшие записи (>5 мин) обновляются в фоне без блокировки обработчика.
 
 ---

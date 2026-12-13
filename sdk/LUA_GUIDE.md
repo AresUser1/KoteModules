@@ -498,6 +498,8 @@ min_host_version = 2 -- целое число (versionCode APK)
 | **0.4.20** | `114` | `114` | Приоритетный пул `command_workers`, чанковый IPC HTTP-ответов >256 КБ, инлайн-кнопки/баннеры/`.cfg` в Lua 5.4 |
 | **0.4.21** | `118` | `118` | Флаги `KOTO_SEND_AS_VOICE` / `KOTO_SEND_AS_PHOTO` (WebP→PNG) / `KOTO_REPLY_TO_TARGET`, `http_get_ex`, RPC каналов и юзернеймов |
 | **0.4.22** | `119` | `119` | Хост-сервис аватарок `telegram.peer.avatar.v1`, Premium-эмодзи при первой отправке инлайн-панелей, исправление `cb:delete()`, ссылки подарков в `msg.reply.text`, изолированная среда Lua 5.4 |
+| **0.4.24** | `121` | `121` | 60+ системных хост-сервисов MTProto, расширенные хуки событий (`on_edit`/`on_delete`/`on_reaction`/`on_timer`), `koto.host_call` / `tl_invoke`, RU/EN локализация, быстрое кэширование пользователей |
+| **0.4.25** | `122` | `122` | MTProto Layer 237, Rich Messages (Premium + Inline), HTML-виджеты, 100% управление топиками и каналами (реакции, статистика, предложка, настройки), `account_id` твинков, автопросмотры каналов |
 
 ### Что происходит при несовместимости:
 Если пользователь попытается установить модуль с `min_host_version = 2` на старую версию Kotogram (0.1.0):
@@ -920,6 +922,11 @@ end
 | `koto.click_button(chat_id, msg_id, callback_data)` | Нажатие inline-кнопки в сообщении бота. |
 | `koto.edit_message(chat_id, msg_id, text, mode)` | Редактирование произвольного сообщения (также алиасы `reply_markdown`, `edit_markdown`, `send_message`, `download_file`, `get_cache_dir`, `unescape_unicode`, `add_button`, `cb_answer`). |
 | `koto.overlay_show(mode, opts_json)` / `overlay_hide()` / `overlay_set_image(path)` / `overlay_clear()` / `overlay_save(path)` / `overlay_get_state()` | Управление оверлей-холстом поверх экрана. |
+| `koto.rich_send(opts)` / `koto.rich_edit(opts)` / `koto.rich_get(opts)` / `koto.rich_translate(opts)` / `koto.rich_compose_ai(opts)` | Полная работа с Rich Messages напрямую от Premium-аккаунта (HTML / Markdown / `blocks` JSON, Layer 237). |
+| `koto.rich_inline(opts)` / `koto.rich_inline_edit(opts)` | Отправка и живое редактирование Rich Messages с таблицами и кнопками внутри текста через инлайн-бота (`inputBotInlineMessageRichMessage`). |
+| `koto.bot_widget_send(opts)` / `koto.bot_widget_edit(opts)` / `koto.bot_settings(opts)` | HTML-виджеты (Bot API 10.4) и настройка бота (`bots.setBotSettings`, включая `forum_view` и `forum_sidebar`). |
+| `koto.forum_topics(opts)` / `koto.forum_topics_by_id(opts)` / `koto.forum_create_topic(opts)` / `koto.forum_edit_topic(opts)` / `koto.forum_delete_topic(opts)` / `koto.forum_pin_topic(opts)` / `koto.forum_reorder_pinned(opts)` / `koto.forum_toggle(opts)` | 100% управление топиками форумов (создание, редактирование, закрытие, скрытие General, удаление, закрепление, сортировка, режимы `tabs`/`sidebar`). |
+| `koto.messages_react(opts)` / `koto.messages_paid_react(opts)` / `koto.messages_views(opts)` / `koto.channel_*` (`join`, `leave`, `discussion`, `set_discussion`, `suggested_post`, `paid_price`, `stats`, `settings`, `search_posts`, `export_link`, `send_as`, `boost`, `delete`, `personal_history`) | 100% работа с каналами, реакциями (обычными и Stars) и статистикой, с поддержкой `account_id` твинков. |
 | Константы типов настроек | `koto.FIELD_BOOL`, `FIELD_INT`, `FIELD_FLOAT`, `FIELD_STR`, `FIELD_LIST`, `FIELD_URL`, `FIELD_CHOICE`. |
 
 ```lua

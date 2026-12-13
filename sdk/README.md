@@ -1,15 +1,28 @@
-# Kote Module SDK 0.4.13 (Host versionCode 121)
+# Kote Module SDK 0.4.14 (Host versionCode 122)
 
 Официальный набор инструментов для разработки нативных (C/C++) и Lua-модулей юзербота KoteLoader / Kotogram.
 
-* **Целевая версия хоста:** `versionCode 121` (Kotogram / KoteLoader v0.4.24+)
+* **Целевая версия хоста:** `versionCode 122` (Kotogram / KoteLoader v0.4.25+)
 * **Архитектуры:** `arm64-v8a` (64-бит) и `armeabi-v7a` (32-бит)
 * **Минимальный Android:** API 26+ (Android 8.0+)
 * **Стандарты:** C11 / C++20, Module ABI 3
 * **Мультиязычность:** Полная поддержка русского и английского языков (RU / EN)
 * **Руководство по 32-битным модулям:** [GUIDE_32BIT.md](GUIDE_32BIT.md)
-* **Руководство по сервисам хоста (121+):** [HOST_SERVICES.md](HOST_SERVICES.md)
-* **Руководство по Lua-модулям (v0.4.24):** [LUA_GUIDE.md](LUA_GUIDE.md)
+* **Руководство по сервисам хоста (122+):** [HOST_SERVICES.md](HOST_SERVICES.md)
+* **Руководство по Lua-модулям (v0.4.25):** [LUA_GUIDE.md](LUA_GUIDE.md)
+
+---
+
+## 🚀 Что нового в SDK 0.4.14 (Host 122 / MTProto Layer 237)
+
+1. 📡 **MTProto Layer 237, Rich Messages и HTML-виджеты:**
+   - Полная поддержка **Rich Messages** (`inputRichMessageHTML`, `inputRichMessageMarkdown`, `inputRichMessage` с `Vector<PageBlock>`) как напрямую от Premium-аккаунта (`telegram.messages.send.v1` / `edit.v1` / `drafts.set.v1`), так и через MTProto инлайн-бота (`telegram.inline.rich.v1` / `rich_edit.v1`, с таблицами и кнопками внутри текста).
+   - Новые сервисы: `telegram.rich.get.v1`, `telegram.rich.translate.v1`, `telegram.rich.compose_ai.v1`, `telegram.bot.widget.send.v1` / `edit.v1`, `telegram.bot.settings.v1`.
+2. 🧵 **100% поддержка топиков форумов и каналов + `account_id` (твинки):**
+   - Полный цикл управления топиками: `telegram.forum.topics_by_id.v1`, `edit_topic.v1` (с авторазделением `title`/`closed`/`hidden`), `delete_topic.v1`, `pin_topic.v1`, `reorder_pinned.v1`, `toggle.v1` (`tabs`/`sidebar`), чтение ленты топика через `telegram.history.v1(topic_id=...)`.
+   - 14 новых канальных и реакционных сервисов: `telegram.messages.react.v1`, `paid_react.v1`, `telegram.channel.discussion.v1`, `set_discussion.v1`, `suggested_post.v1`, `paid_price.v1`, `stats.v1`, `settings.v1`, `search_posts.v1`, `export_link.v1`, `send_as.v1`, `boost.v1`, `delete.v1`, `personal_history.v1`.
+   - Поддержка `account_id` в `host_call_json` для выполнения любого сервиса от имени твинка, автозачёт просмотров каналов (`increment=true`), асинхронный `ClickButton` без 15-секундных зависаний и мгновенные `stop*`/`cancel*` команды без блокировки на мьютексе.
+   - Добавлены 31 C++20 обёртка в `koto_services.hpp` и 35 новых Lua-функций в `koto.*`.
 
 ---
 
