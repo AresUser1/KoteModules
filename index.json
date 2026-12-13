@@ -578,26 +578,26 @@
       ],
       "size": 459848,
       "sha256": "115b701a67f86fa537cf04fd81b2e6e25ba70a9f09d7ddc4386c9a2b8ccc6b22",
-      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/bakufarm.so",
+      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@9ad649b/dist/android-arm64-v8a/bakufarm.so",
       "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/bakufarm.cpp",
       "license": "MIT",
       "min_host_version": 122,
       "size_arm64": 459848,
       "sha256_arm64": "115b701a67f86fa537cf04fd81b2e6e25ba70a9f09d7ddc4386c9a2b8ccc6b22",
-      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/bakufarm.so",
+      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@9ad649b/dist/android-arm64-v8a/bakufarm.so",
       "size_arm32": 382600,
       "sha256_arm32": "79e24b6463b7fd78923965b70d7963b20a2ab4b30caf17f08f275f4afc16861c",
-      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/bakufarm.so",
+      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@9ad649b/dist/android-armeabi-v7a/bakufarm.so",
       "architectures": {
         "arm64-v8a": {
           "sha256": "115b701a67f86fa537cf04fd81b2e6e25ba70a9f09d7ddc4386c9a2b8ccc6b22",
           "size": 459848,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/bakufarm.so"
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@9ad649b/dist/android-arm64-v8a/bakufarm.so"
         },
         "armeabi-v7a": {
           "sha256": "79e24b6463b7fd78923965b70d7963b20a2ab4b30caf17f08f275f4afc16861c",
           "size": 382600,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/bakufarm.so"
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@9ad649b/dist/android-armeabi-v7a/bakufarm.so"
         }
       },
       "verified": true
@@ -4421,26 +4421,26 @@
       ],
       "size": 178776,
       "sha256": "e722982612bc75256d7d26cd5de2cc2462483d1eb5ddb7141e6020832190612a",
-      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/rp.so",
+      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@9ad649b/dist/android-arm64-v8a/rp.so",
       "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/rp.cpp",
       "license": "MIT",
       "min_host_version": 60,
       "size_arm64": 178776,
       "sha256_arm64": "e722982612bc75256d7d26cd5de2cc2462483d1eb5ddb7141e6020832190612a",
-      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/rp.so",
+      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@9ad649b/dist/android-arm64-v8a/rp.so",
       "size_arm32": 136492,
       "sha256_arm32": "053a55e44a7c2a530e0cc4dfda2d0c6b2932210c265643fc42e2cf4c72b2a669",
-      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/rp.so",
+      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@9ad649b/dist/android-armeabi-v7a/rp.so",
       "architectures": {
         "arm64-v8a": {
           "sha256": "e722982612bc75256d7d26cd5de2cc2462483d1eb5ddb7141e6020832190612a",
           "size": 178776,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/rp.so"
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@9ad649b/dist/android-arm64-v8a/rp.so"
         },
         "armeabi-v7a": {
           "sha256": "053a55e44a7c2a530e0cc4dfda2d0c6b2932210c265643fc42e2cf4c72b2a669",
           "size": 136492,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/rp.so"
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@9ad649b/dist/android-armeabi-v7a/rp.so"
         }
       },
       "verified": true
