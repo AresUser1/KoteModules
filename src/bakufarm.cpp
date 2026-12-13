@@ -48,7 +48,7 @@ namespace {
 using json = nlohmann::json;
 
 constexpr const char* MODULE_NAME    = "bakufarm";
-constexpr const char* MODULE_VERSION = "1.3.2";
+constexpr const char* MODULE_VERSION = "1.3.3";
 
 constexpr const char* BOT_BAKU_1 = "MafiaBakuBlackBot";
 constexpr const char* BOT_BAKU_2 = "MafiaBakuBlack1Bot";
@@ -200,7 +200,7 @@ static long long resolve_bot_for_account(koto_ctx* ctx, const koto_api* api,
 }
 
 static bool send_text_as(koto_ctx* ctx, const koto_api* api, long long account_id,
-                         long long chat_id, const std::string& text) {
+                         long long chat_id, const std::string& text, std::string* out_err = nullptr) {
     json req = {
         {"chat_id", chat_id},
         {"text", text},
@@ -209,7 +209,68 @@ static bool send_text_as(koto_ctx* ctx, const koto_api* api, long long account_i
     };
     std::string raw = koto::services::call(ctx, api, "telegram.messages.send.v1", req.dump());
     auto j = json::parse(raw, nullptr, false);
-    return j.is_object() && j.value("ok", false);
+    if (j.is_object() && j.value("ok", false)) return true;
+
+    std::string err = j.is_object() ? j.value("error", std::string("send_fail")) : "parse_fail";
+
+    // Fallback для групп/каналов на твинке (если группа в архиве folder_id=1 или не в кэше client.input_peer_for):
+    // Ищем access_hash группы в messages.getDialogs (folder 0 и folder 1) и шлём напрямую через messages.sendMessage!
+    if (chat_id < 0) {
+        long long bare = (chat_id <= -1000000000000LL) ? (-chat_id - 1000000000000LL) : (-chat_id);
+        bool is_supergroup = (chat_id <= -1000000000000LL);
+        json resolved_peer;
+
+        if (!is_supergroup) {
+            resolved_peer = {{"_", "inputPeerChat"}, {"chat_id", bare}};
+        } else {
+            for (int folder : {1, 0}) {
+                json dlg_params = {
+                    {"exclude_pinned", false},
+                    {"folder_id", folder},
+                    {"offset_date", 0},
+                    {"offset_id", 0},
+                    {"offset_peer", {{"_", "inputPeerEmpty"}}},
+                    {"limit", 100},
+                    {"hash", 0}
+                };
+                auto dres = tl_invoke(ctx, api, account_id, "messages.getDialogs", dlg_params);
+                if (!dres.value("ok", false) || !dres.contains("result") || !dres["result"].is_object()) continue;
+                const auto& r = dres["result"];
+                if (!r.contains("chats") || !r["chats"].is_array()) continue;
+                for (const auto& ch : r["chats"]) {
+                    if (!ch.is_object()) continue;
+                    if (ch.value("id", 0LL) == bare && ch.contains("access_hash") && ch["access_hash"].is_number_integer()) {
+                        resolved_peer = {
+                            {"_", "inputPeerChannel"},
+                            {"channel_id", bare},
+                            {"access_hash", ch["access_hash"].get<long long>()}
+                        };
+                        break;
+                    }
+                }
+                if (resolved_peer.is_object()) break;
+            }
+        }
+
+        if (resolved_peer.is_object()) {
+            static std::atomic<long long> s_rand_seq{1};
+            long long rid = (static_cast<long long>(std::time(nullptr)) << 20) ^ (account_id & 0xFFFFF) ^ (s_rand_seq.fetch_add(1) * 2654435761LL);
+            json sm_params = {
+                {"no_webpage", true},
+                {"peer", resolved_peer},
+                {"message", text},
+                {"random_id", rid}
+            };
+            auto sres = tl_invoke(ctx, api, account_id, "messages.sendMessage", sm_params);
+            if (sres.value("ok", false)) return true;
+            err = sres.value("error", err);
+        }
+    }
+
+    if (out_err) *out_err = err;
+    bf_log(ctx, api, 2, "send_text_as fail uid=" + std::to_string(account_id) +
+           " cid=" + std::to_string(chat_id) + " err=" + err);
+    return false;
 }
 
 static json get_raw_history(koto_ctx* ctx, const koto_api* api, long long account_id,
@@ -1068,17 +1129,29 @@ static void cmd_bakufarm(koto_ctx* ctx, const koto_api* api) {
         if (don_needs && peaceful_needy == 0) {
             set_phase("Раунд #" + std::to_string(round_num) + ": Дон (" + accounts[don_idx].name + ") фармит — выходят мирные!");
             edit_progress(ctx, api, chat_id, status_msg_id);
+            std::string lerr;
+            int left_ok = 0;
             for (size_t pi = 0; pi < peaceful_squad.size() && !g_stop_flag.load(); ++pi) {
-                send_text_as(ctx, api, accounts[peaceful_squad[pi]].uid, chat_id, "/leave@" + bot_user);
+                if (send_text_as(ctx, api, accounts[peaceful_squad[pi]].uid, chat_id, "/leave@" + bot_user, &lerr)) left_ok++;
                 if (pi + 1 < peaceful_squad.size()) sleep_interruptible(1500);
             }
-            accounts[don_idx].dollars += 10;
+            if (left_ok > 0) {
+                accounts[don_idx].dollars += 10;
+            } else {
+                set_phase("Раунд #" + std::to_string(round_num) + ": ошибка /leave мирных (" + lerr + ")");
+                edit_progress(ctx, api, chat_id, status_msg_id);
+            }
         } else {
             set_phase("Раунд #" + std::to_string(round_num) + ": ливает Дон (" + accounts[don_idx].name + ") — мирные +10$!");
             edit_progress(ctx, api, chat_id, status_msg_id);
-            send_text_as(ctx, api, don_uid, chat_id, "/leave@" + bot_user);
-            for (size_t pidx : peaceful_squad) {
-                accounts[pidx].dollars += 10;
+            std::string lerr;
+            if (send_text_as(ctx, api, don_uid, chat_id, "/leave@" + bot_user, &lerr)) {
+                for (size_t pidx : peaceful_squad) {
+                    accounts[pidx].dollars += 10;
+                }
+            } else {
+                set_phase("Раунд #" + std::to_string(round_num) + ": ошибка /leave Дона (" + lerr + ")");
+                edit_progress(ctx, api, chat_id, status_msg_id);
             }
         }
 
