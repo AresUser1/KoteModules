@@ -366,10 +366,14 @@ static int on_watch(koto_ctx* ctx, const koto_api* api) {
         }
     };
 
-    // Если сообщение НЕ от Dox-бота — проверяем таймаут (60 сек), но сначала заглядываем в историю бота
+    // Если сообщение НЕ от Dox-бота — проверяем историю бота каждые 2 сек (если state==2) и таймаут 60 сек
     if (!from_dox_bot) {
-        if (time(nullptr) - start_t > 60) {
-            // Перед таймаутом проверяем последние 3 сообщения в ЛС бота (на случай пропущенного edit/update)
+        long long now_t = static_cast<long long>(time(nullptr));
+        long long last_poll = koto_utils::db_get_int64(api, ctx, "dox_last_poll_t", 0);
+        bool should_poll = (state == 2 && now_t - start_t >= 2 && now_t - last_poll >= 2);
+        bool timed_out = (now_t - start_t > 60);
+        if (should_poll || timed_out) {
+            koto_utils::db_set_int64(api, ctx, "dox_last_poll_t", now_t);
             if (bot_id != 0 && api->get_history_json) {
                 char hbuf[32768] = {0};
                 int hlen = api->get_history_json(ctx, bot_id, 0, 4, 0, hbuf, sizeof(hbuf) - 1);
@@ -399,18 +403,20 @@ static int on_watch(koto_ctx* ctx, const koto_api* api) {
                     } catch (...) {}
                 }
             }
-            koto_utils::db_set_int64(api, ctx, "dox_state", 0);
-            char bot_buf[256] = {0};
-            api->db_get(ctx, "dox_bot_username", bot_buf, sizeof(bot_buf) - 1);
-            std::string dox_bot_username = bot_buf[0] ? bot_buf : "@DoxBot";
+            if (timed_out) {
+                koto_utils::db_set_int64(api, ctx, "dox_state", 0);
+                char bot_buf[256] = {0};
+                api->db_get(ctx, "dox_bot_username", bot_buf, sizeof(bot_buf) - 1);
+                std::string dox_bot_username = bot_buf[0] ? bot_buf : "@DoxBot";
 
-            api->c_reset(ctx);
-            api->c_emoji(ctx, "❌", EMO_FAIL);
-            api->c_fmt(ctx, en ? " Error: Dox bot " : " Ошибка: Dox-бот ", KOTO_ENT_BOLD);
-            api->c_fmt(ctx, dox_bot_username.c_str(), KOTO_ENT_CODE);
-            api->c_text(ctx, en ? " did not respond within 60 seconds."
-                                : " не ответил в течение 60 секунд.");
-            deliver_origin();
+                api->c_reset(ctx);
+                api->c_emoji(ctx, "❌", EMO_FAIL);
+                api->c_fmt(ctx, en ? " Error: Dox bot " : " Ошибка: Dox-бот ", KOTO_ENT_BOLD);
+                api->c_fmt(ctx, dox_bot_username.c_str(), KOTO_ENT_CODE);
+                api->c_text(ctx, en ? " did not respond within 60 seconds."
+                                    : " не ответил в течение 60 секунд.");
+                deliver_origin();
+            }
         }
         return 0;
     }
@@ -463,11 +469,12 @@ static int on_watch(koto_ctx* ctx, const koto_api* api) {
         }
 
         if (!tg_btn_data.empty()) {
+            koto_utils::db_set_int64(api, ctx, "dox_state", 2); // Ожидаем ответное досье с телефоном
+            koto_utils::db_set_int64(api, ctx, "dox_start_t", time(nullptr)); // Сбрасываем таймер после клика
+            koto_utils::db_set_int64(api, ctx, "dox_last_poll_t", 0);
             if (api->click_button) {
                 api->click_button(ctx, bot_id ? bot_id : chat_id, msg_id, tg_btn_data.c_str());
             }
-            koto_utils::db_set_int64(api, ctx, "dox_state", 2); // Ожидаем ответное досье с телефоном
-            koto_utils::db_set_int64(api, ctx, "dox_start_t", time(nullptr)); // Сбрасываем таймер после клика
             return 1;
         }
 
@@ -574,13 +581,13 @@ static const koto_module MODULE = {
     KOTO_MODULE_ABI,
     "dox",
     "[ru] Интеграция с Dox-ботами: автовыбор Telegram и поиск номера (C++ ABI 3). [en] Dox-bot integration: auto-select Telegram and phone lookup (C++ ABI 3).",
-    "1.1.1",
+    "1.1.2",
     28,
     0,
     COMMANDS,
     sizeof(COMMANDS) / sizeof(COMMANDS[0]),
     &on_watch,
-    KOTO_WATCH_INCOMING,
+    KOTO_WATCH_INCOMING | KOTO_WATCH_EDITED,
     nullptr,
     nullptr, 0,
     nullptr
