@@ -4964,8 +4964,8 @@
       "name": "twinsync",
       "display_name": "TwinSync (Синхронная армия твинков)",
       "author": "Kote",
-      "description": "[ru] Синхронные действия всеми твинками в чате: массовое сообщение (с поддержкой реплая и топиков), синхронные реакции и режим «Жди меня» на 5 минут (твинки мгновенно повторяют любую твою реакцию, включая Premium, даже без према). [en] Synchronized twin messages, reactions, and 5-minute reaction follow mode.",
-      "version": "1.0.0",
+      "description": "[ru] Синхронные действия всеми твинками в чате: массовое сообщение (реплай и топики), синхронные реакции и одноразовое ожидание реакции .twait (до 5 мин: ставишь любую реакцию, в т.ч. Premium — твинки жмут её следом и сразу отключаются; .twait multi — серия). [en] Synchronized twin messages, reactions, and one-shot reaction wait mode.",
+      "version": "1.0.1",
       "kind": "so",
       "abi": "arm64-v8a, armeabi-v7a",
       "commands": [
@@ -4986,8 +4986,8 @@
         },
         {
           "name": "twait",
-          "doc": "[ru] Режим «Жди меня»: в течение N минут (по умолч. 5) твинки повторяют любую твою реакцию, включая Premium [en] Follow mode: twins mirror any reaction you place",
-          "usage": "[минут]"
+          "doc": "[ru] Одноразово ждать твою реакцию (таймаут 5 мин): поставишь любую (в т.ч. Premium) — твинки сразу нажмут её и отключатся (.twait multi — серия) [en] One-shot wait for your next reaction (5m timeout)",
+          "usage": "[reply | multi]"
         },
         {
           "name": "tfollow",
@@ -5000,27 +5000,27 @@
           "usage": ""
         }
       ],
-      "size": 380264,
-      "sha256": "c6aa851908060a10c2fabc15cd057f49894461aa4659ce2638ea364fa4a951bc",
+      "size": 381952,
+      "sha256": "5a93f8fb5bc37a74e860103b84592f4af84c19600caaf4ad7cdb005219882fcf",
       "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/twinsync.so",
       "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/twinsync.cpp",
       "license": "MIT",
       "min_host_version": 122,
-      "size_arm64": 380264,
-      "sha256_arm64": "c6aa851908060a10c2fabc15cd057f49894461aa4659ce2638ea364fa4a951bc",
+      "size_arm64": 381952,
+      "sha256_arm64": "5a93f8fb5bc37a74e860103b84592f4af84c19600caaf4ad7cdb005219882fcf",
       "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/twinsync.so",
-      "size_arm32": 307620,
-      "sha256_arm32": "51e8f51527e1a6ed1de57e4d3d03119fac443508a1a1fc686913983202c621d2",
+      "size_arm32": 309324,
+      "sha256_arm32": "5ffb5a70ead818d72682bd3de2ed397e327817c7a3921cce4ff9d40fcce7a8ac",
       "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/twinsync.so",
       "architectures": {
         "arm64-v8a": {
-          "sha256": "c6aa851908060a10c2fabc15cd057f49894461aa4659ce2638ea364fa4a951bc",
-          "size": 380264,
+          "sha256": "5a93f8fb5bc37a74e860103b84592f4af84c19600caaf4ad7cdb005219882fcf",
+          "size": 381952,
           "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/twinsync.so"
         },
         "armeabi-v7a": {
-          "sha256": "51e8f51527e1a6ed1de57e4d3d03119fac443508a1a1fc686913983202c621d2",
-          "size": 307620,
+          "sha256": "5ffb5a70ead818d72682bd3de2ed397e327817c7a3921cce4ff9d40fcce7a8ac",
+          "size": 309324,
           "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/twinsync.so"
         }
       },

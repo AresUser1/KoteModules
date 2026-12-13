@@ -30,7 +30,7 @@ namespace {
 using json = nlohmann::json;
 
 constexpr const char* MODULE_NAME    = "twinsync";
-constexpr const char* MODULE_VERSION = "1.0.0";
+constexpr const char* MODULE_VERSION = "1.0.1";
 
 struct TwinInfo {
     long long uid = 0;
@@ -41,6 +41,7 @@ struct TwinInfo {
 
 struct WaitSession {
     bool active = false;
+    bool one_shot = true;
     long long chat_id = 0;
     int target_msg_id = 0; // 0 = любое сообщение в chat_id
     long long expires_at = 0;
@@ -256,11 +257,17 @@ static void cmd_twait(koto_ctx* ctx, const koto_api* api) {
     long long cid = api->chat_id ? api->chat_id(ctx) : 0;
     int target_mid = static_cast<int>(api->reply_msg_id ? api->reply_msg_id(ctx) : 0);
     int wait_sec = get_cfg_int(ctx, api, "wait_seconds", 300, 15, 3600);
+    bool one_shot = get_cfg_bool(ctx, api, "wait_oneshot", true);
+    const char* raw_arg = api->cmd_args ? api->cmd_args(ctx) : nullptr;
+    std::string arg = raw_arg ? trim_str(raw_arg) : "";
+    if (arg == "multi" || arg == "loop" || arg == "all") one_shot = false;
+    else if (arg == "once" || arg == "1") one_shot = true;
     long long now = static_cast<long long>(std::time(nullptr));
 
     {
         std::lock_guard<std::mutex> lk(g_wait_mtx);
         g_wait.active = true;
+        g_wait.one_shot = one_shot;
         g_wait.chat_id = cid;
         g_wait.target_msg_id = target_mid;
         g_wait.expires_at = now + wait_sec;
@@ -274,12 +281,14 @@ static void cmd_twait(koto_ctx* ctx, const koto_api* api) {
     long long me = api->get_me ? api->get_me(ctx) : 0;
     if (me > 0) {
         std::string info = en
-            ? ("👀 TwinSync «Wait for me» active for " + std::to_string(wait_sec / 60) + "m in chat " + std::to_string(cid) +
+            ? ("👀 TwinSync waiting for your reaction (up to " + std::to_string(wait_sec / 60) + "m" +
+               (one_shot ? ", one-shot" : ", multi") + ") in chat " + std::to_string(cid) +
                (target_mid > 0 ? (" (msg #" + std::to_string(target_mid) + ")") : " (any message)") +
-               ". Put any reaction (even Premium) — all twins will copy it!")
-            : ("👀 Режим «Жди меня» включён на " + std::to_string(wait_sec / 60) + " мин в чате " + std::to_string(cid) +
+               ". Tap any reaction (even Premium) — all twins will press it!")
+            : ("👀 Твинки ждут твою реакцию (таймаут " + std::to_string(wait_sec / 60) + " мин" +
+               (one_shot ? ", на 1 реакцию" : ", режим серии") + ") в чате " + std::to_string(cid) +
                (target_mid > 0 ? (" (сообщение #" + std::to_string(target_mid) + ")") : " (любое сообщение)") +
-               ". Поставь любую реакцию (даже Premium) — все твинки сразу нажмут её!");
+               ". Поставь нужную реакцию (даже Premium) — все твинки сразу нажмут её и отключатся!");
         api->c_reset(ctx);
         api->c_text(ctx, info.c_str());
         api->c_send(ctx, me, KOTO_NO_LINK_PREVIEW);
@@ -361,8 +370,14 @@ static int on_watch(koto_ctx* ctx, const koto_api* api) {
     std::string dedup_key = std::to_string(ev_mid) + ":" + (chosen_doc_id != 0 ? ("doc:" + std::to_string(chosen_doc_id)) : ("emo:" + chosen_emoji));
     {
         std::lock_guard<std::mutex> lk(g_wait_mtx);
+        if (!g_wait.active) return 0;
         if (g_wait.applied_keys.count(dedup_key)) return 0;
         g_wait.applied_keys.insert(dedup_key);
+        if (g_wait.one_shot) {
+            // Одноразовый режим: поймали нужную реакцию — сразу снимаем ожидание!
+            g_wait.active = false;
+            g_wait.applied_keys.clear();
+        }
     }
 
     int delay_ms = get_cfg_int(ctx, api, "delay_ms", 120, 0, 5000);
@@ -408,9 +423,16 @@ static const koto_setting_field SETTINGS[] = {
     },
     {
         "wait_seconds",
-        "[ru] Длительность режима «Жди меня» в секундах (по умолчанию 300 = 5 мин) [en] Duration of wait-for-me mode in seconds (default 300 = 5m)",
+        "[ru] Таймаут ожидания реакции в .twait в секундах (по умолчанию 300 = 5 мин) [en] Reaction wait timeout in .twait in seconds (default 300 = 5m)",
         KOTO_FIELD_INT,
         "300",
+        nullptr
+    },
+    {
+        "wait_oneshot",
+        "[ru] Автоматически отключать .twait после первой поставленной реакции (1 = да, 0 = повторять все до конца таймаута) [en] Auto-disarm .twait after the first reaction (1 = one-shot, 0 = multi)",
+        KOTO_FIELD_BOOL,
+        "1",
         nullptr
     }
 };
@@ -419,7 +441,7 @@ static const koto_command COMMANDS[] = {
     {"tsay",      &cmd_tsay,      KOTO_LEVEL_OWNER, "[ru] Синхронно написать текст со всех твинков (команда удаляется, поддерживает реплай) [en] Sync-send text from all twins (deletes command, supports reply)", "<текст>"},
     {"twrite",    &cmd_tsay,      KOTO_LEVEL_OWNER, "[ru] Алиас для .tsay [en] Alias for .tsay", "<текст>"},
     {"tlike",     &cmd_tlike,     KOTO_LEVEL_OWNER, "[ru] Реплаем: поставить реакцию (обычную или Premium) со всех аккаунтов [en] Reply: react (standard or Premium) from all accounts", "<эмодзи>"},
-    {"twait",     &cmd_twait,     KOTO_LEVEL_OWNER, "[ru] Режим «Жди меня» на 5 мин: любую твою реакцию (даже Premium) повторяют все твинки [en] Wait-for-me mode (5m): any reaction you place (even Premium) is copied by all twins", "[reply]"},
+    {"twait",     &cmd_twait,     KOTO_LEVEL_OWNER, "[ru] Ждать твою реакцию (до 5 мин): поставишь любую (даже Premium) — твинки сразу нажмут её и отключатся (.twait multi — серия) [en] Wait for your next reaction (up to 5m, one-shot): twins press it immediately", "[reply | multi]"},
     {"tfollow",   &cmd_twait,     KOTO_LEVEL_OWNER, "[ru] Алиас для .twait [en] Alias for .twait", "[reply]"},
     {"twaitstop", &cmd_twaitstop, KOTO_LEVEL_OWNER, "[ru] Остановить режим «Жди меня» [en] Stop wait-for-me mode", nullptr}
 };
