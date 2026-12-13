@@ -48,7 +48,7 @@ namespace {
 using json = nlohmann::json;
 
 constexpr const char* MODULE_NAME    = "bakufarm";
-constexpr const char* MODULE_VERSION = "1.3.3";
+constexpr const char* MODULE_VERSION = "1.3.4";
 
 constexpr const char* BOT_BAKU_1 = "MafiaBakuBlackBot";
 constexpr const char* BOT_BAKU_2 = "MafiaBakuBlack1Bot";
@@ -199,56 +199,63 @@ static long long resolve_bot_for_account(koto_ctx* ctx, const koto_api* api,
     return 0;
 }
 
+// Кэш собственных inputPeerChannel твинков для текущей группы (чтобы не путать access_hash с основой!)
+static std::mutex g_peer_cache_mtx;
+static std::unordered_map<std::string, json> g_twin_peer_cache;
+
 static bool send_text_as(koto_ctx* ctx, const koto_api* api, long long account_id,
                          long long chat_id, const std::string& text, std::string* out_err = nullptr) {
-    json req = {
-        {"chat_id", chat_id},
-        {"text", text},
-        {"no_webpage", true},
-        {"account_id", account_id}
-    };
-    std::string raw = koto::services::call(ctx, api, "telegram.messages.send.v1", req.dump());
-    auto j = json::parse(raw, nullptr, false);
-    if (j.is_object() && j.value("ok", false)) return true;
+    long long me_uid = api->get_me ? api->get_me(ctx) : 0;
 
-    std::string err = j.is_object() ? j.value("error", std::string("send_fail")) : "parse_fail";
-
-    // Fallback для групп/каналов на твинке (если группа в архиве folder_id=1 или не в кэше client.input_peer_for):
-    // Ищем access_hash группы в messages.getDialogs (folder 0 и folder 1) и шлём напрямую через messages.sendMessage!
-    if (chat_id < 0) {
+    // Для твинка, отправляющего в супергруппу/канал (chat_id < 0):
+    // Сразу берём СОБСТВЕННЫЙ access_hash группы у этого твинка через messages.getDialogs(limit=20)
+    // (чтобы не словить CHANNEL_INVALID из-за access_hash основы!).
+    if (chat_id < 0 && me_uid > 0 && account_id != me_uid) {
         long long bare = (chat_id <= -1000000000000LL) ? (-chat_id - 1000000000000LL) : (-chat_id);
         bool is_supergroup = (chat_id <= -1000000000000LL);
+        std::string ckey = std::to_string(account_id) + ":" + std::to_string(chat_id);
         json resolved_peer;
 
         if (!is_supergroup) {
             resolved_peer = {{"_", "inputPeerChat"}, {"chat_id", bare}};
         } else {
-            for (int folder : {1, 0}) {
-                json dlg_params = {
-                    {"exclude_pinned", false},
-                    {"folder_id", folder},
-                    {"offset_date", 0},
-                    {"offset_id", 0},
-                    {"offset_peer", {{"_", "inputPeerEmpty"}}},
-                    {"limit", 100},
-                    {"hash", 0}
-                };
-                auto dres = tl_invoke(ctx, api, account_id, "messages.getDialogs", dlg_params);
-                if (!dres.value("ok", false) || !dres.contains("result") || !dres["result"].is_object()) continue;
-                const auto& r = dres["result"];
-                if (!r.contains("chats") || !r["chats"].is_array()) continue;
-                for (const auto& ch : r["chats"]) {
-                    if (!ch.is_object()) continue;
-                    if (ch.value("id", 0LL) == bare && ch.contains("access_hash") && ch["access_hash"].is_number_integer()) {
-                        resolved_peer = {
-                            {"_", "inputPeerChannel"},
-                            {"channel_id", bare},
-                            {"access_hash", ch["access_hash"].get<long long>()}
-                        };
+            {
+                std::lock_guard<std::mutex> lk(g_peer_cache_mtx);
+                auto it = g_twin_peer_cache.find(ckey);
+                if (it != g_twin_peer_cache.end()) resolved_peer = it->second;
+            }
+            if (!resolved_peer.is_object()) {
+                for (int folder : {0, 1}) {
+                    json dlg_params = {
+                        {"exclude_pinned", false},
+                        {"folder_id", folder},
+                        {"offset_date", 0},
+                        {"offset_id", 0},
+                        {"offset_peer", {{"_", "inputPeerEmpty"}}},
+                        {"limit", 20},
+                        {"hash", 0}
+                    };
+                    auto dres = tl_invoke(ctx, api, account_id, "messages.getDialogs", dlg_params);
+                    if (!dres.value("ok", false) || !dres.contains("result") || !dres["result"].is_object()) continue;
+                    const auto& r = dres["result"];
+                    if (!r.contains("chats") || !r["chats"].is_array()) continue;
+                    for (const auto& ch : r["chats"]) {
+                        if (!ch.is_object()) continue;
+                        if (ch.value("id", 0LL) == bare && ch.contains("access_hash") && ch["access_hash"].is_number_integer()) {
+                            resolved_peer = {
+                                {"_", "inputPeerChannel"},
+                                {"channel_id", bare},
+                                {"access_hash", ch["access_hash"].get<long long>()}
+                            };
+                            break;
+                        }
+                    }
+                    if (resolved_peer.is_object()) {
+                        std::lock_guard<std::mutex> lk(g_peer_cache_mtx);
+                        g_twin_peer_cache[ckey] = resolved_peer;
                         break;
                     }
                 }
-                if (resolved_peer.is_object()) break;
             }
         }
 
@@ -263,10 +270,24 @@ static bool send_text_as(koto_ctx* ctx, const koto_api* api, long long account_i
             };
             auto sres = tl_invoke(ctx, api, account_id, "messages.sendMessage", sm_params);
             if (sres.value("ok", false)) return true;
-            err = sres.value("error", err);
+            if (out_err) *out_err = "tl_send:" + sres.value("error", std::string("unknown"));
+            return false;
         }
+        if (out_err) *out_err = "twin_peer_not_in_top20_dialogs";
+        return false;
     }
 
+    json req = {
+        {"chat_id", chat_id},
+        {"text", text},
+        {"no_webpage", true},
+        {"account_id", account_id}
+    };
+    std::string raw = koto::services::call(ctx, api, "telegram.messages.send.v1", req.dump());
+    auto j = json::parse(raw, nullptr, false);
+    if (j.is_object() && j.value("ok", false)) return true;
+
+    std::string err = j.is_object() ? j.value("error", std::string("send_fail")) : "parse_fail";
     if (out_err) *out_err = err;
     bf_log(ctx, api, 2, "send_text_as fail uid=" + std::to_string(account_id) +
            " cid=" + std::to_string(chat_id) + " err=" + err);
