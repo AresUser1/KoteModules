@@ -48,7 +48,7 @@ namespace {
 using json = nlohmann::json;
 
 constexpr const char* MODULE_NAME    = "bakufarm";
-constexpr const char* MODULE_VERSION = "1.3.0";
+constexpr const char* MODULE_VERSION = "1.3.1";
 
 constexpr const char* BOT_BAKU_1 = "MafiaBakuBlackBot";
 constexpr const char* BOT_BAKU_2 = "MafiaBakuBlack1Bot";
@@ -242,19 +242,26 @@ static json get_raw_history(koto_ctx* ctx, const koto_api* api, long long accoun
     return json::array();
 }
 
-static bool check_account_in_chat(koto_ctx* ctx, const koto_api* api, long long account_id, long long chat_id) {
-    json params = {
-        {"peer", chat_id},
-        {"offset_id", 0},
-        {"offset_date", 0},
-        {"add_offset", 0},
-        {"limit", 1},
-        {"max_id", 0},
-        {"min_id", 0},
-        {"hash", 0}
-    };
-    auto res = tl_invoke(ctx, api, account_id, "messages.getHistory", params);
-    return res.value("ok", false);
+static std::unordered_set<long long> get_chat_member_uids(koto_ctx* ctx, const koto_api* api, long long chat_id) {
+    std::unordered_set<long long> members;
+    for (int offset = 0; offset < 1000; offset += 200) {
+        std::string raw = koto::services::chat_participants(ctx, api, chat_id, offset, 200);
+        auto j = json::parse(raw, nullptr, false);
+        if (!j.is_object() || !j.value("ok", false)) break;
+        int added = 0;
+        const char* keys[] = {"participants", "users", "members"};
+        for (const char* k : keys) {
+            if (j.contains(k) && j[k].is_array()) {
+                for (const auto& it : j[k]) {
+                    if (!it.is_object()) continue;
+                    long long uid = it.value("user_id", it.value("id", 0LL));
+                    if (uid > 0 && members.insert(uid).second) added++;
+                }
+            }
+        }
+        if (added < 150) break;
+    }
+    return members;
 }
 
 static bool click_callback_as(koto_ctx* ctx, const koto_api* api, long long account_id,
@@ -809,8 +816,9 @@ static void cmd_bakufarm(koto_ctx* ctx, const koto_api* api) {
         return;
     }
 
-    // Проверяем, кто из наших аккаунтов админ в этом чате и кто вообще состоит в этой группе!
+    // Проверяем, кто из наших аккаунтов админ в этом чате и кто является участником этой группы!
     auto admin_uids = get_chat_admin_uids(ctx, api, chat_id);
+    auto member_uids = check_only ? std::unordered_set<long long>{} : get_chat_member_uids(ctx, api, chat_id);
     long long admin_uid = 0;
     int in_chat_cnt = 0;
     for (auto& a : accounts) {
@@ -818,14 +826,16 @@ static void cmd_bakufarm(koto_ctx* ctx, const koto_api* api) {
             a.is_admin = true;
             if (admin_uid == 0) admin_uid = a.uid;
         }
-        if (!check_only) {
-            a.in_chat = a.is_main ? true : check_account_in_chat(ctx, api, a.uid, chat_id);
+        if (!check_only && !member_uids.empty()) {
+            a.in_chat = a.is_main || a.is_admin || (member_uids.count(a.uid) > 0);
+        } else {
+            a.in_chat = true;
         }
         if (a.in_chat) in_chat_cnt++;
     }
     if (!check_only && in_chat_cnt < 4) {
         api->c_reset(ctx);
-        std::string msg = "❌ В этой группе нужно минимум 4 наших онлайн-аккаунта, сейчас в группе: " + std::to_string(in_chat_cnt);
+        std::string msg = "❌ В этой группе нужно минимум 4 наших аккаунта-участника, сейчас найдено: " + std::to_string(in_chat_cnt);
         api->c_text(ctx, msg.c_str());
         api->c_edit(ctx, KOTO_NO_LINK_PREVIEW);
         return;
