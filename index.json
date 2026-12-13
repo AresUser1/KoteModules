@@ -4,463 +4,6 @@
   "updated": "2026-12-10",
   "modules": [
     {
-      "id": "hangman",
-      "name": "hangman",
-      "display_name": "Hangman",
-      "author": "Kote",
-      "description": "[ru] Игра «Виселица» (полностью автономная, без внешних репо: 160+ русских и 70+ английских слов, 11 стадий и статистика). [en] Standalone Hangman game (offline RU/EN dictionary, 11 stages & win stats).",
-      "version": "1.0.0",
-      "kind": "so",
-      "abi": "arm64-v8a, armeabi-v7a",
-      "commands": [
-        {
-          "name": "hangman",
-          "doc": "[ru] Игра «Виселица» (автономный словарь, 11 стадий, инлайн-алфавит) [en] Hangman game (offline dictionary, 11 stages, inline keyboard)",
-          "usage": ""
-        },
-        {
-          "name": "hm",
-          "doc": "[ru] Быстрый алиас для .hangman [en] Alias for .hangman",
-          "usage": ""
-        },
-        {
-          "name": "виселица",
-          "doc": "[ru] Быстрый алиас для .hangman [en] Alias for .hangman",
-          "usage": ""
-        },
-        {
-          "name": "oleg",
-          "doc": "[ru] Алиас для .hangman [en] Alias for .hangman",
-          "usage": ""
-        }
-      ],
-      "size": 455528,
-      "sha256": "5063857cab1076299848a78e747c2c5892138b57ad9589f5e1b4bb6eeab19607",
-      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/hangman.so",
-      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/hangman.cpp",
-      "license": "MIT",
-      "min_host_version": 26,
-      "size_arm64": 455528,
-      "sha256_arm64": "5063857cab1076299848a78e747c2c5892138b57ad9589f5e1b4bb6eeab19607",
-      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/hangman.so",
-      "size_arm32": 285236,
-      "sha256_arm32": "0c1d2ef243b7fbf107f765a5a156957064262ec9bbe02b69a49d05daecc5c81c",
-      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/hangman.so",
-      "source": "https://github.com/AresUser1/KoteModules/blob/main/src/hangman.cpp",
-      "architectures": {
-        "arm64-v8a": {
-          "sha256": "5063857cab1076299848a78e747c2c5892138b57ad9589f5e1b4bb6eeab19607",
-          "size": 455528,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/hangman.so"
-        },
-        "armeabi-v7a": {
-          "sha256": "0c1d2ef243b7fbf107f765a5a156957064262ec9bbe02b69a49d05daecc5c81c",
-          "size": 285236,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/hangman.so"
-        }
-      },
-      "verified": true
-    },
-    {
-      "id": "whatbeatsrock",
-      "name": "whatbeatsrock",
-      "display_name": "WhatBeatsRock",
-      "author": "Kote",
-      "description": "[ru] WhatBeatsRock — бесконечные камень-ножницы-бумага с ИИ (whatbeatsrock.com), реплай-ходы, рекорд и автоперевод. [en] WhatBeatsRock — endless AI rock-paper-scissors game (whatbeatsrock.com).",
-      "version": "1.1.0",
-      "kind": "so",
-      "abi": "arm64-v8a, armeabi-v7a",
-      "commands": [
-        {
-          "name": "wbr",
-          "doc": "[ru] Игра WhatBeatsRock: что бьёт камень (с ИИ) [en] WhatBeatsRock AI game",
-          "usage": "[guess]"
-        }
-      ],
-      "size": 630208,
-      "sha256": "69b8f7fb11a52ebf7cee2d75fc5048abf17ce2fb0823dd6708cebe91b75fc1a3",
-      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/whatbeatsrock.so",
-      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/whatbeatsrock.cpp",
-      "license": "MIT",
-      "min_host_version": 60,
-      "size_arm64": 630208,
-      "sha256_arm64": "69b8f7fb11a52ebf7cee2d75fc5048abf17ce2fb0823dd6708cebe91b75fc1a3",
-      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/whatbeatsrock.so",
-      "size_arm32": 442248,
-      "sha256_arm32": "b82a9ede9f520766e636563616e95b0e7c6bced2856acd3c10239300512a03db",
-      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/whatbeatsrock.so",
-      "source": "https://github.com/AresUser1/KoteModules/blob/main/src/whatbeatsrock.cpp",
-      "architectures": {
-        "arm64-v8a": {
-          "sha256": "69b8f7fb11a52ebf7cee2d75fc5048abf17ce2fb0823dd6708cebe91b75fc1a3",
-          "size": 630208,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/whatbeatsrock.so"
-        },
-        "armeabi-v7a": {
-          "sha256": "b82a9ede9f520766e636563616e95b0e7c6bced2856acd3c10239300512a03db",
-          "size": 442248,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/whatbeatsrock.so"
-        }
-      },
-      "verified": true
-    },
-    {
-      "id": "dcdl",
-      "name": "dcdl",
-      "display_name": "Deubaso Composifity (dcdl)",
-      "author": "Kote",
-      "description": "[ru] Deubaso Composifity — загрузчик видео с Strip2, AnalMedia, Rule34Video, XGroovy и PornoBomba с инлайн-панелью и историей. [en] Deubaso Composifity — video downloader for Strip2, AnalMedia, Rule34Video, XGroovy & PornoBomba.",
-      "version": "1.0.0",
-      "kind": "so",
-      "abi": "arm64-v8a, armeabi-v7a",
-      "commands": [
-        {
-          "name": "dcdl",
-          "doc": "[ru] Загрузчик видео Deubaso Composifity (Strip2, AnalMedia, Rule34Video, XGroovy, PornoBomba) [en] Video downloader (Strip2, AnalMedia, Rule34Video, XGroovy, PornoBomba)",
-          "usage": "[url]"
-        }
-      ],
-      "size": 1302280,
-      "sha256": "61a6e5735526ab8f56607c34e09b4ee5c6d3e3515470c95197cc58f1a99ecc06",
-      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/dcdl.so",
-      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/dcdl.cpp",
-      "license": "MIT",
-      "min_host_version": 60,
-      "size_arm64": 1302280,
-      "sha256_arm64": "61a6e5735526ab8f56607c34e09b4ee5c6d3e3515470c95197cc58f1a99ecc06",
-      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/dcdl.so",
-      "size_arm32": 907720,
-      "sha256_arm32": "b99a00bf140db2b0a445cf166e65844db1dde997835c97b3172fb547a9b1b65f",
-      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/dcdl.so",
-      "source": "https://github.com/AresUser1/KoteModules/blob/main/src/dcdl.cpp",
-      "architectures": {
-        "arm64-v8a": {
-          "sha256": "61a6e5735526ab8f56607c34e09b4ee5c6d3e3515470c95197cc58f1a99ecc06",
-          "size": 1302280,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/dcdl.so"
-        },
-        "armeabi-v7a": {
-          "sha256": "b99a00bf140db2b0a445cf166e65844db1dde997835c97b3172fb547a9b1b65f",
-          "size": 907720,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/dcdl.so"
-        }
-      },
-      "verified": true
-    },
-    {
-      "id": "onitama",
-      "name": "onitama",
-      "display_name": "Onitama",
-      "author": "Kote",
-      "description": "[ru] Onitama — дуэльная стратегия 5×5 с 16 картами ходов и инлайн-полем. [en] Onitama — 2-player 5×5 strategy board game with 16 movement cards.",
-      "version": "1.0.0",
-      "kind": "so",
-      "abi": "arm64-v8a, armeabi-v7a",
-      "commands": [
-        {
-          "name": "ot",
-          "doc": "[ru] Начать дуэль в Onitama (реплай / @username / ID) [en] Start an Onitama duel (reply / @username / ID)",
-          "usage": "[@user | id]"
-        },
-        {
-          "name": "othelp",
-          "doc": "[ru] Показать правила игры Onitama [en] Show Onitama rules",
-          "usage": ""
-        }
-      ],
-      "size": 578632,
-      "sha256": "ab1f5d806eb580661c995c8e979cc0010295b667e14834e80f726149a737f928",
-      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/onitama.so",
-      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/onitama.cpp",
-      "license": "MIT",
-      "min_host_version": 26,
-      "size_arm64": 578632,
-      "sha256_arm64": "ab1f5d806eb580661c995c8e979cc0010295b667e14834e80f726149a737f928",
-      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/onitama.so",
-      "size_arm32": 396304,
-      "sha256_arm32": "4c5ae38ea8c26d792ba62b74e4663049077b42894d83f1560ddfa251723fab2f",
-      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/onitama.so",
-      "source": "https://github.com/AresUser1/KoteModules/blob/main/src/onitama.cpp",
-      "architectures": {
-        "arm64-v8a": {
-          "sha256": "ab1f5d806eb580661c995c8e979cc0010295b667e14834e80f726149a737f928",
-          "size": 578632,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/onitama.so"
-        },
-        "armeabi-v7a": {
-          "sha256": "4c5ae38ea8c26d792ba62b74e4663049077b42894d83f1560ddfa251723fab2f",
-          "size": 396304,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/onitama.so"
-        }
-      },
-      "verified": true
-    },
-    {
-      "id": "fonts",
-      "name": "fonts",
-      "display_name": "Fonts",
-      "author": "Kote",
-      "description": "[ru] 30 Unicode-шрифтов (22 для русского: Small Caps, старославянский, мягкий, сердечки, рамки, квадраты, кружки, глюк и др.), выбор кнопками и интерактивный .autofont. [en] 30 Unicode text fonts (22 Cyrillic-friendly), inline picker & interactive .autofont panel.",
-      "version": "1.2.1",
-      "kind": "so",
-      "abi": "arm64-v8a, armeabi-v7a",
-      "commands": [
-        {
-          "name": "font",
-          "doc": "[ru] Применить шрифт к тексту (или показать список шрифтов) [en] Apply a font style to text (or list fonts)",
-          "usage": "[style] [text]"
-        },
-        {
-          "name": "fonts",
-          "doc": "[ru] Интерактивный выбор шрифта кнопками [en] Interactive font style picker with buttons",
-          "usage": "[text]"
-        },
-        {
-          "name": "autofont",
-          "doc": "[ru] Включить/выключить авто-шрифт для всех новых сообщений [en] Enable/disable auto-font for all outgoing messages",
-          "usage": "<style | off>"
-        }
-      ],
-      "size": 119672,
-      "sha256": "a2954a5a20045883afa343935c3d895e9dd5f7759862bb34b8d20661b1e77361",
-      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/fonts.so",
-      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/fonts.cpp",
-      "license": "MIT",
-      "min_host_version": 26,
-      "size_arm64": 473728,
-      "sha256_arm64": "4cde8ad4b6fd538f66f69a9cf28505874fd92cd3bd5efd36a0a1463ac78079d1",
-      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/fonts.so",
-      "size_arm32": 308932,
-      "sha256_arm32": "d0af9ae0cd5dcf8cf1fe5c2d60198c31bea0c5afbc91fec71c12830dc22a2daf",
-      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/fonts.so",
-      "source": "https://github.com/AresUser1/KoteModules/blob/main/src/fonts.cpp",
-      "architectures": {
-        "arm64-v8a": {
-          "sha256": "4cde8ad4b6fd538f66f69a9cf28505874fd92cd3bd5efd36a0a1463ac78079d1",
-          "size": 473728,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/fonts.so"
-        },
-        "armeabi-v7a": {
-          "sha256": "d0af9ae0cd5dcf8cf1fe5c2d60198c31bea0c5afbc91fec71c12830dc22a2daf",
-          "size": 308932,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/fonts.so"
-        }
-      },
-      "verified": true
-    },
-    {
-      "id": "tagcleaner",
-      "name": "tagcleaner",
-      "display_name": "TagCleaner",
-      "author": "Kote",
-      "description": "[ru] Сканирование и очистка белых меток (тегов) обычных участников в группах. [en] Scan and clear white tags (titles) of regular members in groups.",
-      "version": "1.0.0",
-      "kind": "so",
-      "abi": "arm64-v8a, armeabi-v7a",
-      "commands": [
-        {
-          "name": "tags",
-          "doc": "[ru] Список участников с белыми метками (без админки) [en] List members with white tags (non-admins)",
-          "usage": "[chat_id/@user]"
-        },
-        {
-          "name": "cleartags",
-          "doc": "[ru] Снять белые метки со всех обычных участников [en] Remove white tags from all regular members",
-          "usage": "[chat_id/@user]"
-        },
-        {
-          "name": "settag",
-          "doc": "[ru] Поставить белую метку участнику [en] Set a white tag on a member",
-          "usage": "[@user] <tag>"
-        },
-        {
-          "name": "deltag",
-          "doc": "[ru] Снять белую метку с участника [en] Remove a white tag from a member",
-          "usage": "[@user]"
-        }
-      ],
-      "size": 543904,
-      "sha256": "1070452bb62f50b799f07b068593be3b74b584139acef691e0bd29bd20022654",
-      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/tagcleaner.so",
-      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/tagcleaner.cpp",
-      "license": "MIT",
-      "min_host_version": 121,
-      "size_arm64": 543904,
-      "sha256_arm64": "1070452bb62f50b799f07b068593be3b74b584139acef691e0bd29bd20022654",
-      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/tagcleaner.so",
-      "size_arm32": 364640,
-      "sha256_arm32": "46644dd80ff8dae99c4a96e7711d94cd6996a0b77ce25f1a1da054d26ff10c90",
-      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/tagcleaner.so",
-      "source": "https://github.com/AresUser1/KoteModules/blob/main/src/tagcleaner.cpp",
-      "architectures": {
-        "arm64-v8a": {
-          "sha256": "1070452bb62f50b799f07b068593be3b74b584139acef691e0bd29bd20022654",
-          "size": 543904,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/tagcleaner.so"
-        },
-        "armeabi-v7a": {
-          "sha256": "46644dd80ff8dae99c4a96e7711d94cd6996a0b77ce25f1a1da054d26ff10c90",
-          "size": 364640,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/tagcleaner.so"
-        }
-      },
-      "verified": true
-    },
-    {
-      "id": "lastmsg",
-      "name": "lastmsg",
-      "display_name": "LastMsg",
-      "author": "Kote",
-      "description": "[ru] Проверка давности последнего сообщения пользователей в группе (в т.ч. по ссылке или ID чата). [en] Check when group members last sent a message (including by chat link or ID).",
-      "version": "1.1.0",
-      "kind": "so",
-      "abi": "arm64-v8a, armeabi-v7a",
-      "commands": [
-        {
-          "name": "lastmsg",
-          "doc": "[ru] Проверить давность последнего сообщения участников чата [en] Check how long ago chat members sent their last message",
-          "usage": "[link/@username/chat_id] [limit]"
-        },
-        {
-          "name": "stoplastmsg",
-          "doc": "[ru] Остановить текущее сканирование .lastmsg [en] Stop the current .lastmsg scan",
-          "usage": ""
-        }
-      ],
-      "size": 1173320,
-      "sha256": "beab34a9b331852fcade86470bb156546dde21fae26fa4309e16f63ae9ba8b4a",
-      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/lastmsg.so",
-      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/lastmsg.cpp",
-      "license": "MIT",
-      "min_host_version": 60,
-      "size_arm64": 1173320,
-      "sha256_arm64": "beab34a9b331852fcade86470bb156546dde21fae26fa4309e16f63ae9ba8b4a",
-      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/lastmsg.so",
-      "size_arm32": 802908,
-      "sha256_arm32": "dc5ec87b3cc2187d330bedd0439adfbb4a2c8e81de97728f2153fffd90e6a25b",
-      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/lastmsg.so",
-      "source": "https://github.com/AresUser1/KoteModules/blob/main/src/lastmsg.cpp",
-      "architectures": {
-        "arm64-v8a": {
-          "sha256": "beab34a9b331852fcade86470bb156546dde21fae26fa4309e16f63ae9ba8b4a",
-          "size": 1173320,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/lastmsg.so"
-        },
-        "armeabi-v7a": {
-          "sha256": "dc5ec87b3cc2187d330bedd0439adfbb4a2c8e81de97728f2153fffd90e6a25b",
-          "size": 802908,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/lastmsg.so"
-        }
-      },
-      "verified": true
-    },
-    {
-      "id": "giveaways",
-      "name": "giveaways",
-      "display_name": "Giveaways",
-      "author": "Kote",
-      "description": "[ru] Автоматическое участие в Telegram-розыгрышах (Premium и Stars) с отпиской от спонсоров. [en] Auto participation in Telegram giveaways (Premium & Stars) with auto-leaving sponsor channels.",
-      "version": "2.0.0",
-      "kind": "so",
-      "abi": "arm64-v8a, armeabi-v7a",
-      "commands": [
-        {
-          "name": "gw",
-          "doc": "[ru] Включить или выключить авто-участие в розыгрышах [en] Toggle auto participation in giveaways",
-          "usage": ""
-        },
-        {
-          "name": "gwst",
-          "doc": "[ru] Показать список всех активных розыгрышей [en] Show active giveaways",
-          "usage": ""
-        },
-        {
-          "name": "gwstats",
-          "doc": "[ru] Подробная статистика участий, побед и спонсорских каналов [en] Show giveaway statistics",
-          "usage": ""
-        },
-        {
-          "name": "gwscan",
-          "doc": "[ru] Просканировать историю чатов на пропущенные розыгрыши [en] Scan chat history for giveaways",
-          "usage": "[лимит]"
-        }
-      ],
-      "size": 653408,
-      "sha256": "4b8d5097a55dba566454f646cfffb1e9ce098edbd37d680add0cad07296ba0d7",
-      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/giveaways.so",
-      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/giveaways.cpp",
-      "license": "MIT",
-      "min_host_version": 87,
-      "size_arm64": 653408,
-      "sha256_arm64": "4b8d5097a55dba566454f646cfffb1e9ce098edbd37d680add0cad07296ba0d7",
-      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/giveaways.so",
-      "size_arm32": 464812,
-      "sha256_arm32": "da4281e0d226749e6ef628be3f37d7b59d15af4c26936f4ab2debaf34c1e6c7c",
-      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/giveaways.so",
-      "source": "https://github.com/AresUser1/KoteModules/blob/main/src/giveaways.cpp",
-      "architectures": {
-        "arm64-v8a": {
-          "sha256": "4b8d5097a55dba566454f646cfffb1e9ce098edbd37d680add0cad07296ba0d7",
-          "size": 653408,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/giveaways.so"
-        },
-        "armeabi-v7a": {
-          "sha256": "da4281e0d226749e6ef628be3f37d7b59d15af4c26936f4ab2debaf34c1e6c7c",
-          "size": 464812,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/giveaways.so"
-        }
-      },
-      "verified": true
-    },
-    {
-      "id": "VoiceToText",
-      "name": "VoiceToText",
-      "display_name": "Voice to Text",
-      "author": "Kote",
-      "description": "[ru] Распознавание голосовых и видеосообщений в текст через Google STT (by kote). [en] Voice and video note speech-to-text transcriber (by kote).",
-      "version": "1.0.0",
-      "kind": "so",
-      "abi": "arm64-v8a, armeabi-v7a",
-      "commands": [
-        {
-          "name": "v2t",
-          "doc": "[ru] Расшифровать голосовое/видеосообщение в ответ [en] Transcribe voice/video note in reply",
-          "usage": ""
-        },
-        {
-          "name": "v2tauto",
-          "doc": "[ru] Переключить авто-расшифровку входящих [en] Toggle auto-transcribe",
-          "usage": ""
-        }
-      ],
-      "size": 1062176,
-      "sha256": "f054a33c2e6914ea8fd16517056629ef9133dcc6a368317ab4f4e66f73417b16",
-      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/VoiceToText.so",
-      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/voicetotext.cpp",
-      "license": "MIT",
-      "min_host_version": 26,
-      "size_arm64": 1062176,
-      "sha256_arm64": "f054a33c2e6914ea8fd16517056629ef9133dcc6a368317ab4f4e66f73417b16",
-      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/VoiceToText.so",
-      "size_arm32": 692976,
-      "sha256_arm32": "66f87a21b695a3f9cdb3a00253d4d30eec1fa9bc1e1373070204562b0b6398d5",
-      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/VoiceToText.so",
-      "source": "https://github.com/AresUser1/KoteModules/blob/main/src/voicetotext.cpp",
-      "architectures": {
-        "arm64-v8a": {
-          "sha256": "f054a33c2e6914ea8fd16517056629ef9133dcc6a368317ab4f4e66f73417b16",
-          "size": 1062176,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/VoiceToText.so"
-        },
-        "armeabi-v7a": {
-          "sha256": "66f87a21b695a3f9cdb3a00253d4d30eec1fa9bc1e1373070204562b0b6398d5",
-          "size": 692976,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/VoiceToText.so"
-        }
-      },
-      "verified": true
-    },
-    {
       "id": "administration",
       "name": "administration",
       "display_name": "Администрирование чатов",
@@ -1462,6 +1005,49 @@
       "verified": true
     },
     {
+      "id": "dcdl",
+      "name": "dcdl",
+      "display_name": "Deubaso Composifity (dcdl)",
+      "author": "Kote",
+      "description": "[ru] Deubaso Composifity — загрузчик видео с Strip2, AnalMedia, Rule34Video, XGroovy и PornoBomba с инлайн-панелью и историей. [en] Deubaso Composifity — video downloader for Strip2, AnalMedia, Rule34Video, XGroovy & PornoBomba.",
+      "version": "1.0.0",
+      "kind": "so",
+      "abi": "arm64-v8a, armeabi-v7a",
+      "commands": [
+        {
+          "name": "dcdl",
+          "doc": "[ru] Загрузчик видео Deubaso Composifity (Strip2, AnalMedia, Rule34Video, XGroovy, PornoBomba) [en] Video downloader (Strip2, AnalMedia, Rule34Video, XGroovy, PornoBomba)",
+          "usage": "[url]"
+        }
+      ],
+      "size": 1302280,
+      "sha256": "61a6e5735526ab8f56607c34e09b4ee5c6d3e3515470c95197cc58f1a99ecc06",
+      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/dcdl.so",
+      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/dcdl.cpp",
+      "license": "MIT",
+      "min_host_version": 60,
+      "size_arm64": 1302280,
+      "sha256_arm64": "61a6e5735526ab8f56607c34e09b4ee5c6d3e3515470c95197cc58f1a99ecc06",
+      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/dcdl.so",
+      "size_arm32": 907720,
+      "sha256_arm32": "b99a00bf140db2b0a445cf166e65844db1dde997835c97b3172fb547a9b1b65f",
+      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/dcdl.so",
+      "source": "https://github.com/AresUser1/KoteModules/blob/main/src/dcdl.cpp",
+      "architectures": {
+        "arm64-v8a": {
+          "sha256": "61a6e5735526ab8f56607c34e09b4ee5c6d3e3515470c95197cc58f1a99ecc06",
+          "size": 1302280,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/dcdl.so"
+        },
+        "armeabi-v7a": {
+          "sha256": "b99a00bf140db2b0a445cf166e65844db1dde997835c97b3172fb547a9b1b65f",
+          "size": 907720,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/dcdl.so"
+        }
+      },
+      "verified": true
+    },
+    {
       "id": "delme",
       "name": "delme",
       "display_name": "DelMe — Очистка своих сообщений",
@@ -1551,6 +1137,58 @@
           "sha256": "a9829c2bb6d6fdefefafdbb54f834dd444f0d9f66c38396326d640f14a48bc09",
           "size": 178528,
           "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/dep.so"
+        }
+      },
+      "verified": true
+    },
+    {
+      "id": "discordo",
+      "name": "discordo",
+      "display_name": "Discordo",
+      "author": "Kote (port by SunnexGB)",
+      "description": "[ru] Показывает текущую активность в Discord через Lanyard API с генерацией PNG-баннера и кастомными темами. [en] Discord Rich Presence via Lanyard API with PNG banner.",
+      "version": "1.0.0",
+      "kind": "so",
+      "abi": "arm64-v8a, armeabi-v7a",
+      "commands": [
+        {
+          "name": "dsnow",
+          "doc": "[ru] Показать текущую активность в Discord [en] Show Discord activity",
+          "usage": ""
+        },
+        {
+          "name": "dsguide",
+          "doc": "[ru] Гайд по настройке Discordo [en] Setup guide",
+          "usage": ""
+        },
+        {
+          "name": "ctheme",
+          "doc": "[ru] Кастомные HEX-цвета темы баннера [en] Custom banner theme colors",
+          "usage": "{\"bg\":\"#1e1f22\",\"text\":\"#ffffff\"}"
+        }
+      ],
+      "size": 1178328,
+      "sha256": "eec8c4abda9f4700630999eaabc811312ce0dd9f32aae78723898fd3ea428c35",
+      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/discordo.so",
+      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/discordo.cpp",
+      "license": "MIT",
+      "min_host_version": 24,
+      "size_arm64": 1178328,
+      "sha256_arm64": "eec8c4abda9f4700630999eaabc811312ce0dd9f32aae78723898fd3ea428c35",
+      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/discordo.so",
+      "size_arm32": 797844,
+      "sha256_arm32": "4a807a0a280a3fc1bc997ff517e0b71b18579bc78b325a39889662bbd4885fb3",
+      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/discordo.so",
+      "architectures": {
+        "arm64-v8a": {
+          "sha256": "eec8c4abda9f4700630999eaabc811312ce0dd9f32aae78723898fd3ea428c35",
+          "size": 1178328,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/discordo.so"
+        },
+        "armeabi-v7a": {
+          "sha256": "4a807a0a280a3fc1bc997ff517e0b71b18579bc78b325a39889662bbd4885fb3",
+          "size": 797844,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/discordo.so"
         }
       },
       "verified": true
@@ -1651,6 +1289,154 @@
       "verified": true
     },
     {
+      "id": "file_creator",
+      "name": "file_creator",
+      "display_name": "File Creator",
+      "author": "Kote (port by Killu)",
+      "description": "[ru] Собирает код/текст из одного или нескольких сообщений и отправляет готовый файл любого формата. [en] Collect messages and export as a file.",
+      "version": "1.0.0",
+      "kind": "so",
+      "abi": "arm64-v8a, armeabi-v7a",
+      "commands": [
+        {
+          "name": "cfile",
+          "doc": "[ru] Начать сбор кода в файл [en] Start file session",
+          "usage": "<формат> [название] | cancel"
+        },
+        {
+          "name": "done",
+          "doc": "[ru] Завершить сбор и отправить файл [en] Finish and send file",
+          "usage": ""
+        }
+      ],
+      "size": 546072,
+      "sha256": "4561fc611bd4d8a6aca0c6d67d1afa3333485d1f374aadf4ea8ae48a0006b20f",
+      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/file_creator.so",
+      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/file_creator.cpp",
+      "license": "MIT",
+      "min_host_version": 24,
+      "size_arm64": 546072,
+      "sha256_arm64": "4561fc611bd4d8a6aca0c6d67d1afa3333485d1f374aadf4ea8ae48a0006b20f",
+      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/file_creator.so",
+      "size_arm32": 374260,
+      "sha256_arm32": "981954e3e2de50384e13728c1f77107aef1026dbb6175b768176c10c1d6b1032",
+      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/file_creator.so",
+      "architectures": {
+        "arm64-v8a": {
+          "sha256": "4561fc611bd4d8a6aca0c6d67d1afa3333485d1f374aadf4ea8ae48a0006b20f",
+          "size": 546072,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/file_creator.so"
+        },
+        "armeabi-v7a": {
+          "sha256": "981954e3e2de50384e13728c1f77107aef1026dbb6175b768176c10c1d6b1032",
+          "size": 374260,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/file_creator.so"
+        }
+      },
+      "verified": true
+    },
+    {
+      "id": "financemod",
+      "name": "financemod",
+      "display_name": "FinanceMod",
+      "author": "Kote",
+      "description": "[ru] Курсы валют ЦБ РФ и криптовалют CoinLore (by kote). [en] CBR fiat rates and CoinLore crypto rates (by kote).",
+      "version": "1.0.0",
+      "kind": "so",
+      "abi": "arm64-v8a, armeabi-v7a",
+      "commands": [
+        {
+          "name": "valute",
+          "doc": "[ru] Курс валюты по ЦБ РФ [en] CBR currency exchange rates",
+          "usage": "[кол-во] [код]"
+        },
+        {
+          "name": "crypto",
+          "doc": "[ru] Курс криптовалют (CoinLore) [en] Crypto rates via CoinLore",
+          "usage": "[кол-во] [код]"
+        }
+      ],
+      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/financemod.cpp",
+      "license": "MIT",
+      "min_host_version": 26,
+      "source": "https://github.com/AresUser1/KoteModules/blob/main/src/financemod.cpp",
+      "verified": true,
+      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/financemod.so",
+      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/financemod.so",
+      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/financemod.so",
+      "sha256": "d8eefa38b1f1d615ac14cf6c7292ea26f13cae6d46e961c6f8d9f152828ae1f4",
+      "size": 1114848,
+      "sha256_arm64": "d8eefa38b1f1d615ac14cf6c7292ea26f13cae6d46e961c6f8d9f152828ae1f4",
+      "size_arm64": 1114848,
+      "sha256_arm32": "0006dfd24b8e5bfe085e8a8550ab3f0fbb28776bf2e189ad42caa724cea854f6",
+      "size_arm32": 736996,
+      "architectures": {
+        "arm64-v8a": {
+          "sha256": "d8eefa38b1f1d615ac14cf6c7292ea26f13cae6d46e961c6f8d9f152828ae1f4",
+          "size": 1114848,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/financemod.so"
+        },
+        "armeabi-v7a": {
+          "sha256": "0006dfd24b8e5bfe085e8a8550ab3f0fbb28776bf2e189ad42caa724cea854f6",
+          "size": 736996,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/financemod.so"
+        }
+      }
+    },
+    {
+      "id": "fonts",
+      "name": "fonts",
+      "display_name": "Fonts",
+      "author": "Kote",
+      "description": "[ru] 30 Unicode-шрифтов (22 для русского: Small Caps, старославянский, мягкий, сердечки, рамки, квадраты, кружки, глюк и др.), выбор кнопками и интерактивный .autofont. [en] 30 Unicode text fonts (22 Cyrillic-friendly), inline picker & interactive .autofont panel.",
+      "version": "1.2.1",
+      "kind": "so",
+      "abi": "arm64-v8a, armeabi-v7a",
+      "commands": [
+        {
+          "name": "font",
+          "doc": "[ru] Применить шрифт к тексту (или показать список шрифтов) [en] Apply a font style to text (or list fonts)",
+          "usage": "[style] [text]"
+        },
+        {
+          "name": "fonts",
+          "doc": "[ru] Интерактивный выбор шрифта кнопками [en] Interactive font style picker with buttons",
+          "usage": "[text]"
+        },
+        {
+          "name": "autofont",
+          "doc": "[ru] Включить/выключить авто-шрифт для всех новых сообщений [en] Enable/disable auto-font for all outgoing messages",
+          "usage": "<style | off>"
+        }
+      ],
+      "size": 119672,
+      "sha256": "a2954a5a20045883afa343935c3d895e9dd5f7759862bb34b8d20661b1e77361",
+      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/fonts.so",
+      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/fonts.cpp",
+      "license": "MIT",
+      "min_host_version": 26,
+      "size_arm64": 473728,
+      "sha256_arm64": "4cde8ad4b6fd538f66f69a9cf28505874fd92cd3bd5efd36a0a1463ac78079d1",
+      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/fonts.so",
+      "size_arm32": 308932,
+      "sha256_arm32": "d0af9ae0cd5dcf8cf1fe5c2d60198c31bea0c5afbc91fec71c12830dc22a2daf",
+      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/fonts.so",
+      "source": "https://github.com/AresUser1/KoteModules/blob/main/src/fonts.cpp",
+      "architectures": {
+        "arm64-v8a": {
+          "sha256": "4cde8ad4b6fd538f66f69a9cf28505874fd92cd3bd5efd36a0a1463ac78079d1",
+          "size": 473728,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/fonts.so"
+        },
+        "armeabi-v7a": {
+          "sha256": "d0af9ae0cd5dcf8cf1fe5c2d60198c31bea0c5afbc91fec71c12830dc22a2daf",
+          "size": 308932,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/fonts.so"
+        }
+      },
+      "verified": true
+    },
+    {
       "id": "freegpt",
       "name": "freegpt",
       "display_name": "FreeGPT",
@@ -1697,6 +1483,523 @@
         }
       },
       "verified": true
+    },
+    {
+      "id": "gemini",
+      "name": "gemini",
+      "display_name": "Google Gemini AI",
+      "author": "Kote",
+      "description": "[ru] Официальный Google Gemini API на C++/OpenSSL: прямые запросы, поддержка SOCKS5 / HTTP CONNECT / HTTPS-зеркал (.gproxy), Google Search grounding, мультимодальный reply (фото, аудио, PDF, код), память диалогов с кнопками «Очистить» / «Другой ответ», сохранённые промпты и статистика токенов. [en] Native Google Gemini API client over OpenSSL: SOCKS5/HTTP/HTTPS mirror proxy, Search grounding, multimodal reply, conversation memory with inline buttons, saved prompts, and token stats.",
+      "version": "2.1.0",
+      "kind": "so",
+      "commands": [
+        {
+          "name": "g",
+          "doc": "[ru] Спросить Gemini API (текст, reply на фото/аудио/PDF/код, Search grounding) [en] Ask Gemini API (text, multimodal reply, Search grounding)",
+          "usage": "[вопрос]"
+        },
+        {
+          "name": "gclear",
+          "doc": "[ru] Очистить память диалога с Gemini в текущем чате [en] Clear Gemini dialog history in current chat",
+          "usage": ""
+        },
+        {
+          "name": "gmem",
+          "doc": "[ru] Вкл/выкл сохранение памяти в текущем чате [en] Toggle dialog memory in current chat",
+          "usage": ""
+        },
+        {
+          "name": "gkey",
+          "doc": "[ru] Установить Gemini API ключ (аргументом или reply) [en] Set Gemini API key (arg or reply)",
+          "usage": "<ключ>"
+        },
+        {
+          "name": "gmodel",
+          "doc": "[ru] Показать или сменить модель Gemini [en] Show or set Gemini model",
+          "usage": "[модель]"
+        },
+        {
+          "name": "gmodels",
+          "doc": "[ru] Список доступных моделей Gemini для ключа [en] List available Gemini models",
+          "usage": ""
+        },
+        {
+          "name": "gsearch",
+          "doc": "[ru] Вкл/выкл Google Search grounding [en] Toggle Google Search grounding",
+          "usage": ""
+        },
+        {
+          "name": "gproxy",
+          "doc": "[ru] Прокси (socks5://, http://, https://-зеркало, test, off) [en] Proxy (socks5://, http://, https:// mirror, test, off)",
+          "usage": "[url|test|off]"
+        },
+        {
+          "name": "gsys",
+          "doc": "[ru] Установить или сбросить системный промпт [en] Set or clear system prompt",
+          "usage": "[текст|clear]"
+        },
+        {
+          "name": "gprompt",
+          "doc": "[ru] Применить сохранённый промпт (вкл. persona_kote) [en] Apply saved prompt",
+          "usage": "[имя|list]"
+        },
+        {
+          "name": "gsaveprompt",
+          "doc": "[ru] Сохранить системный промпт [en] Save a system prompt",
+          "usage": "<имя> | <текст>"
+        },
+        {
+          "name": "ginfo",
+          "doc": "[ru] Текущие настройки Gemini API [en] Show Gemini API settings",
+          "usage": ""
+        },
+        {
+          "name": "gstats",
+          "doc": "[ru] Локальная статистика запросов и токенов [en] Local request & token statistics",
+          "usage": "[reset]"
+        },
+        {
+          "name": "glimits",
+          "doc": "[ru] Справка по лимитам Free Tier (RPM/TPM/RPD) [en] Free Tier rate limits reference",
+          "usage": ""
+        }
+      ],
+      "git_url": "https://github.com/AresUser1/KoteModules/tree/main/src/gemini",
+      "license": "MIT",
+      "min_host_version": 26,
+      "size": 5648280,
+      "sha256": "ab8dcba87a44817f0f260a3f2347c2bd76f8d9550734cfa8f164f95ab930389d",
+      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/gemini.so",
+      "size_arm64": 5648280,
+      "sha256_arm64": "ab8dcba87a44817f0f260a3f2347c2bd76f8d9550734cfa8f164f95ab930389d",
+      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/gemini.so",
+      "size_arm32": 3785544,
+      "sha256_arm32": "cc619022a0dbd3ff52c88e264eee1dc67e98468abf4c4929ff856ec1017b9359",
+      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/gemini.so",
+      "architectures": {
+        "arm64-v8a": {
+          "sha256": "ab8dcba87a44817f0f260a3f2347c2bd76f8d9550734cfa8f164f95ab930389d",
+          "size": 5648280,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/gemini.so"
+        },
+        "armeabi-v7a": {
+          "sha256": "cc619022a0dbd3ff52c88e264eee1dc67e98468abf4c4929ff856ec1017b9359",
+          "size": 3785544,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/gemini.so"
+        }
+      },
+      "abi": "arm64-v8a, armeabi-v7a",
+      "verified": true
+    },
+    {
+      "id": "gift_stats",
+      "name": "gift_stats",
+      "display_name": "GiftStats",
+      "author": "Kote (port by Killu)",
+      "description": "[ru] Анализирует подарки в профиле, считает стоимость обычных/лимитированных/NFT подарков и статистику Stars. [en] Telegram Gifts & Stars value analyzer.",
+      "version": "1.0.0",
+      "kind": "so",
+      "abi": "arm64-v8a, armeabi-v7a",
+      "commands": [
+        {
+          "name": "giftstat",
+          "doc": "[ru] Статистика подарков пользователя [en] User gift statistics",
+          "usage": "[@username | ID | реплай]"
+        }
+      ],
+      "size": 1169648,
+      "sha256": "aa4ec48342e6a18af7d521b3e8a4528345f852d77c4cc0dfb09aa60d69137c0f",
+      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/gift_stats.so",
+      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/gift_stats.cpp",
+      "license": "MIT",
+      "min_host_version": 112,
+      "size_arm64": 1169648,
+      "sha256_arm64": "aa4ec48342e6a18af7d521b3e8a4528345f852d77c4cc0dfb09aa60d69137c0f",
+      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/gift_stats.so",
+      "size_arm32": 792928,
+      "sha256_arm32": "dcd0af6a7c5bdde9c4bb560104030e8b2ba7a80b50e70e6f5d40da9d5b0d2c31",
+      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/gift_stats.so",
+      "architectures": {
+        "arm64-v8a": {
+          "sha256": "aa4ec48342e6a18af7d521b3e8a4528345f852d77c4cc0dfb09aa60d69137c0f",
+          "size": 1169648,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/gift_stats.so"
+        },
+        "armeabi-v7a": {
+          "sha256": "dcd0af6a7c5bdde9c4bb560104030e8b2ba7a80b50e70e6f5d40da9d5b0d2c31",
+          "size": 792928,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/gift_stats.so"
+        }
+      },
+      "verified": true
+    },
+    {
+      "id": "giftgif",
+      "name": "giftgif",
+      "display_name": "GiftGif (Карточки подарков)",
+      "author": "Kote",
+      "description": "[ru] Нативный рендер Telegram-подарков (NFT) в анимированные карточки GIF89a/MP4 с градиентом, узором, своей подписью (.gifttext), поддержкой реплаев на сервисные сообщения подарков и сеткой до 9 плиток (rlottie + libwebp + NDK H.264). [en] Native renderer for Telegram collectible gifts into animated GIF89a/MP4 cards with gradient, pattern, custom caption, gift service-message replies, and 9-tile grids.",
+      "version": "1.0.2",
+      "kind": "so",
+      "abi": "arm64-v8a, armeabi-v7a",
+      "commands": [
+        {
+          "name": "gif",
+          "doc": "[ru] Собрать анимированную карточку или сетку подарков Telegram (MP4/GIF) [en] Render Telegram gift card or grid (MP4/GIF)",
+          "usage": "[ссылка/слаг...] [256..1536] [видео|gif] [сетка] | статус"
+        },
+        {
+          "name": "gifttext",
+          "doc": "[ru] Задать или убрать свою подпись под карточкой подарка [en] Set or clear custom caption on gift cards",
+          "usage": "[текст|убрать]"
+        },
+        {
+          "name": "gifhelp",
+          "doc": "[ru] Подробная справка по командам и настройкам GiftGif [en] Detailed GiftGif help and settings",
+          "usage": ""
+        }
+      ],
+      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/giftgif.so",
+      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/giftgif.cpp",
+      "license": "MIT",
+      "min_host_version": 26,
+      "size": 1430144,
+      "sha256": "6c54409db114d1715eadbecf87bb910567a44ffa01983e5c0c00e0bd2933078d",
+      "size_arm64": 1430144,
+      "sha256_arm64": "6c54409db114d1715eadbecf87bb910567a44ffa01983e5c0c00e0bd2933078d",
+      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/giftgif.so",
+      "size_arm32": 1009428,
+      "sha256_arm32": "9d3fa7f758f2596bf75b39cc12c61df56431dbf155b428d0171acae09eade250",
+      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/giftgif.so",
+      "architectures": {
+        "arm64-v8a": {
+          "sha256": "6c54409db114d1715eadbecf87bb910567a44ffa01983e5c0c00e0bd2933078d",
+          "size": 1430144,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/giftgif.so"
+        },
+        "armeabi-v7a": {
+          "sha256": "9d3fa7f758f2596bf75b39cc12c61df56431dbf155b428d0171acae09eade250",
+          "size": 1009428,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/giftgif.so"
+        }
+      },
+      "verified": true
+    },
+    {
+      "id": "giveaways",
+      "name": "giveaways",
+      "display_name": "Giveaways",
+      "author": "Kote",
+      "description": "[ru] Автоматическое участие в Telegram-розыгрышах (Premium и Stars) с отпиской от спонсоров. [en] Auto participation in Telegram giveaways (Premium & Stars) with auto-leaving sponsor channels.",
+      "version": "2.0.0",
+      "kind": "so",
+      "abi": "arm64-v8a, armeabi-v7a",
+      "commands": [
+        {
+          "name": "gw",
+          "doc": "[ru] Включить или выключить авто-участие в розыгрышах [en] Toggle auto participation in giveaways",
+          "usage": ""
+        },
+        {
+          "name": "gwst",
+          "doc": "[ru] Показать список всех активных розыгрышей [en] Show active giveaways",
+          "usage": ""
+        },
+        {
+          "name": "gwstats",
+          "doc": "[ru] Подробная статистика участий, побед и спонсорских каналов [en] Show giveaway statistics",
+          "usage": ""
+        },
+        {
+          "name": "gwscan",
+          "doc": "[ru] Просканировать историю чатов на пропущенные розыгрыши [en] Scan chat history for giveaways",
+          "usage": "[лимит]"
+        }
+      ],
+      "size": 653408,
+      "sha256": "4b8d5097a55dba566454f646cfffb1e9ce098edbd37d680add0cad07296ba0d7",
+      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/giveaways.so",
+      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/giveaways.cpp",
+      "license": "MIT",
+      "min_host_version": 87,
+      "size_arm64": 653408,
+      "sha256_arm64": "4b8d5097a55dba566454f646cfffb1e9ce098edbd37d680add0cad07296ba0d7",
+      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/giveaways.so",
+      "size_arm32": 464812,
+      "sha256_arm32": "da4281e0d226749e6ef628be3f37d7b59d15af4c26936f4ab2debaf34c1e6c7c",
+      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/giveaways.so",
+      "source": "https://github.com/AresUser1/KoteModules/blob/main/src/giveaways.cpp",
+      "architectures": {
+        "arm64-v8a": {
+          "sha256": "4b8d5097a55dba566454f646cfffb1e9ce098edbd37d680add0cad07296ba0d7",
+          "size": 653408,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/giveaways.so"
+        },
+        "armeabi-v7a": {
+          "sha256": "da4281e0d226749e6ef628be3f37d7b59d15af4c26936f4ab2debaf34c1e6c7c",
+          "size": 464812,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/giveaways.so"
+        }
+      },
+      "verified": true
+    },
+    {
+      "id": "godchat",
+      "name": "godchat",
+      "display_name": "GodChat",
+      "author": "Kote (port by Mofko)",
+      "description": "[ru] Комбайн модерации и управления чатом: ban/kick/mute/dmute/gban/banchat/panic/req/tkick/purge/del/pref/aclear/member/rmember/getmsg/nochan/guest/gq/gfq/gcfg. [en] All-in-one chat moderation & utilities suite.",
+      "version": "1.1.1",
+      "kind": "so",
+      "abi": "arm64-v8a, armeabi-v7a",
+      "commands": [
+        {
+          "name": "ban",
+          "doc": "[ru] Забанить пользователя [en] Ban user",
+          "usage": "[user] [time] [-d] [reason]"
+        },
+        {
+          "name": "unban",
+          "doc": "[ru] Разбанить пользователя [en] Unban user",
+          "usage": "[user]"
+        },
+        {
+          "name": "kick",
+          "doc": "[ru] Кикнуть пользователя [en] Kick user",
+          "usage": "[user] [reason]"
+        },
+        {
+          "name": "mute",
+          "doc": "[ru] Замутить пользователя [en] Mute user",
+          "usage": "[user] [time] [reason]"
+        },
+        {
+          "name": "unmute",
+          "doc": "[ru] Снять мут [en] Unmute user",
+          "usage": "[user]"
+        },
+        {
+          "name": "dmute",
+          "doc": "[ru] Делит-мут (автоудаление сообщений) [en] Delete-mute toggle",
+          "usage": "[user] [time]"
+        },
+        {
+          "name": "gban",
+          "doc": "[ru] Глобальный бан [en] Global ban",
+          "usage": "[user] [reason]"
+        },
+        {
+          "name": "gunban",
+          "doc": "[ru] Глобальный разбан [en] Global unban",
+          "usage": "[user]"
+        },
+        {
+          "name": "purge",
+          "doc": "[ru] Удалить сообщения до реплая [en] Purge up to reply",
+          "usage": ""
+        },
+        {
+          "name": "del",
+          "doc": "[ru] Удалить реплай или N сообщений [en] Delete messages",
+          "usage": "[N]"
+        },
+        {
+          "name": "pref",
+          "doc": "[ru] Установить админ-префикс [en] Set admin rank",
+          "usage": "[user] [rank]"
+        },
+        {
+          "name": "aclear",
+          "doc": "[ru] Очистить админ-теги [en] Clear admin tags",
+          "usage": ""
+        },
+        {
+          "name": "member",
+          "doc": "[ru] Карточка участника [en] Member info",
+          "usage": "[user/reply]"
+        },
+        {
+          "name": "rmember",
+          "doc": "[ru] Случайный активный участник [en] Random active member",
+          "usage": ""
+        },
+        {
+          "name": "getmsg",
+          "doc": "[ru] Экспорт сообщений участника в TXT [en] Export messages to TXT",
+          "usage": "[user/reply] [limit]"
+        },
+        {
+          "name": "nochan",
+          "doc": "[ru] Запретить сообщения от каналов [en] Toggle channel block",
+          "usage": ""
+        },
+        {
+          "name": "guest",
+          "doc": "[ru] Анти-гостевые боты [en] Toggle guest bot block",
+          "usage": ""
+        },
+        {
+          "name": "gq",
+          "doc": "[ru] Цитата из реплая (стикер) [en] Quote sticker",
+          "usage": ""
+        },
+        {
+          "name": "gfq",
+          "doc": "[ru] Фейк-цитата [en] Fake quote sticker",
+          "usage": "<текст>"
+        },
+        {
+          "name": "gcfg",
+          "doc": "[ru] Панель настроек GodChat [en] Settings panel",
+          "usage": ""
+        },
+        {
+          "name": "banchat",
+          "doc": "[ru] Закрыть/открыть чат [en] Close/open chat",
+          "usage": "[time | on | off]"
+        },
+        {
+          "name": "panic",
+          "doc": "[ru] Режим паники (закрыть чат + slowmode 1ч + отклонить заявки) [en] Toggle panic mode",
+          "usage": "[on | off]"
+        },
+        {
+          "name": "req",
+          "doc": "[ru] Управление заявками на вступление [en] Manage join requests",
+          "usage": "[approve | decline]"
+        },
+        {
+          "name": "tkick",
+          "doc": "[ru] Кик по времени вступления или удалённых [en] Kick recent joiners or deleted",
+          "usage": "<время | -d>"
+        }
+      ],
+      "size": 1283320,
+      "sha256": "e02f83fc6cd5051be3da7867415ac1af03c6ea05f18aadc17dbcec566fb86c85",
+      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/godchat.so",
+      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/godchat.cpp",
+      "license": "MIT",
+      "min_host_version": 112,
+      "size_arm64": 1283320,
+      "sha256_arm64": "e02f83fc6cd5051be3da7867415ac1af03c6ea05f18aadc17dbcec566fb86c85",
+      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/godchat.so",
+      "size_arm32": 895192,
+      "sha256_arm32": "52427402556f310ff3fc6546c4242993bbd5e1094311886ffeb30a9f2a0a4356",
+      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/godchat.so",
+      "architectures": {
+        "arm64-v8a": {
+          "sha256": "e02f83fc6cd5051be3da7867415ac1af03c6ea05f18aadc17dbcec566fb86c85",
+          "size": 1283320,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/godchat.so"
+        },
+        "armeabi-v7a": {
+          "sha256": "52427402556f310ff3fc6546c4242993bbd5e1094311886ffeb30a9f2a0a4356",
+          "size": 895192,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/godchat.so"
+        }
+      },
+      "verified": true
+    },
+    {
+      "id": "hangman",
+      "name": "hangman",
+      "display_name": "Hangman",
+      "author": "Kote",
+      "description": "[ru] Игра «Виселица» (полностью автономная, без внешних репо: 160+ русских и 70+ английских слов, 11 стадий и статистика). [en] Standalone Hangman game (offline RU/EN dictionary, 11 stages & win stats).",
+      "version": "1.0.0",
+      "kind": "so",
+      "abi": "arm64-v8a, armeabi-v7a",
+      "commands": [
+        {
+          "name": "hangman",
+          "doc": "[ru] Игра «Виселица» (автономный словарь, 11 стадий, инлайн-алфавит) [en] Hangman game (offline dictionary, 11 stages, inline keyboard)",
+          "usage": ""
+        },
+        {
+          "name": "hm",
+          "doc": "[ru] Быстрый алиас для .hangman [en] Alias for .hangman",
+          "usage": ""
+        },
+        {
+          "name": "виселица",
+          "doc": "[ru] Быстрый алиас для .hangman [en] Alias for .hangman",
+          "usage": ""
+        },
+        {
+          "name": "oleg",
+          "doc": "[ru] Алиас для .hangman [en] Alias for .hangman",
+          "usage": ""
+        }
+      ],
+      "size": 455528,
+      "sha256": "5063857cab1076299848a78e747c2c5892138b57ad9589f5e1b4bb6eeab19607",
+      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/hangman.so",
+      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/hangman.cpp",
+      "license": "MIT",
+      "min_host_version": 26,
+      "size_arm64": 455528,
+      "sha256_arm64": "5063857cab1076299848a78e747c2c5892138b57ad9589f5e1b4bb6eeab19607",
+      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/hangman.so",
+      "size_arm32": 285236,
+      "sha256_arm32": "0c1d2ef243b7fbf107f765a5a156957064262ec9bbe02b69a49d05daecc5c81c",
+      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/hangman.so",
+      "source": "https://github.com/AresUser1/KoteModules/blob/main/src/hangman.cpp",
+      "architectures": {
+        "arm64-v8a": {
+          "sha256": "5063857cab1076299848a78e747c2c5892138b57ad9589f5e1b4bb6eeab19607",
+          "size": 455528,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/hangman.so"
+        },
+        "armeabi-v7a": {
+          "sha256": "0c1d2ef243b7fbf107f765a5a156957064262ec9bbe02b69a49d05daecc5c81c",
+          "size": 285236,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/hangman.so"
+        }
+      },
+      "verified": true
+    },
+    {
+      "id": "hookusername",
+      "name": "hookusername",
+      "display_name": "HookUsername",
+      "author": "Kote",
+      "description": "[ru] Проверка доступности Telegram-юзернеймов (MTProto + Fragment.com) и мгновенный захват свободного юзернейма на резервный канал (by kote). [en] Check Telegram username availability (MTProto + Fragment.com) and instantly claim free usernames to a backup channel (by kote).",
+      "version": "1.0.0",
+      "kind": "so",
+      "abi": "arm64-v8a, armeabi-v7a",
+      "commands": [
+        {
+          "name": "uz",
+          "doc": "[ru] Проверить юзернейм Telegram и занять, если свободен [en] Check Telegram username and claim if available",
+          "usage": "<username>"
+        }
+      ],
+      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/hookusername.cpp",
+      "license": "MIT",
+      "min_host_version": 118,
+      "source": "https://github.com/AresUser1/KoteModules/blob/main/src/hookusername.cpp",
+      "verified": true,
+      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/hookusername.so",
+      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/hookusername.so",
+      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/hookusername.so",
+      "sha256": "48a2e0785fbb424b2a6e69b6502a94e580b0348a91241e1b0e3dc6fd4cc74f29",
+      "size": 980824,
+      "sha256_arm64": "48a2e0785fbb424b2a6e69b6502a94e580b0348a91241e1b0e3dc6fd4cc74f29",
+      "size_arm64": 980824,
+      "sha256_arm32": "377d97e14234e4cbb9d23afe711eaf1b41f3d930d33fc4da56ace4c7d69229b7",
+      "size_arm32": 625984,
+      "architectures": {
+        "arm64-v8a": {
+          "sha256": "48a2e0785fbb424b2a6e69b6502a94e580b0348a91241e1b0e3dc6fd4cc74f29",
+          "size": 980824,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/hookusername.so"
+        },
+        "armeabi-v7a": {
+          "sha256": "377d97e14234e4cbb9d23afe711eaf1b41f3d930d33fc4da56ace4c7d69229b7",
+          "size": 625984,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/hookusername.so"
+        }
+      }
     },
     {
       "id": "id",
@@ -1860,6 +2163,48 @@
       "verified": true
     },
     {
+      "id": "invoice",
+      "name": "invoice",
+      "display_name": "Stars Invoice",
+      "author": "Kote (port by Killu)",
+      "description": "[ru] Создаёт в чате инвойс на Telegram Stars через своего бота с кнопкой «Оплатить». [en] Create Telegram Stars invoices via your bot.",
+      "version": "1.0.1",
+      "kind": "so",
+      "abi": "arm64-v8a, armeabi-v7a",
+      "commands": [
+        {
+          "name": "invoice",
+          "doc": "[ru] Создать счёт на оплату в Telegram Stars [en] Create Stars invoice",
+          "usage": "<кол-во звезд> | token <BOT_TOKEN>"
+        }
+      ],
+      "size": 1143104,
+      "sha256": "27f7002669dd14ff020857886336ba22c3848f8a44059b41ed4172c624936739",
+      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/invoice.so",
+      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/invoice.cpp",
+      "license": "MIT",
+      "min_host_version": 92,
+      "size_arm64": 1143104,
+      "sha256_arm64": "27f7002669dd14ff020857886336ba22c3848f8a44059b41ed4172c624936739",
+      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/invoice.so",
+      "size_arm32": 766284,
+      "sha256_arm32": "6fd9b92853a37f450d9c36986ab75041ba3f9b98d4dc553444767a01f2433b2f",
+      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/invoice.so",
+      "architectures": {
+        "arm64-v8a": {
+          "sha256": "27f7002669dd14ff020857886336ba22c3848f8a44059b41ed4172c624936739",
+          "size": 1143104,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/invoice.so"
+        },
+        "armeabi-v7a": {
+          "sha256": "6fd9b92853a37f450d9c36986ab75041ba3f9b98d4dc553444767a01f2433b2f",
+          "size": 766284,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/invoice.so"
+        }
+      },
+      "verified": true
+    },
+    {
       "id": "iris",
       "name": "iris",
       "display_name": "Iris Helper",
@@ -1923,6 +2268,59 @@
       "verified": true
     },
     {
+      "id": "kodel",
+      "name": "kodel",
+      "display_name": "Kodel",
+      "author": "Kote / Kovalsky",
+      "description": "[ru] Быстрое удаление сообщений командой .d (по ответу или по количеству). [en] Fast message deletion via .d (by reply or count).",
+      "version": "1.0.0",
+      "kind": "so",
+      "abi": "arm64-v8a, armeabi-v7a",
+      "commands": [
+        {
+          "name": "d",
+          "doc": "[ru] Удалить сообщение по ответу или N сообщений (.d, .d 5) [en] Delete message by reply or N messages (.d, .d 5)",
+          "usage": "[кол-во]"
+        },
+        {
+          "name": "del",
+          "doc": "[ru] Алиас для команды .d [en] Alias for .d",
+          "usage": "[кол-во]"
+        },
+        {
+          "name": "kodel",
+          "doc": "[ru] Алиас для команды .d [en] Alias for .d",
+          "usage": "[кол-во]"
+        }
+      ],
+      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/kodel.cpp",
+      "license": "MIT",
+      "min_host_version": 26,
+      "source": "https://github.com/AresUser1/KoteModules/blob/main/src/kodel.cpp",
+      "verified": true,
+      "sha256": "0448c597732dad324a75be05d72354f558c97d157d2c3e44fd41a23425da739e",
+      "size": 453600,
+      "sha256_arm64": "0448c597732dad324a75be05d72354f558c97d157d2c3e44fd41a23425da739e",
+      "size_arm64": 453600,
+      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/kodel.so",
+      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/kodel.so",
+      "sha256_arm32": "ab6de854b9b56836a9bd813fbe7e25f46c49d60a61d81a312e3863ab0bb81f51",
+      "size_arm32": 294560,
+      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/kodel.so",
+      "architectures": {
+        "arm64-v8a": {
+          "sha256": "0448c597732dad324a75be05d72354f558c97d157d2c3e44fd41a23425da739e",
+          "size": 453600,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/kodel.so"
+        },
+        "armeabi-v7a": {
+          "sha256": "ab6de854b9b56836a9bd813fbe7e25f46c49d60a61d81a312e3863ab0bb81f51",
+          "size": 294560,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/kodel.so"
+        }
+      }
+    },
+    {
       "id": "kotserv",
       "name": "kotserv",
       "display_name": "Сервер Kote (KotServ)",
@@ -1965,6 +2363,54 @@
           "sha256": "175cb7d36d63e7604754fb0eb9d08d1247cea7f777f8f8f4e28dbef879331411",
           "size": 628408,
           "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/kotserv.so"
+        }
+      },
+      "verified": true
+    },
+    {
+      "id": "lastmsg",
+      "name": "lastmsg",
+      "display_name": "LastMsg",
+      "author": "Kote",
+      "description": "[ru] Проверка давности последнего сообщения пользователей в группе (в т.ч. по ссылке или ID чата). [en] Check when group members last sent a message (including by chat link or ID).",
+      "version": "1.1.0",
+      "kind": "so",
+      "abi": "arm64-v8a, armeabi-v7a",
+      "commands": [
+        {
+          "name": "lastmsg",
+          "doc": "[ru] Проверить давность последнего сообщения участников чата [en] Check how long ago chat members sent their last message",
+          "usage": "[link/@username/chat_id] [limit]"
+        },
+        {
+          "name": "stoplastmsg",
+          "doc": "[ru] Остановить текущее сканирование .lastmsg [en] Stop the current .lastmsg scan",
+          "usage": ""
+        }
+      ],
+      "size": 1173320,
+      "sha256": "beab34a9b331852fcade86470bb156546dde21fae26fa4309e16f63ae9ba8b4a",
+      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/lastmsg.so",
+      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/lastmsg.cpp",
+      "license": "MIT",
+      "min_host_version": 60,
+      "size_arm64": 1173320,
+      "sha256_arm64": "beab34a9b331852fcade86470bb156546dde21fae26fa4309e16f63ae9ba8b4a",
+      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/lastmsg.so",
+      "size_arm32": 802908,
+      "sha256_arm32": "dc5ec87b3cc2187d330bedd0439adfbb4a2c8e81de97728f2153fffd90e6a25b",
+      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/lastmsg.so",
+      "source": "https://github.com/AresUser1/KoteModules/blob/main/src/lastmsg.cpp",
+      "architectures": {
+        "arm64-v8a": {
+          "sha256": "beab34a9b331852fcade86470bb156546dde21fae26fa4309e16f63ae9ba8b4a",
+          "size": 1173320,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/lastmsg.so"
+        },
+        "armeabi-v7a": {
+          "sha256": "dc5ec87b3cc2187d330bedd0439adfbb4a2c8e81de97728f2153fffd90e6a25b",
+          "size": 802908,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/lastmsg.so"
         }
       },
       "verified": true
@@ -2323,6 +2769,96 @@
       "verified": true
     },
     {
+      "id": "mat_analyzer",
+      "name": "mat_analyzer",
+      "display_name": "MatAnalyzer",
+      "author": "Kote (port by Killu)",
+      "description": "[ru] Анализирует маты в чате за последние 10к сообщений: топ слов, топ пользователей, ваш процент. [en] Chat profanity analyzer.",
+      "version": "1.0.1",
+      "kind": "so",
+      "abi": "arm64-v8a, armeabi-v7a",
+      "commands": [
+        {
+          "name": "mats",
+          "doc": "[ru] Статистика матов в чате [en] Chat profanity stats",
+          "usage": "[лимит]"
+        }
+      ],
+      "size": 1129800,
+      "sha256": "1f801b19a141d9d462617c883e61c26f3549c2ba12def12c08799a91a6efcbd6",
+      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/mat_analyzer.so",
+      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/mat_analyzer.cpp",
+      "license": "MIT",
+      "min_host_version": 27,
+      "size_arm64": 1129800,
+      "sha256_arm64": "1f801b19a141d9d462617c883e61c26f3549c2ba12def12c08799a91a6efcbd6",
+      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/mat_analyzer.so",
+      "size_arm32": 757788,
+      "sha256_arm32": "c137c07454e4725958e1faf4b6ddd0483a94cc8fc035fd712349160d141a8f0f",
+      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/mat_analyzer.so",
+      "architectures": {
+        "arm64-v8a": {
+          "sha256": "1f801b19a141d9d462617c883e61c26f3549c2ba12def12c08799a91a6efcbd6",
+          "size": 1129800,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/mat_analyzer.so"
+        },
+        "armeabi-v7a": {
+          "sha256": "c137c07454e4725958e1faf4b6ddd0483a94cc8fc035fd712349160d141a8f0f",
+          "size": 757788,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/mat_analyzer.so"
+        }
+      },
+      "verified": true
+    },
+    {
+      "id": "match3",
+      "name": "match3",
+      "display_name": "Три в ряд (Match-3)",
+      "author": "Kote",
+      "description": "[ru] Игра «Три в ряд» (Match-3): сетка 8х8, цветные кружки, система уровней и опыта, подсветка собранных рядов (зелёный/синий каскад) (by kote). [en] Match-3 puzzle game: 8x8 grid, colored circles, levels and XP, match highlight (green/blue cascade) (by kote).",
+      "version": "1.0.0",
+      "kind": "so",
+      "abi": "arm64-v8a, armeabi-v7a",
+      "commands": [
+        {
+          "name": "m3",
+          "description": "Запустить игру «Три в ряд» (Match-3)",
+          "args": "[restart|top]"
+        },
+        {
+          "name": "match3",
+          "description": "Запустить игру «Три в ряд» (Match-3)",
+          "args": "[restart|top]"
+        }
+      ],
+      "size": 579008,
+      "file_size": 258888,
+      "sha256": "12efcde1f696ec699917ec45a7b1f65f725ad10e1a4b25eb8051cfaac814c8fe",
+      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/match3.so",
+      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/match3.cpp",
+      "license": "MIT",
+      "min_host_version": 26,
+      "size_arm64": 579008,
+      "sha256_arm64": "12efcde1f696ec699917ec45a7b1f65f725ad10e1a4b25eb8051cfaac814c8fe",
+      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/match3.so",
+      "size_arm32": 396232,
+      "sha256_arm32": "ce1cb9f82f46d9a75888e44a5c9bb1699b321ecba55da34b0032e2cd58a7b6a1",
+      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/match3.so",
+      "architectures": {
+        "arm64-v8a": {
+          "sha256": "12efcde1f696ec699917ec45a7b1f65f725ad10e1a4b25eb8051cfaac814c8fe",
+          "size": 579008,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/match3.so"
+        },
+        "armeabi-v7a": {
+          "sha256": "ce1cb9f82f46d9a75888e44a5c9bb1699b321ecba55da34b0032e2cd58a7b6a1",
+          "size": 396232,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/match3.so"
+        }
+      },
+      "verified": true
+    },
+    {
       "id": "mazegame",
       "name": "mazegame",
       "display_name": "Лабиринт (MazeGame)",
@@ -2384,6 +2920,274 @@
         }
       },
       "verified": true
+    },
+    {
+      "id": "mellstroyvoice",
+      "name": "mellstroyvoice",
+      "display_name": "MellstroyVoice",
+      "author": "Kote",
+      "description": "[ru] 45 голосовых фраз и звуковых эффектов Мелстроя (голосовые сообщения на Host 118+, локальное кэширование, by kote). [en] 45 Mellstroy voice clips and sound effects (native voice messages on Host 118+, local caching, by kote).",
+      "version": "1.1.0",
+      "kind": "so",
+      "abi": "arm64-v8a, armeabi-v7a",
+      "commands": [
+        {
+          "name": "mellstroy",
+          "doc": "[ru] Список всех 45 звуков Мелстроя или запуск по имени (by kote) [en] List all 45 Mellstroy clips or play by name (by kote)",
+          "usage": "[название]"
+        },
+        {
+          "name": "банан",
+          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
+          "usage": ""
+        },
+        {
+          "name": "быстрее",
+          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
+          "usage": ""
+        },
+        {
+          "name": "ааа",
+          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
+          "usage": ""
+        },
+        {
+          "name": "амамам",
+          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
+          "usage": ""
+        },
+        {
+          "name": "бембембем",
+          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
+          "usage": ""
+        },
+        {
+          "name": "блять",
+          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
+          "usage": ""
+        },
+        {
+          "name": "браво",
+          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
+          "usage": ""
+        },
+        {
+          "name": "щавель",
+          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
+          "usage": ""
+        },
+        {
+          "name": "чтотыдумал",
+          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
+          "usage": ""
+        },
+        {
+          "name": "эхты",
+          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
+          "usage": ""
+        },
+        {
+          "name": "идинахуй",
+          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
+          "usage": ""
+        },
+        {
+          "name": "посидим",
+          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
+          "usage": ""
+        },
+        {
+          "name": "раздва",
+          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
+          "usage": ""
+        },
+        {
+          "name": "скольконахуй",
+          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
+          "usage": ""
+        },
+        {
+          "name": "стопстопстоп",
+          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
+          "usage": ""
+        },
+        {
+          "name": "свист",
+          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
+          "usage": ""
+        },
+        {
+          "name": "виноград",
+          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
+          "usage": ""
+        },
+        {
+          "name": "хамам",
+          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
+          "usage": ""
+        },
+        {
+          "name": "хахаха",
+          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
+          "usage": ""
+        },
+        {
+          "name": "уху",
+          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
+          "usage": ""
+        },
+        {
+          "name": "аоао",
+          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
+          "usage": ""
+        },
+        {
+          "name": "бабка",
+          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
+          "usage": ""
+        },
+        {
+          "name": "брбрбр",
+          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
+          "usage": ""
+        },
+        {
+          "name": "бурмофиксики",
+          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
+          "usage": ""
+        },
+        {
+          "name": "буяя",
+          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
+          "usage": ""
+        },
+        {
+          "name": "возняафриканская",
+          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
+          "usage": ""
+        },
+        {
+          "name": "закинь5миллионов",
+          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
+          "usage": ""
+        },
+        {
+          "name": "зевсятина",
+          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
+          "usage": ""
+        },
+        {
+          "name": "кислый",
+          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
+          "usage": ""
+        },
+        {
+          "name": "милиция",
+          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
+          "usage": ""
+        },
+        {
+          "name": "нормалды",
+          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
+          "usage": ""
+        },
+        {
+          "name": "омайгад",
+          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
+          "usage": ""
+        },
+        {
+          "name": "отказано",
+          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
+          "usage": ""
+        },
+        {
+          "name": "подразбитьбы",
+          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
+          "usage": ""
+        },
+        {
+          "name": "реально",
+          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
+          "usage": ""
+        },
+        {
+          "name": "тише",
+          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
+          "usage": ""
+        },
+        {
+          "name": "учись",
+          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
+          "usage": ""
+        },
+        {
+          "name": "че",
+          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
+          "usage": ""
+        },
+        {
+          "name": "элджиевка",
+          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
+          "usage": ""
+        },
+        {
+          "name": "этокто",
+          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
+          "usage": ""
+        },
+        {
+          "name": "яблоко",
+          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
+          "usage": ""
+        },
+        {
+          "name": "яужекрасный",
+          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
+          "usage": ""
+        },
+        {
+          "name": "бурмалда",
+          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
+          "usage": ""
+        },
+        {
+          "name": "салатик",
+          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
+          "usage": ""
+        },
+        {
+          "name": "стоит",
+          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
+          "usage": ""
+        }
+      ],
+      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/mellstroyvoice.cpp",
+      "license": "MIT",
+      "min_host_version": 26,
+      "source": "https://github.com/AresUser1/KoteModules/blob/main/src/mellstroyvoice.cpp",
+      "verified": true,
+      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/mellstroyvoice.so",
+      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/mellstroyvoice.so",
+      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/mellstroyvoice.so",
+      "sha256": "4aba1df20170190457d89c40b0dea38e3cfeca71c649429e406ea4f81ad58948",
+      "size": 1050608,
+      "sha256_arm64": "4aba1df20170190457d89c40b0dea38e3cfeca71c649429e406ea4f81ad58948",
+      "size_arm64": 1050608,
+      "sha256_arm32": "ef2fb81b2d91dc9bf14b210295f0943ef13b7573d9b6179e594bdbccffabc205",
+      "size_arm32": 663532,
+      "architectures": {
+        "arm64-v8a": {
+          "sha256": "4aba1df20170190457d89c40b0dea38e3cfeca71c649429e406ea4f81ad58948",
+          "size": 1050608,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/mellstroyvoice.so"
+        },
+        "armeabi-v7a": {
+          "sha256": "ef2fb81b2d91dc9bf14b210295f0943ef13b7573d9b6179e594bdbccffabc205",
+          "size": 663532,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/mellstroyvoice.so"
+        }
+      }
     },
     {
       "id": "moderation",
@@ -2642,6 +3446,63 @@
       "verified": true
     },
     {
+      "id": "mute_ls",
+      "name": "mute_ls",
+      "display_name": "Мут в ЛС (Mute LS)",
+      "author": "Kote",
+      "description": "[ru] Мут собеседников в личных сообщениях: автоматически удаляет все входящие сообщения от замьюченных пользователей с поддержкой таймеров (30m/2h/1d/1w/навсегда), списка и опциональных уведомлений. [en] Private chat mute: auto-deletes incoming PMs from muted users with timed or permanent duration and list management.",
+      "version": "1.0.4",
+      "kind": "so",
+      "commands": [
+        {
+          "name": "mutels",
+          "doc": "[ru] Замутить собеседника в ЛС (автоудаление входящих) [en] Mute a user in PM (auto-delete incoming messages)",
+          "usage": "[30m|2h|1d|1w|навсегда] [@user|id]"
+        },
+        {
+          "name": "unmutels",
+          "doc": "[ru] Размутить собеседника в ЛС (или all для сброса всех) [en] Unmute a user in PM (or all)",
+          "usage": "[@user|id|all]"
+        },
+        {
+          "name": "mutelsstatus",
+          "doc": "[ru] Показать статус мута в текущем ЛС или по пользователю [en] Show PM mute status",
+          "usage": "[@user|id]"
+        },
+        {
+          "name": "mutelslist",
+          "doc": "[ru] Список всех замьюченных в ЛС пользователей [en] List all muted PM users",
+          "usage": ""
+        }
+      ],
+      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/mute_ls.cpp",
+      "license": "MIT",
+      "min_host_version": 60,
+      "size": 1146680,
+      "sha256": "e26aa191fa06e1cf96b9748bb503fc9a39ee71126d5b49c9cbd5ced145435ef1",
+      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/mute_ls.so",
+      "size_arm64": 1146680,
+      "sha256_arm64": "e26aa191fa06e1cf96b9748bb503fc9a39ee71126d5b49c9cbd5ced145435ef1",
+      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/mute_ls.so",
+      "size_arm32": 777260,
+      "sha256_arm32": "c7c7f1310ab69a6db4295edce42f721f4c2c8b58fded778b7d65d8a1ff6b3fbe",
+      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/mute_ls.so",
+      "architectures": {
+        "arm64-v8a": {
+          "sha256": "e26aa191fa06e1cf96b9748bb503fc9a39ee71126d5b49c9cbd5ced145435ef1",
+          "size": 1146680,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/mute_ls.so"
+        },
+        "armeabi-v7a": {
+          "sha256": "c7c7f1310ab69a6db4295edce42f721f4c2c8b58fded778b7d65d8a1ff6b3fbe",
+          "size": 777260,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/mute_ls.so"
+        }
+      },
+      "abi": "arm64-v8a, armeabi-v7a",
+      "verified": true
+    },
+    {
       "id": "nekospy",
       "name": "nekospy",
       "display_name": "NekoSpy",
@@ -2710,6 +3571,48 @@
       "verified": true
     },
     {
+      "id": "nft_info",
+      "name": "nft_info",
+      "display_name": "NFT StarGift Info",
+      "author": "Коте",
+      "description": "[ru] Инспекция уникальных подарков (NFT) Telegram по ссылке t.me/nft/..., распознавание атрибутов, определение скрытого владельца через поиск контактов и проверка статуса чейна TON. [en] Telegram Unique StarGift (NFT) inspection, owner resolution and TON blockchain status.",
+      "version": "1.0.0",
+      "kind": "so",
+      "abi": "arm64-v8a, armeabi-v7a",
+      "commands": [
+        {
+          "name": "nft",
+          "doc": "[ru] Информация об уникальном NFT подарке [en] Unique NFT StarGift info.",
+          "usage": "<ссылка или slug>"
+        }
+      ],
+      "size": 389544,
+      "sha256": "8206ac8030efc9c5fb9eb45ff186a1d93e5752f9100fc49cdafe2d1a463ff904",
+      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/nft_info.so",
+      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/nft_info.cpp",
+      "license": "MIT",
+      "min_host_version": 111,
+      "size_arm64": 389544,
+      "sha256_arm64": "8206ac8030efc9c5fb9eb45ff186a1d93e5752f9100fc49cdafe2d1a463ff904",
+      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/nft_info.so",
+      "size_arm32": 246200,
+      "sha256_arm32": "4df50ab1876735a5f3b58a20603a77e3d298489ec75ae27d2c509c534917dee4",
+      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/nft_info.so",
+      "architectures": {
+        "arm64-v8a": {
+          "sha256": "8206ac8030efc9c5fb9eb45ff186a1d93e5752f9100fc49cdafe2d1a463ff904",
+          "size": 389544,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/nft_info.so"
+        },
+        "armeabi-v7a": {
+          "sha256": "4df50ab1876735a5f3b58a20603a77e3d298489ec75ae27d2c509c534917dee4",
+          "size": 246200,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/nft_info.so"
+        }
+      },
+      "verified": true
+    },
+    {
       "id": "omni",
       "name": "omni",
       "display_name": "OmniLoad",
@@ -2758,6 +3661,101 @@
       "verified": true
     },
     {
+      "id": "onitama",
+      "name": "onitama",
+      "display_name": "Onitama",
+      "author": "Kote",
+      "description": "[ru] Onitama — дуэльная стратегия 5×5 с 16 картами ходов и инлайн-полем. [en] Onitama — 2-player 5×5 strategy board game with 16 movement cards.",
+      "version": "1.0.0",
+      "kind": "so",
+      "abi": "arm64-v8a, armeabi-v7a",
+      "commands": [
+        {
+          "name": "ot",
+          "doc": "[ru] Начать дуэль в Onitama (реплай / @username / ID) [en] Start an Onitama duel (reply / @username / ID)",
+          "usage": "[@user | id]"
+        },
+        {
+          "name": "othelp",
+          "doc": "[ru] Показать правила игры Onitama [en] Show Onitama rules",
+          "usage": ""
+        }
+      ],
+      "size": 578632,
+      "sha256": "ab1f5d806eb580661c995c8e979cc0010295b667e14834e80f726149a737f928",
+      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/onitama.so",
+      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/onitama.cpp",
+      "license": "MIT",
+      "min_host_version": 26,
+      "size_arm64": 578632,
+      "sha256_arm64": "ab1f5d806eb580661c995c8e979cc0010295b667e14834e80f726149a737f928",
+      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/onitama.so",
+      "size_arm32": 396304,
+      "sha256_arm32": "4c5ae38ea8c26d792ba62b74e4663049077b42894d83f1560ddfa251723fab2f",
+      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/onitama.so",
+      "source": "https://github.com/AresUser1/KoteModules/blob/main/src/onitama.cpp",
+      "architectures": {
+        "arm64-v8a": {
+          "sha256": "ab1f5d806eb580661c995c8e979cc0010295b667e14834e80f726149a737f928",
+          "size": 578632,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/onitama.so"
+        },
+        "armeabi-v7a": {
+          "sha256": "4c5ae38ea8c26d792ba62b74e4663049077b42894d83f1560ddfa251723fab2f",
+          "size": 396304,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/onitama.so"
+        }
+      },
+      "verified": true
+    },
+    {
+      "id": "petpet",
+      "name": "petpet",
+      "display_name": "PetPet GIF",
+      "author": "Kote",
+      "description": "[ru] Создаёт нативную petpet GIF-анимацию (рука гладит фото, стикер WebP/TGS, аватарку по @username/ID или картинку по URL) с настройкой разрешения и скорости в .cfg (Host 119+ для аватарок). [en] Generates native petpet GIF animations from reply photo/sticker, user/chat avatar (@username/ID), or image URL with configurable resolution and frame delay.",
+      "version": "1.0.0",
+      "kind": "so",
+      "commands": [
+        {
+          "name": "petpet",
+          "doc": "[ru] Сделать petpet GIF (рука гладит фото, стикер, аватарку или URL) [en] Create petpet GIF from photo, sticker, avatar or URL",
+          "usage": "[@user|id|url] (или реплай)"
+        },
+        {
+          "name": "петпет",
+          "doc": "[ru] Алиас .petpet — сделать petpet GIF [en] Alias for .petpet",
+          "usage": "[@user|id|url] (или реплай)"
+        }
+      ],
+      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/petpet.cpp",
+      "license": "MIT",
+      "min_host_version": 26,
+      "size": 1294152,
+      "sha256": "756de8651a84958b249cb6f7c9bfd68e790e1646055b2c83db7e702eb38b7550",
+      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/petpet.so",
+      "size_arm64": 1294152,
+      "sha256_arm64": "756de8651a84958b249cb6f7c9bfd68e790e1646055b2c83db7e702eb38b7550",
+      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/petpet.so",
+      "size_arm32": 897436,
+      "sha256_arm32": "b01210612a7620ba285bdb6061c7addd6b0d9276cd8d403a266aa6775af60a7f",
+      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/petpet.so",
+      "architectures": {
+        "arm64-v8a": {
+          "sha256": "756de8651a84958b249cb6f7c9bfd68e790e1646055b2c83db7e702eb38b7550",
+          "size": 1294152,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/petpet.so"
+        },
+        "armeabi-v7a": {
+          "sha256": "b01210612a7620ba285bdb6061c7addd6b0d9276cd8d403a266aa6775af60a7f",
+          "size": 897436,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/petpet.so"
+        }
+      },
+      "abi": "arm64-v8a, armeabi-v7a",
+      "verified": true
+    },
+    {
       "id": "picme",
       "name": "picme",
       "display_name": "PicMe",
@@ -2799,6 +3797,59 @@
         }
       },
       "verified": true
+    },
+    {
+      "id": "pinterest_dl",
+      "name": "pinterest_dl",
+      "display_name": "Pinterest Downloader",
+      "author": "Kote / weyrix",
+      "description": "[ru] Скачивает медиа из Pinterest (видео, GIF, звук, фото) с инлайн-меню. [en] Downloads Pinterest media (video, GIF, audio, photo) with inline menu.",
+      "version": "1.1.0",
+      "kind": "so",
+      "abi": "arm64-v8a, armeabi-v7a",
+      "commands": [
+        {
+          "name": "pin",
+          "doc": "[ru] Скачать медиа из Pinterest с выбором качества [en] Download Pinterest media",
+          "usage": "<ссылка или реплай>"
+        },
+        {
+          "name": "pindl",
+          "doc": "[ru] Алиас для команды .pin [en] Alias for .pin",
+          "usage": "<ссылка или реплай>"
+        },
+        {
+          "name": "pinterest",
+          "doc": "[ru] Алиас для команды .pin [en] Alias for .pin",
+          "usage": "<ссылка или реплай>"
+        }
+      ],
+      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/pinterest_dl.cpp",
+      "license": "MIT",
+      "min_host_version": 26,
+      "source": "https://github.com/AresUser1/KoteModules/blob/main/src/pinterest_dl.cpp",
+      "verified": true,
+      "sha256": "f36c82d66c899908d5fe3b7130c3d38f1301d1ffc852eeadaed04ff0c9848f3e",
+      "size": 565752,
+      "sha256_arm64": "f36c82d66c899908d5fe3b7130c3d38f1301d1ffc852eeadaed04ff0c9848f3e",
+      "size_arm64": 565752,
+      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/pinterest_dl.so",
+      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/pinterest_dl.so",
+      "sha256_arm32": "71c4f248acb54fddc819e6b7b6fe945eaa219cf386efc934b840f8c03aff8e33",
+      "size_arm32": 387060,
+      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/pinterest_dl.so",
+      "architectures": {
+        "arm64-v8a": {
+          "sha256": "f36c82d66c899908d5fe3b7130c3d38f1301d1ffc852eeadaed04ff0c9848f3e",
+          "size": 565752,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/pinterest_dl.so"
+        },
+        "armeabi-v7a": {
+          "sha256": "71c4f248acb54fddc819e6b7b6fe945eaa219cf386efc934b840f8c03aff8e33",
+          "size": 387060,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/pinterest_dl.so"
+        }
+      }
     },
     {
       "id": "pmbl",
@@ -3057,6 +4108,54 @@
       },
       "verified": true,
       "min_host_version": 24
+    },
+    {
+      "id": "randomanimepic",
+      "name": "randomanimepic",
+      "display_name": "RandomAnimePic",
+      "author": "Kote",
+      "description": "[ru] Случайные аниме-картинки и список тегов через NekosAPI v4 с автоконвертацией WebP→PNG на Host 118+ (by kote). [en] Random anime images and tag list via NekosAPI v4 with WebP→PNG conversion on Host 118+ (by kote).",
+      "version": "1.1.0",
+      "kind": "so",
+      "abi": "arm64-v8a, armeabi-v7a",
+      "commands": [
+        {
+          "name": "rapic",
+          "doc": "[ru] Получить рандомную аниме-картинку [en] Fetch random anime pic",
+          "usage": "[category]"
+        },
+        {
+          "name": "racategories",
+          "doc": "[ru] Список категорий из NekosAPI [en] Fetch categories from NekosAPI",
+          "usage": ""
+        }
+      ],
+      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/randomanimepic.cpp",
+      "license": "MIT",
+      "min_host_version": 26,
+      "source": "https://github.com/AresUser1/KoteModules/blob/main/src/randomanimepic.cpp",
+      "verified": true,
+      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/randomanimepic.so",
+      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/randomanimepic.so",
+      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/randomanimepic.so",
+      "sha256": "cbb64704d7540a5e4ed0e3c38910da04f52a7999e52e96c2bde1021b0ed57caf",
+      "size": 1162592,
+      "sha256_arm64": "cbb64704d7540a5e4ed0e3c38910da04f52a7999e52e96c2bde1021b0ed57caf",
+      "size_arm64": 1162592,
+      "sha256_arm32": "4357f8afec15c074a4dabb49ef359622b8e73e469a6bf0d70350957772b556e7",
+      "size_arm32": 765544,
+      "architectures": {
+        "arm64-v8a": {
+          "sha256": "cbb64704d7540a5e4ed0e3c38910da04f52a7999e52e96c2bde1021b0ed57caf",
+          "size": 1162592,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/randomanimepic.so"
+        },
+        "armeabi-v7a": {
+          "sha256": "4357f8afec15c074a4dabb49ef359622b8e73e469a6bf0d70350957772b556e7",
+          "size": 765544,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/randomanimepic.so"
+        }
+      }
     },
     {
       "id": "rp",
@@ -3560,6 +4659,64 @@
       "verified": true
     },
     {
+      "id": "tagcleaner",
+      "name": "tagcleaner",
+      "display_name": "TagCleaner",
+      "author": "Kote",
+      "description": "[ru] Сканирование и очистка белых меток (тегов) обычных участников в группах. [en] Scan and clear white tags (titles) of regular members in groups.",
+      "version": "1.0.0",
+      "kind": "so",
+      "abi": "arm64-v8a, armeabi-v7a",
+      "commands": [
+        {
+          "name": "tags",
+          "doc": "[ru] Список участников с белыми метками (без админки) [en] List members with white tags (non-admins)",
+          "usage": "[chat_id/@user]"
+        },
+        {
+          "name": "cleartags",
+          "doc": "[ru] Снять белые метки со всех обычных участников [en] Remove white tags from all regular members",
+          "usage": "[chat_id/@user]"
+        },
+        {
+          "name": "settag",
+          "doc": "[ru] Поставить белую метку участнику [en] Set a white tag on a member",
+          "usage": "[@user] <tag>"
+        },
+        {
+          "name": "deltag",
+          "doc": "[ru] Снять белую метку с участника [en] Remove a white tag from a member",
+          "usage": "[@user]"
+        }
+      ],
+      "size": 543904,
+      "sha256": "1070452bb62f50b799f07b068593be3b74b584139acef691e0bd29bd20022654",
+      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/tagcleaner.so",
+      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/tagcleaner.cpp",
+      "license": "MIT",
+      "min_host_version": 121,
+      "size_arm64": 543904,
+      "sha256_arm64": "1070452bb62f50b799f07b068593be3b74b584139acef691e0bd29bd20022654",
+      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/tagcleaner.so",
+      "size_arm32": 364640,
+      "sha256_arm32": "46644dd80ff8dae99c4a96e7711d94cd6996a0b77ce25f1a1da054d26ff10c90",
+      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/tagcleaner.so",
+      "source": "https://github.com/AresUser1/KoteModules/blob/main/src/tagcleaner.cpp",
+      "architectures": {
+        "arm64-v8a": {
+          "sha256": "1070452bb62f50b799f07b068593be3b74b584139acef691e0bd29bd20022654",
+          "size": 543904,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/tagcleaner.so"
+        },
+        "armeabi-v7a": {
+          "sha256": "46644dd80ff8dae99c4a96e7711d94cd6996a0b77ce25f1a1da054d26ff10c90",
+          "size": 364640,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/tagcleaner.so"
+        }
+      },
+      "verified": true
+    },
+    {
       "id": "tagger",
       "name": "tagger",
       "display_name": "Tagger",
@@ -3751,6 +4908,125 @@
       "verified": true
     },
     {
+      "id": "twinreact",
+      "name": "twinreact",
+      "display_name": "TwinReact (Накрутка реакций твинками)",
+      "author": "Kote",
+      "description": "[ru] Накрутка реакций на любой пост в канале или чате (по ссылке t.me или реплаем) со всех твинков, включая Premium кастомные эмодзи (основа ставит первой, твинки кликают следом без Premium). [en] Boost post reactions with all twins (supports standard & Premium custom emoji).",
+      "version": "1.0.0",
+      "kind": "so",
+      "abi": "arm64-v8a, armeabi-v7a",
+      "commands": [
+        {
+          "name": "treact",
+          "doc": "[ru] Поставить реакцию (обычную или Premium) на пост со всех твинков [en] React to a post from all twins",
+          "usage": "<ссылка> <эмодзи|id> (или реплаем: .treact <эмодзи>)"
+        },
+        {
+          "name": "boostreact",
+          "doc": "[ru] Алиас для .treact [en] Alias for .treact",
+          "usage": "<ссылка> <эмодзи|id>"
+        },
+        {
+          "name": "treactclear",
+          "doc": "[ru] Снять реакции со всех твинков с указанного поста [en] Clear twin reactions from a post",
+          "usage": "<ссылка> (или реплаем)"
+        }
+      ],
+      "size": 446608,
+      "sha256": "735b0f414755f9f1117249010a01c8b03f88a52d40f50266ec34fd47e5f5a470",
+      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/twinreact.so",
+      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/twinreact.cpp",
+      "license": "MIT",
+      "min_host_version": 122,
+      "size_arm64": 446608,
+      "sha256_arm64": "735b0f414755f9f1117249010a01c8b03f88a52d40f50266ec34fd47e5f5a470",
+      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/twinreact.so",
+      "size_arm32": 364576,
+      "sha256_arm32": "30982e51563def0ffa8f8cd93d38006829d1b532bdf7840dde433b03894498f7",
+      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/twinreact.so",
+      "architectures": {
+        "arm64-v8a": {
+          "sha256": "735b0f414755f9f1117249010a01c8b03f88a52d40f50266ec34fd47e5f5a470",
+          "size": 446608,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/twinreact.so"
+        },
+        "armeabi-v7a": {
+          "sha256": "30982e51563def0ffa8f8cd93d38006829d1b532bdf7840dde433b03894498f7",
+          "size": 364576,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/twinreact.so"
+        }
+      },
+      "verified": true
+    },
+    {
+      "id": "twinsync",
+      "name": "twinsync",
+      "display_name": "TwinSync (Синхронная армия твинков)",
+      "author": "Kote",
+      "description": "[ru] Синхронные действия всеми твинками в чате: массовое сообщение (с поддержкой реплая и топиков), синхронные реакции и режим «Жди меня» на 5 минут (твинки мгновенно повторяют любую твою реакцию, включая Premium, даже без према). [en] Synchronized twin messages, reactions, and 5-minute reaction follow mode.",
+      "version": "1.0.0",
+      "kind": "so",
+      "abi": "arm64-v8a, armeabi-v7a",
+      "commands": [
+        {
+          "name": "tsay",
+          "doc": "[ru] Удалить команду и синхронно написать текст со всех твинков (поддерживает реплай и топики) [en] Send text from all twins synchronously",
+          "usage": "<текст>"
+        },
+        {
+          "name": "twrite",
+          "doc": "[ru] Алиас для .tsay [en] Alias for .tsay",
+          "usage": "<текст>"
+        },
+        {
+          "name": "tlike",
+          "doc": "[ru] Удалить команду и поставить реакцию (в т.ч. Premium) со всех твинков (реплаем) [en] React from all twins on replied message",
+          "usage": "<эмодзи|id>"
+        },
+        {
+          "name": "twait",
+          "doc": "[ru] Режим «Жди меня»: в течение N минут (по умолч. 5) твинки повторяют любую твою реакцию, включая Premium [en] Follow mode: twins mirror any reaction you place",
+          "usage": "[минут]"
+        },
+        {
+          "name": "tfollow",
+          "doc": "[ru] Алиас для .twait [en] Alias for .twait",
+          "usage": "[минут]"
+        },
+        {
+          "name": "twaitstop",
+          "doc": "[ru] Остановить режим «Жди меня» [en] Stop follow mode",
+          "usage": ""
+        }
+      ],
+      "size": 380264,
+      "sha256": "c6aa851908060a10c2fabc15cd057f49894461aa4659ce2638ea364fa4a951bc",
+      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/twinsync.so",
+      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/twinsync.cpp",
+      "license": "MIT",
+      "min_host_version": 122,
+      "size_arm64": 380264,
+      "sha256_arm64": "c6aa851908060a10c2fabc15cd057f49894461aa4659ce2638ea364fa4a951bc",
+      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/twinsync.so",
+      "size_arm32": 307620,
+      "sha256_arm32": "51e8f51527e1a6ed1de57e4d3d03119fac443508a1a1fc686913983202c621d2",
+      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/twinsync.so",
+      "architectures": {
+        "arm64-v8a": {
+          "sha256": "c6aa851908060a10c2fabc15cd057f49894461aa4659ce2638ea364fa4a951bc",
+          "size": 380264,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/twinsync.so"
+        },
+        "armeabi-v7a": {
+          "sha256": "51e8f51527e1a6ed1de57e4d3d03119fac443508a1a1fc686913983202c621d2",
+          "size": 307620,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/twinsync.so"
+        }
+      },
+      "verified": true
+    },
+    {
       "id": "usermanage",
       "name": "usermanage",
       "display_name": "Управление пользователями",
@@ -3861,6 +5137,54 @@
       "verified": true
     },
     {
+      "id": "VoiceToText",
+      "name": "VoiceToText",
+      "display_name": "Voice to Text",
+      "author": "Kote",
+      "description": "[ru] Распознавание голосовых и видеосообщений в текст через Google STT (by kote). [en] Voice and video note speech-to-text transcriber (by kote).",
+      "version": "1.0.0",
+      "kind": "so",
+      "abi": "arm64-v8a, armeabi-v7a",
+      "commands": [
+        {
+          "name": "v2t",
+          "doc": "[ru] Расшифровать голосовое/видеосообщение в ответ [en] Transcribe voice/video note in reply",
+          "usage": ""
+        },
+        {
+          "name": "v2tauto",
+          "doc": "[ru] Переключить авто-расшифровку входящих [en] Toggle auto-transcribe",
+          "usage": ""
+        }
+      ],
+      "size": 1062176,
+      "sha256": "f054a33c2e6914ea8fd16517056629ef9133dcc6a368317ab4f4e66f73417b16",
+      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/VoiceToText.so",
+      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/voicetotext.cpp",
+      "license": "MIT",
+      "min_host_version": 26,
+      "size_arm64": 1062176,
+      "sha256_arm64": "f054a33c2e6914ea8fd16517056629ef9133dcc6a368317ab4f4e66f73417b16",
+      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/VoiceToText.so",
+      "size_arm32": 692976,
+      "sha256_arm32": "66f87a21b695a3f9cdb3a00253d4d30eec1fa9bc1e1373070204562b0b6398d5",
+      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/VoiceToText.so",
+      "source": "https://github.com/AresUser1/KoteModules/blob/main/src/voicetotext.cpp",
+      "architectures": {
+        "arm64-v8a": {
+          "sha256": "f054a33c2e6914ea8fd16517056629ef9133dcc6a368317ab4f4e66f73417b16",
+          "size": 1062176,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/VoiceToText.so"
+        },
+        "armeabi-v7a": {
+          "sha256": "66f87a21b695a3f9cdb3a00253d4d30eec1fa9bc1e1373070204562b0b6398d5",
+          "size": 692976,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/VoiceToText.so"
+        }
+      },
+      "verified": true
+    },
+    {
       "id": "weather",
       "name": "weather",
       "display_name": "Погода (Weather)",
@@ -3918,6 +5242,49 @@
       "verified": true
     },
     {
+      "id": "whatbeatsrock",
+      "name": "whatbeatsrock",
+      "display_name": "WhatBeatsRock",
+      "author": "Kote",
+      "description": "[ru] WhatBeatsRock — бесконечные камень-ножницы-бумага с ИИ (whatbeatsrock.com), реплай-ходы, рекорд и автоперевод. [en] WhatBeatsRock — endless AI rock-paper-scissors game (whatbeatsrock.com).",
+      "version": "1.1.0",
+      "kind": "so",
+      "abi": "arm64-v8a, armeabi-v7a",
+      "commands": [
+        {
+          "name": "wbr",
+          "doc": "[ru] Игра WhatBeatsRock: что бьёт камень (с ИИ) [en] WhatBeatsRock AI game",
+          "usage": "[guess]"
+        }
+      ],
+      "size": 630208,
+      "sha256": "69b8f7fb11a52ebf7cee2d75fc5048abf17ce2fb0823dd6708cebe91b75fc1a3",
+      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/whatbeatsrock.so",
+      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/whatbeatsrock.cpp",
+      "license": "MIT",
+      "min_host_version": 60,
+      "size_arm64": 630208,
+      "sha256_arm64": "69b8f7fb11a52ebf7cee2d75fc5048abf17ce2fb0823dd6708cebe91b75fc1a3",
+      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/whatbeatsrock.so",
+      "size_arm32": 442248,
+      "sha256_arm32": "b82a9ede9f520766e636563616e95b0e7c6bced2856acd3c10239300512a03db",
+      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/whatbeatsrock.so",
+      "source": "https://github.com/AresUser1/KoteModules/blob/main/src/whatbeatsrock.cpp",
+      "architectures": {
+        "arm64-v8a": {
+          "sha256": "69b8f7fb11a52ebf7cee2d75fc5048abf17ce2fb0823dd6708cebe91b75fc1a3",
+          "size": 630208,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/whatbeatsrock.so"
+        },
+        "armeabi-v7a": {
+          "sha256": "b82a9ede9f520766e636563616e95b0e7c6bced2856acd3c10239300512a03db",
+          "size": 442248,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/whatbeatsrock.so"
+        }
+      },
+      "verified": true
+    },
+    {
       "id": "whois",
       "name": "whois",
       "display_name": "Информация и анализ (WhoIs)",
@@ -3968,6 +5335,59 @@
         }
       },
       "verified": true
+    },
+    {
+      "id": "wikisearch",
+      "name": "wikisearch",
+      "display_name": "WikiSearch",
+      "author": "Kote",
+      "description": "[ru] Быстрый поиск статей на Wikipedia с миниатюрами и LRU+TTL-кэшем (by kote). [en] Fast Wikipedia article search with thumbnails and LRU+TTL cache (by kote).",
+      "version": "1.0.0",
+      "kind": "so",
+      "abi": "arm64-v8a, armeabi-v7a",
+      "commands": [
+        {
+          "name": "wiki",
+          "doc": "[ru] Поиск статей на Wikipedia [en] Search Wikipedia articles",
+          "usage": "[lang] <query|reply>"
+        },
+        {
+          "name": "wikiclear",
+          "doc": "[ru] Очистить кэш WikiSearch [en] Clear WikiSearch cache",
+          "usage": ""
+        },
+        {
+          "name": "wikicache",
+          "doc": "[ru] Статистика кэша WikiSearch [en] WikiSearch cache statistics",
+          "usage": ""
+        }
+      ],
+      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/wikisearch.cpp",
+      "license": "MIT",
+      "min_host_version": 26,
+      "source": "https://github.com/AresUser1/KoteModules/blob/main/src/wikisearch.cpp",
+      "verified": true,
+      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/wikisearch.so",
+      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/wikisearch.so",
+      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/wikisearch.so",
+      "sha256": "ec2c1a5fe3a4dd40715e8d0226042e25d04f665c2fbc6fac84924deff7b961a6",
+      "size": 1169904,
+      "sha256_arm64": "ec2c1a5fe3a4dd40715e8d0226042e25d04f665c2fbc6fac84924deff7b961a6",
+      "size_arm64": 1169904,
+      "sha256_arm32": "1148fbce3248c7eaac5b87eb0bf4945465d3f612cca4054f64689c05e2013944",
+      "size_arm32": 773856,
+      "architectures": {
+        "arm64-v8a": {
+          "sha256": "ec2c1a5fe3a4dd40715e8d0226042e25d04f665c2fbc6fac84924deff7b961a6",
+          "size": 1169904,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/wikisearch.so"
+        },
+        "armeabi-v7a": {
+          "sha256": "1148fbce3248c7eaac5b87eb0bf4945465d3f612cca4054f64689c05e2013944",
+          "size": 773856,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/wikisearch.so"
+        }
+      }
     },
     {
       "id": "wisp",
@@ -4166,1307 +5586,6 @@
           "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/youtube_loader.so"
         }
       },
-      "verified": true
-    },
-    {
-      "id": "match3",
-      "name": "match3",
-      "display_name": "Три в ряд (Match-3)",
-      "author": "Kote",
-      "description": "[ru] Игра «Три в ряд» (Match-3): сетка 8х8, цветные кружки, система уровней и опыта, подсветка собранных рядов (зелёный/синий каскад) (by kote). [en] Match-3 puzzle game: 8x8 grid, colored circles, levels and XP, match highlight (green/blue cascade) (by kote).",
-      "version": "1.0.0",
-      "kind": "so",
-      "abi": "arm64-v8a, armeabi-v7a",
-      "commands": [
-        {
-          "name": "m3",
-          "description": "Запустить игру «Три в ряд» (Match-3)",
-          "args": "[restart|top]"
-        },
-        {
-          "name": "match3",
-          "description": "Запустить игру «Три в ряд» (Match-3)",
-          "args": "[restart|top]"
-        }
-      ],
-      "size": 579008,
-      "file_size": 258888,
-      "sha256": "12efcde1f696ec699917ec45a7b1f65f725ad10e1a4b25eb8051cfaac814c8fe",
-      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/match3.so",
-      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/match3.cpp",
-      "license": "MIT",
-      "min_host_version": 26,
-      "size_arm64": 579008,
-      "sha256_arm64": "12efcde1f696ec699917ec45a7b1f65f725ad10e1a4b25eb8051cfaac814c8fe",
-      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/match3.so",
-      "size_arm32": 396232,
-      "sha256_arm32": "ce1cb9f82f46d9a75888e44a5c9bb1699b321ecba55da34b0032e2cd58a7b6a1",
-      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/match3.so",
-      "architectures": {
-        "arm64-v8a": {
-          "sha256": "12efcde1f696ec699917ec45a7b1f65f725ad10e1a4b25eb8051cfaac814c8fe",
-          "size": 579008,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/match3.so"
-        },
-        "armeabi-v7a": {
-          "sha256": "ce1cb9f82f46d9a75888e44a5c9bb1699b321ecba55da34b0032e2cd58a7b6a1",
-          "size": 396232,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/match3.so"
-        }
-      },
-      "verified": true
-    },
-    {
-      "id": "nft_info",
-      "name": "nft_info",
-      "display_name": "NFT StarGift Info",
-      "author": "Коте",
-      "description": "[ru] Инспекция уникальных подарков (NFT) Telegram по ссылке t.me/nft/..., распознавание атрибутов, определение скрытого владельца через поиск контактов и проверка статуса чейна TON. [en] Telegram Unique StarGift (NFT) inspection, owner resolution and TON blockchain status.",
-      "version": "1.0.0",
-      "kind": "so",
-      "abi": "arm64-v8a, armeabi-v7a",
-      "commands": [
-        {
-          "name": "nft",
-          "doc": "[ru] Информация об уникальном NFT подарке [en] Unique NFT StarGift info.",
-          "usage": "<ссылка или slug>"
-        }
-      ],
-      "size": 389544,
-      "sha256": "8206ac8030efc9c5fb9eb45ff186a1d93e5752f9100fc49cdafe2d1a463ff904",
-      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/nft_info.so",
-      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/nft_info.cpp",
-      "license": "MIT",
-      "min_host_version": 111,
-      "size_arm64": 389544,
-      "sha256_arm64": "8206ac8030efc9c5fb9eb45ff186a1d93e5752f9100fc49cdafe2d1a463ff904",
-      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/nft_info.so",
-      "size_arm32": 246200,
-      "sha256_arm32": "4df50ab1876735a5f3b58a20603a77e3d298489ec75ae27d2c509c534917dee4",
-      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/nft_info.so",
-      "architectures": {
-        "arm64-v8a": {
-          "sha256": "8206ac8030efc9c5fb9eb45ff186a1d93e5752f9100fc49cdafe2d1a463ff904",
-          "size": 389544,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/nft_info.so"
-        },
-        "armeabi-v7a": {
-          "sha256": "4df50ab1876735a5f3b58a20603a77e3d298489ec75ae27d2c509c534917dee4",
-          "size": 246200,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/nft_info.so"
-        }
-      },
-      "verified": true
-    },
-    {
-      "id": "invoice",
-      "name": "invoice",
-      "display_name": "Stars Invoice",
-      "author": "Kote (port by Killu)",
-      "description": "[ru] Создаёт в чате инвойс на Telegram Stars через своего бота с кнопкой «Оплатить». [en] Create Telegram Stars invoices via your bot.",
-      "version": "1.0.1",
-      "kind": "so",
-      "abi": "arm64-v8a, armeabi-v7a",
-      "commands": [
-        {
-          "name": "invoice",
-          "doc": "[ru] Создать счёт на оплату в Telegram Stars [en] Create Stars invoice",
-          "usage": "<кол-во звезд> | token <BOT_TOKEN>"
-        }
-      ],
-      "size": 1143104,
-      "sha256": "27f7002669dd14ff020857886336ba22c3848f8a44059b41ed4172c624936739",
-      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/invoice.so",
-      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/invoice.cpp",
-      "license": "MIT",
-      "min_host_version": 92,
-      "size_arm64": 1143104,
-      "sha256_arm64": "27f7002669dd14ff020857886336ba22c3848f8a44059b41ed4172c624936739",
-      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/invoice.so",
-      "size_arm32": 766284,
-      "sha256_arm32": "6fd9b92853a37f450d9c36986ab75041ba3f9b98d4dc553444767a01f2433b2f",
-      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/invoice.so",
-      "architectures": {
-        "arm64-v8a": {
-          "sha256": "27f7002669dd14ff020857886336ba22c3848f8a44059b41ed4172c624936739",
-          "size": 1143104,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/invoice.so"
-        },
-        "armeabi-v7a": {
-          "sha256": "6fd9b92853a37f450d9c36986ab75041ba3f9b98d4dc553444767a01f2433b2f",
-          "size": 766284,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/invoice.so"
-        }
-      },
-      "verified": true
-    },
-    {
-      "id": "file_creator",
-      "name": "file_creator",
-      "display_name": "File Creator",
-      "author": "Kote (port by Killu)",
-      "description": "[ru] Собирает код/текст из одного или нескольких сообщений и отправляет готовый файл любого формата. [en] Collect messages and export as a file.",
-      "version": "1.0.0",
-      "kind": "so",
-      "abi": "arm64-v8a, armeabi-v7a",
-      "commands": [
-        {
-          "name": "cfile",
-          "doc": "[ru] Начать сбор кода в файл [en] Start file session",
-          "usage": "<формат> [название] | cancel"
-        },
-        {
-          "name": "done",
-          "doc": "[ru] Завершить сбор и отправить файл [en] Finish and send file",
-          "usage": ""
-        }
-      ],
-      "size": 546072,
-      "sha256": "4561fc611bd4d8a6aca0c6d67d1afa3333485d1f374aadf4ea8ae48a0006b20f",
-      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/file_creator.so",
-      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/file_creator.cpp",
-      "license": "MIT",
-      "min_host_version": 24,
-      "size_arm64": 546072,
-      "sha256_arm64": "4561fc611bd4d8a6aca0c6d67d1afa3333485d1f374aadf4ea8ae48a0006b20f",
-      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/file_creator.so",
-      "size_arm32": 374260,
-      "sha256_arm32": "981954e3e2de50384e13728c1f77107aef1026dbb6175b768176c10c1d6b1032",
-      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/file_creator.so",
-      "architectures": {
-        "arm64-v8a": {
-          "sha256": "4561fc611bd4d8a6aca0c6d67d1afa3333485d1f374aadf4ea8ae48a0006b20f",
-          "size": 546072,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/file_creator.so"
-        },
-        "armeabi-v7a": {
-          "sha256": "981954e3e2de50384e13728c1f77107aef1026dbb6175b768176c10c1d6b1032",
-          "size": 374260,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/file_creator.so"
-        }
-      },
-      "verified": true
-    },
-    {
-      "id": "mat_analyzer",
-      "name": "mat_analyzer",
-      "display_name": "MatAnalyzer",
-      "author": "Kote (port by Killu)",
-      "description": "[ru] Анализирует маты в чате за последние 10к сообщений: топ слов, топ пользователей, ваш процент. [en] Chat profanity analyzer.",
-      "version": "1.0.1",
-      "kind": "so",
-      "abi": "arm64-v8a, armeabi-v7a",
-      "commands": [
-        {
-          "name": "mats",
-          "doc": "[ru] Статистика матов в чате [en] Chat profanity stats",
-          "usage": "[лимит]"
-        }
-      ],
-      "size": 1129800,
-      "sha256": "1f801b19a141d9d462617c883e61c26f3549c2ba12def12c08799a91a6efcbd6",
-      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/mat_analyzer.so",
-      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/mat_analyzer.cpp",
-      "license": "MIT",
-      "min_host_version": 27,
-      "size_arm64": 1129800,
-      "sha256_arm64": "1f801b19a141d9d462617c883e61c26f3549c2ba12def12c08799a91a6efcbd6",
-      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/mat_analyzer.so",
-      "size_arm32": 757788,
-      "sha256_arm32": "c137c07454e4725958e1faf4b6ddd0483a94cc8fc035fd712349160d141a8f0f",
-      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/mat_analyzer.so",
-      "architectures": {
-        "arm64-v8a": {
-          "sha256": "1f801b19a141d9d462617c883e61c26f3549c2ba12def12c08799a91a6efcbd6",
-          "size": 1129800,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/mat_analyzer.so"
-        },
-        "armeabi-v7a": {
-          "sha256": "c137c07454e4725958e1faf4b6ddd0483a94cc8fc035fd712349160d141a8f0f",
-          "size": 757788,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/mat_analyzer.so"
-        }
-      },
-      "verified": true
-    },
-    {
-      "id": "discordo",
-      "name": "discordo",
-      "display_name": "Discordo",
-      "author": "Kote (port by SunnexGB)",
-      "description": "[ru] Показывает текущую активность в Discord через Lanyard API с генерацией PNG-баннера и кастомными темами. [en] Discord Rich Presence via Lanyard API with PNG banner.",
-      "version": "1.0.0",
-      "kind": "so",
-      "abi": "arm64-v8a, armeabi-v7a",
-      "commands": [
-        {
-          "name": "dsnow",
-          "doc": "[ru] Показать текущую активность в Discord [en] Show Discord activity",
-          "usage": ""
-        },
-        {
-          "name": "dsguide",
-          "doc": "[ru] Гайд по настройке Discordo [en] Setup guide",
-          "usage": ""
-        },
-        {
-          "name": "ctheme",
-          "doc": "[ru] Кастомные HEX-цвета темы баннера [en] Custom banner theme colors",
-          "usage": "{\"bg\":\"#1e1f22\",\"text\":\"#ffffff\"}"
-        }
-      ],
-      "size": 1178328,
-      "sha256": "eec8c4abda9f4700630999eaabc811312ce0dd9f32aae78723898fd3ea428c35",
-      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/discordo.so",
-      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/discordo.cpp",
-      "license": "MIT",
-      "min_host_version": 24,
-      "size_arm64": 1178328,
-      "sha256_arm64": "eec8c4abda9f4700630999eaabc811312ce0dd9f32aae78723898fd3ea428c35",
-      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/discordo.so",
-      "size_arm32": 797844,
-      "sha256_arm32": "4a807a0a280a3fc1bc997ff517e0b71b18579bc78b325a39889662bbd4885fb3",
-      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/discordo.so",
-      "architectures": {
-        "arm64-v8a": {
-          "sha256": "eec8c4abda9f4700630999eaabc811312ce0dd9f32aae78723898fd3ea428c35",
-          "size": 1178328,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/discordo.so"
-        },
-        "armeabi-v7a": {
-          "sha256": "4a807a0a280a3fc1bc997ff517e0b71b18579bc78b325a39889662bbd4885fb3",
-          "size": 797844,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/discordo.so"
-        }
-      },
-      "verified": true
-    },
-    {
-      "id": "gift_stats",
-      "name": "gift_stats",
-      "display_name": "GiftStats",
-      "author": "Kote (port by Killu)",
-      "description": "[ru] Анализирует подарки в профиле, считает стоимость обычных/лимитированных/NFT подарков и статистику Stars. [en] Telegram Gifts & Stars value analyzer.",
-      "version": "1.0.0",
-      "kind": "so",
-      "abi": "arm64-v8a, armeabi-v7a",
-      "commands": [
-        {
-          "name": "giftstat",
-          "doc": "[ru] Статистика подарков пользователя [en] User gift statistics",
-          "usage": "[@username | ID | реплай]"
-        }
-      ],
-      "size": 1169648,
-      "sha256": "aa4ec48342e6a18af7d521b3e8a4528345f852d77c4cc0dfb09aa60d69137c0f",
-      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/gift_stats.so",
-      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/gift_stats.cpp",
-      "license": "MIT",
-      "min_host_version": 112,
-      "size_arm64": 1169648,
-      "sha256_arm64": "aa4ec48342e6a18af7d521b3e8a4528345f852d77c4cc0dfb09aa60d69137c0f",
-      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/gift_stats.so",
-      "size_arm32": 792928,
-      "sha256_arm32": "dcd0af6a7c5bdde9c4bb560104030e8b2ba7a80b50e70e6f5d40da9d5b0d2c31",
-      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/gift_stats.so",
-      "architectures": {
-        "arm64-v8a": {
-          "sha256": "aa4ec48342e6a18af7d521b3e8a4528345f852d77c4cc0dfb09aa60d69137c0f",
-          "size": 1169648,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/gift_stats.so"
-        },
-        "armeabi-v7a": {
-          "sha256": "dcd0af6a7c5bdde9c4bb560104030e8b2ba7a80b50e70e6f5d40da9d5b0d2c31",
-          "size": 792928,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/gift_stats.so"
-        }
-      },
-      "verified": true
-    },
-    {
-      "id": "giftgif",
-      "name": "giftgif",
-      "display_name": "GiftGif (Карточки подарков)",
-      "author": "Kote",
-      "description": "[ru] Нативный рендер Telegram-подарков (NFT) в анимированные карточки GIF89a/MP4 с градиентом, узором, своей подписью (.gifttext), поддержкой реплаев на сервисные сообщения подарков и сеткой до 9 плиток (rlottie + libwebp + NDK H.264). [en] Native renderer for Telegram collectible gifts into animated GIF89a/MP4 cards with gradient, pattern, custom caption, gift service-message replies, and 9-tile grids.",
-      "version": "1.0.2",
-      "kind": "so",
-      "abi": "arm64-v8a, armeabi-v7a",
-      "commands": [
-        {
-          "name": "gif",
-          "doc": "[ru] Собрать анимированную карточку или сетку подарков Telegram (MP4/GIF) [en] Render Telegram gift card or grid (MP4/GIF)",
-          "usage": "[ссылка/слаг...] [256..1536] [видео|gif] [сетка] | статус"
-        },
-        {
-          "name": "gifttext",
-          "doc": "[ru] Задать или убрать свою подпись под карточкой подарка [en] Set or clear custom caption on gift cards",
-          "usage": "[текст|убрать]"
-        },
-        {
-          "name": "gifhelp",
-          "doc": "[ru] Подробная справка по командам и настройкам GiftGif [en] Detailed GiftGif help and settings",
-          "usage": ""
-        }
-      ],
-      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/giftgif.so",
-      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/giftgif.cpp",
-      "license": "MIT",
-      "min_host_version": 26,
-      "size": 1430144,
-      "sha256": "6c54409db114d1715eadbecf87bb910567a44ffa01983e5c0c00e0bd2933078d",
-      "size_arm64": 1430144,
-      "sha256_arm64": "6c54409db114d1715eadbecf87bb910567a44ffa01983e5c0c00e0bd2933078d",
-      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/giftgif.so",
-      "size_arm32": 1009428,
-      "sha256_arm32": "9d3fa7f758f2596bf75b39cc12c61df56431dbf155b428d0171acae09eade250",
-      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/giftgif.so",
-      "architectures": {
-        "arm64-v8a": {
-          "sha256": "6c54409db114d1715eadbecf87bb910567a44ffa01983e5c0c00e0bd2933078d",
-          "size": 1430144,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/giftgif.so"
-        },
-        "armeabi-v7a": {
-          "sha256": "9d3fa7f758f2596bf75b39cc12c61df56431dbf155b428d0171acae09eade250",
-          "size": 1009428,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/giftgif.so"
-        }
-      },
-      "verified": true
-    },
-    {
-      "id": "godchat",
-      "name": "godchat",
-      "display_name": "GodChat",
-      "author": "Kote (port by Mofko)",
-      "description": "[ru] Комбайн модерации и управления чатом: ban/kick/mute/dmute/gban/banchat/panic/req/tkick/purge/del/pref/aclear/member/rmember/getmsg/nochan/guest/gq/gfq/gcfg. [en] All-in-one chat moderation & utilities suite.",
-      "version": "1.1.1",
-      "kind": "so",
-      "abi": "arm64-v8a, armeabi-v7a",
-      "commands": [
-        {
-          "name": "ban",
-          "doc": "[ru] Забанить пользователя [en] Ban user",
-          "usage": "[user] [time] [-d] [reason]"
-        },
-        {
-          "name": "unban",
-          "doc": "[ru] Разбанить пользователя [en] Unban user",
-          "usage": "[user]"
-        },
-        {
-          "name": "kick",
-          "doc": "[ru] Кикнуть пользователя [en] Kick user",
-          "usage": "[user] [reason]"
-        },
-        {
-          "name": "mute",
-          "doc": "[ru] Замутить пользователя [en] Mute user",
-          "usage": "[user] [time] [reason]"
-        },
-        {
-          "name": "unmute",
-          "doc": "[ru] Снять мут [en] Unmute user",
-          "usage": "[user]"
-        },
-        {
-          "name": "dmute",
-          "doc": "[ru] Делит-мут (автоудаление сообщений) [en] Delete-mute toggle",
-          "usage": "[user] [time]"
-        },
-        {
-          "name": "gban",
-          "doc": "[ru] Глобальный бан [en] Global ban",
-          "usage": "[user] [reason]"
-        },
-        {
-          "name": "gunban",
-          "doc": "[ru] Глобальный разбан [en] Global unban",
-          "usage": "[user]"
-        },
-        {
-          "name": "purge",
-          "doc": "[ru] Удалить сообщения до реплая [en] Purge up to reply",
-          "usage": ""
-        },
-        {
-          "name": "del",
-          "doc": "[ru] Удалить реплай или N сообщений [en] Delete messages",
-          "usage": "[N]"
-        },
-        {
-          "name": "pref",
-          "doc": "[ru] Установить админ-префикс [en] Set admin rank",
-          "usage": "[user] [rank]"
-        },
-        {
-          "name": "aclear",
-          "doc": "[ru] Очистить админ-теги [en] Clear admin tags",
-          "usage": ""
-        },
-        {
-          "name": "member",
-          "doc": "[ru] Карточка участника [en] Member info",
-          "usage": "[user/reply]"
-        },
-        {
-          "name": "rmember",
-          "doc": "[ru] Случайный активный участник [en] Random active member",
-          "usage": ""
-        },
-        {
-          "name": "getmsg",
-          "doc": "[ru] Экспорт сообщений участника в TXT [en] Export messages to TXT",
-          "usage": "[user/reply] [limit]"
-        },
-        {
-          "name": "nochan",
-          "doc": "[ru] Запретить сообщения от каналов [en] Toggle channel block",
-          "usage": ""
-        },
-        {
-          "name": "guest",
-          "doc": "[ru] Анти-гостевые боты [en] Toggle guest bot block",
-          "usage": ""
-        },
-        {
-          "name": "gq",
-          "doc": "[ru] Цитата из реплая (стикер) [en] Quote sticker",
-          "usage": ""
-        },
-        {
-          "name": "gfq",
-          "doc": "[ru] Фейк-цитата [en] Fake quote sticker",
-          "usage": "<текст>"
-        },
-        {
-          "name": "gcfg",
-          "doc": "[ru] Панель настроек GodChat [en] Settings panel",
-          "usage": ""
-        },
-        {
-          "name": "banchat",
-          "doc": "[ru] Закрыть/открыть чат [en] Close/open chat",
-          "usage": "[time | on | off]"
-        },
-        {
-          "name": "panic",
-          "doc": "[ru] Режим паники (закрыть чат + slowmode 1ч + отклонить заявки) [en] Toggle panic mode",
-          "usage": "[on | off]"
-        },
-        {
-          "name": "req",
-          "doc": "[ru] Управление заявками на вступление [en] Manage join requests",
-          "usage": "[approve | decline]"
-        },
-        {
-          "name": "tkick",
-          "doc": "[ru] Кик по времени вступления или удалённых [en] Kick recent joiners or deleted",
-          "usage": "<время | -d>"
-        }
-      ],
-      "size": 1283320,
-      "sha256": "e02f83fc6cd5051be3da7867415ac1af03c6ea05f18aadc17dbcec566fb86c85",
-      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/godchat.so",
-      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/godchat.cpp",
-      "license": "MIT",
-      "min_host_version": 112,
-      "size_arm64": 1283320,
-      "sha256_arm64": "e02f83fc6cd5051be3da7867415ac1af03c6ea05f18aadc17dbcec566fb86c85",
-      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/godchat.so",
-      "size_arm32": 895192,
-      "sha256_arm32": "52427402556f310ff3fc6546c4242993bbd5e1094311886ffeb30a9f2a0a4356",
-      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/godchat.so",
-      "architectures": {
-        "arm64-v8a": {
-          "sha256": "e02f83fc6cd5051be3da7867415ac1af03c6ea05f18aadc17dbcec566fb86c85",
-          "size": 1283320,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/godchat.so"
-        },
-        "armeabi-v7a": {
-          "sha256": "52427402556f310ff3fc6546c4242993bbd5e1094311886ffeb30a9f2a0a4356",
-          "size": 895192,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/godchat.so"
-        }
-      },
-      "verified": true
-    },
-    {
-      "id": "kodel",
-      "name": "kodel",
-      "display_name": "Kodel",
-      "author": "Kote / Kovalsky",
-      "description": "[ru] Быстрое удаление сообщений командой .d (по ответу или по количеству). [en] Fast message deletion via .d (by reply or count).",
-      "version": "1.0.0",
-      "kind": "so",
-      "abi": "arm64-v8a, armeabi-v7a",
-      "commands": [
-        {
-          "name": "d",
-          "doc": "[ru] Удалить сообщение по ответу или N сообщений (.d, .d 5) [en] Delete message by reply or N messages (.d, .d 5)",
-          "usage": "[кол-во]"
-        },
-        {
-          "name": "del",
-          "doc": "[ru] Алиас для команды .d [en] Alias for .d",
-          "usage": "[кол-во]"
-        },
-        {
-          "name": "kodel",
-          "doc": "[ru] Алиас для команды .d [en] Alias for .d",
-          "usage": "[кол-во]"
-        }
-      ],
-      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/kodel.cpp",
-      "license": "MIT",
-      "min_host_version": 26,
-      "source": "https://github.com/AresUser1/KoteModules/blob/main/src/kodel.cpp",
-      "verified": true,
-      "sha256": "0448c597732dad324a75be05d72354f558c97d157d2c3e44fd41a23425da739e",
-      "size": 453600,
-      "sha256_arm64": "0448c597732dad324a75be05d72354f558c97d157d2c3e44fd41a23425da739e",
-      "size_arm64": 453600,
-      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/kodel.so",
-      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/kodel.so",
-      "sha256_arm32": "ab6de854b9b56836a9bd813fbe7e25f46c49d60a61d81a312e3863ab0bb81f51",
-      "size_arm32": 294560,
-      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/kodel.so",
-      "architectures": {
-        "arm64-v8a": {
-          "sha256": "0448c597732dad324a75be05d72354f558c97d157d2c3e44fd41a23425da739e",
-          "size": 453600,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/kodel.so"
-        },
-        "armeabi-v7a": {
-          "sha256": "ab6de854b9b56836a9bd813fbe7e25f46c49d60a61d81a312e3863ab0bb81f51",
-          "size": 294560,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/kodel.so"
-        }
-      }
-    },
-    {
-      "id": "pinterest_dl",
-      "name": "pinterest_dl",
-      "display_name": "Pinterest Downloader",
-      "author": "Kote / weyrix",
-      "description": "[ru] Скачивает медиа из Pinterest (видео, GIF, звук, фото) с инлайн-меню. [en] Downloads Pinterest media (video, GIF, audio, photo) with inline menu.",
-      "version": "1.1.0",
-      "kind": "so",
-      "abi": "arm64-v8a, armeabi-v7a",
-      "commands": [
-        {
-          "name": "pin",
-          "doc": "[ru] Скачать медиа из Pinterest с выбором качества [en] Download Pinterest media",
-          "usage": "<ссылка или реплай>"
-        },
-        {
-          "name": "pindl",
-          "doc": "[ru] Алиас для команды .pin [en] Alias for .pin",
-          "usage": "<ссылка или реплай>"
-        },
-        {
-          "name": "pinterest",
-          "doc": "[ru] Алиас для команды .pin [en] Alias for .pin",
-          "usage": "<ссылка или реплай>"
-        }
-      ],
-      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/pinterest_dl.cpp",
-      "license": "MIT",
-      "min_host_version": 26,
-      "source": "https://github.com/AresUser1/KoteModules/blob/main/src/pinterest_dl.cpp",
-      "verified": true,
-      "sha256": "f36c82d66c899908d5fe3b7130c3d38f1301d1ffc852eeadaed04ff0c9848f3e",
-      "size": 565752,
-      "sha256_arm64": "f36c82d66c899908d5fe3b7130c3d38f1301d1ffc852eeadaed04ff0c9848f3e",
-      "size_arm64": 565752,
-      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/pinterest_dl.so",
-      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/pinterest_dl.so",
-      "sha256_arm32": "71c4f248acb54fddc819e6b7b6fe945eaa219cf386efc934b840f8c03aff8e33",
-      "size_arm32": 387060,
-      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/pinterest_dl.so",
-      "architectures": {
-        "arm64-v8a": {
-          "sha256": "f36c82d66c899908d5fe3b7130c3d38f1301d1ffc852eeadaed04ff0c9848f3e",
-          "size": 565752,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/pinterest_dl.so"
-        },
-        "armeabi-v7a": {
-          "sha256": "71c4f248acb54fddc819e6b7b6fe945eaa219cf386efc934b840f8c03aff8e33",
-          "size": 387060,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/pinterest_dl.so"
-        }
-      }
-    },
-    {
-      "id": "financemod",
-      "name": "financemod",
-      "display_name": "FinanceMod",
-      "author": "Kote",
-      "description": "[ru] Курсы валют ЦБ РФ и криптовалют CoinLore (by kote). [en] CBR fiat rates and CoinLore crypto rates (by kote).",
-      "version": "1.0.0",
-      "kind": "so",
-      "abi": "arm64-v8a, armeabi-v7a",
-      "commands": [
-        {
-          "name": "valute",
-          "doc": "[ru] Курс валюты по ЦБ РФ [en] CBR currency exchange rates",
-          "usage": "[кол-во] [код]"
-        },
-        {
-          "name": "crypto",
-          "doc": "[ru] Курс криптовалют (CoinLore) [en] Crypto rates via CoinLore",
-          "usage": "[кол-во] [код]"
-        }
-      ],
-      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/financemod.cpp",
-      "license": "MIT",
-      "min_host_version": 26,
-      "source": "https://github.com/AresUser1/KoteModules/blob/main/src/financemod.cpp",
-      "verified": true,
-      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/financemod.so",
-      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/financemod.so",
-      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/financemod.so",
-      "sha256": "d8eefa38b1f1d615ac14cf6c7292ea26f13cae6d46e961c6f8d9f152828ae1f4",
-      "size": 1114848,
-      "sha256_arm64": "d8eefa38b1f1d615ac14cf6c7292ea26f13cae6d46e961c6f8d9f152828ae1f4",
-      "size_arm64": 1114848,
-      "sha256_arm32": "0006dfd24b8e5bfe085e8a8550ab3f0fbb28776bf2e189ad42caa724cea854f6",
-      "size_arm32": 736996,
-      "architectures": {
-        "arm64-v8a": {
-          "sha256": "d8eefa38b1f1d615ac14cf6c7292ea26f13cae6d46e961c6f8d9f152828ae1f4",
-          "size": 1114848,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/financemod.so"
-        },
-        "armeabi-v7a": {
-          "sha256": "0006dfd24b8e5bfe085e8a8550ab3f0fbb28776bf2e189ad42caa724cea854f6",
-          "size": 736996,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/financemod.so"
-        }
-      }
-    },
-    {
-      "id": "hookusername",
-      "name": "hookusername",
-      "display_name": "HookUsername",
-      "author": "Kote",
-      "description": "[ru] Проверка доступности Telegram-юзернеймов (MTProto + Fragment.com) и мгновенный захват свободного юзернейма на резервный канал (by kote). [en] Check Telegram username availability (MTProto + Fragment.com) and instantly claim free usernames to a backup channel (by kote).",
-      "version": "1.0.0",
-      "kind": "so",
-      "abi": "arm64-v8a, armeabi-v7a",
-      "commands": [
-        {
-          "name": "uz",
-          "doc": "[ru] Проверить юзернейм Telegram и занять, если свободен [en] Check Telegram username and claim if available",
-          "usage": "<username>"
-        }
-      ],
-      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/hookusername.cpp",
-      "license": "MIT",
-      "min_host_version": 118,
-      "source": "https://github.com/AresUser1/KoteModules/blob/main/src/hookusername.cpp",
-      "verified": true,
-      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/hookusername.so",
-      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/hookusername.so",
-      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/hookusername.so",
-      "sha256": "48a2e0785fbb424b2a6e69b6502a94e580b0348a91241e1b0e3dc6fd4cc74f29",
-      "size": 980824,
-      "sha256_arm64": "48a2e0785fbb424b2a6e69b6502a94e580b0348a91241e1b0e3dc6fd4cc74f29",
-      "size_arm64": 980824,
-      "sha256_arm32": "377d97e14234e4cbb9d23afe711eaf1b41f3d930d33fc4da56ace4c7d69229b7",
-      "size_arm32": 625984,
-      "architectures": {
-        "arm64-v8a": {
-          "sha256": "48a2e0785fbb424b2a6e69b6502a94e580b0348a91241e1b0e3dc6fd4cc74f29",
-          "size": 980824,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/hookusername.so"
-        },
-        "armeabi-v7a": {
-          "sha256": "377d97e14234e4cbb9d23afe711eaf1b41f3d930d33fc4da56ace4c7d69229b7",
-          "size": 625984,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/hookusername.so"
-        }
-      }
-    },
-    {
-      "id": "mellstroyvoice",
-      "name": "mellstroyvoice",
-      "display_name": "MellstroyVoice",
-      "author": "Kote",
-      "description": "[ru] 45 голосовых фраз и звуковых эффектов Мелстроя (голосовые сообщения на Host 118+, локальное кэширование, by kote). [en] 45 Mellstroy voice clips and sound effects (native voice messages on Host 118+, local caching, by kote).",
-      "version": "1.1.0",
-      "kind": "so",
-      "abi": "arm64-v8a, armeabi-v7a",
-      "commands": [
-        {
-          "name": "mellstroy",
-          "doc": "[ru] Список всех 45 звуков Мелстроя или запуск по имени (by kote) [en] List all 45 Mellstroy clips or play by name (by kote)",
-          "usage": "[название]"
-        },
-        {
-          "name": "банан",
-          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
-          "usage": ""
-        },
-        {
-          "name": "быстрее",
-          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
-          "usage": ""
-        },
-        {
-          "name": "ааа",
-          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
-          "usage": ""
-        },
-        {
-          "name": "амамам",
-          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
-          "usage": ""
-        },
-        {
-          "name": "бембембем",
-          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
-          "usage": ""
-        },
-        {
-          "name": "блять",
-          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
-          "usage": ""
-        },
-        {
-          "name": "браво",
-          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
-          "usage": ""
-        },
-        {
-          "name": "щавель",
-          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
-          "usage": ""
-        },
-        {
-          "name": "чтотыдумал",
-          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
-          "usage": ""
-        },
-        {
-          "name": "эхты",
-          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
-          "usage": ""
-        },
-        {
-          "name": "идинахуй",
-          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
-          "usage": ""
-        },
-        {
-          "name": "посидим",
-          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
-          "usage": ""
-        },
-        {
-          "name": "раздва",
-          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
-          "usage": ""
-        },
-        {
-          "name": "скольконахуй",
-          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
-          "usage": ""
-        },
-        {
-          "name": "стопстопстоп",
-          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
-          "usage": ""
-        },
-        {
-          "name": "свист",
-          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
-          "usage": ""
-        },
-        {
-          "name": "виноград",
-          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
-          "usage": ""
-        },
-        {
-          "name": "хамам",
-          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
-          "usage": ""
-        },
-        {
-          "name": "хахаха",
-          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
-          "usage": ""
-        },
-        {
-          "name": "уху",
-          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
-          "usage": ""
-        },
-        {
-          "name": "аоао",
-          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
-          "usage": ""
-        },
-        {
-          "name": "бабка",
-          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
-          "usage": ""
-        },
-        {
-          "name": "брбрбр",
-          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
-          "usage": ""
-        },
-        {
-          "name": "бурмофиксики",
-          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
-          "usage": ""
-        },
-        {
-          "name": "буяя",
-          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
-          "usage": ""
-        },
-        {
-          "name": "возняафриканская",
-          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
-          "usage": ""
-        },
-        {
-          "name": "закинь5миллионов",
-          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
-          "usage": ""
-        },
-        {
-          "name": "зевсятина",
-          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
-          "usage": ""
-        },
-        {
-          "name": "кислый",
-          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
-          "usage": ""
-        },
-        {
-          "name": "милиция",
-          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
-          "usage": ""
-        },
-        {
-          "name": "нормалды",
-          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
-          "usage": ""
-        },
-        {
-          "name": "омайгад",
-          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
-          "usage": ""
-        },
-        {
-          "name": "отказано",
-          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
-          "usage": ""
-        },
-        {
-          "name": "подразбитьбы",
-          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
-          "usage": ""
-        },
-        {
-          "name": "реально",
-          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
-          "usage": ""
-        },
-        {
-          "name": "тише",
-          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
-          "usage": ""
-        },
-        {
-          "name": "учись",
-          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
-          "usage": ""
-        },
-        {
-          "name": "че",
-          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
-          "usage": ""
-        },
-        {
-          "name": "элджиевка",
-          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
-          "usage": ""
-        },
-        {
-          "name": "этокто",
-          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
-          "usage": ""
-        },
-        {
-          "name": "яблоко",
-          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
-          "usage": ""
-        },
-        {
-          "name": "яужекрасный",
-          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
-          "usage": ""
-        },
-        {
-          "name": "бурмалда",
-          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
-          "usage": ""
-        },
-        {
-          "name": "салатик",
-          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
-          "usage": ""
-        },
-        {
-          "name": "стоит",
-          "doc": "[ru] Воспроизвести звук Мелстроя [en] Play Mellstroy clip",
-          "usage": ""
-        }
-      ],
-      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/mellstroyvoice.cpp",
-      "license": "MIT",
-      "min_host_version": 26,
-      "source": "https://github.com/AresUser1/KoteModules/blob/main/src/mellstroyvoice.cpp",
-      "verified": true,
-      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/mellstroyvoice.so",
-      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/mellstroyvoice.so",
-      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/mellstroyvoice.so",
-      "sha256": "4aba1df20170190457d89c40b0dea38e3cfeca71c649429e406ea4f81ad58948",
-      "size": 1050608,
-      "sha256_arm64": "4aba1df20170190457d89c40b0dea38e3cfeca71c649429e406ea4f81ad58948",
-      "size_arm64": 1050608,
-      "sha256_arm32": "ef2fb81b2d91dc9bf14b210295f0943ef13b7573d9b6179e594bdbccffabc205",
-      "size_arm32": 663532,
-      "architectures": {
-        "arm64-v8a": {
-          "sha256": "4aba1df20170190457d89c40b0dea38e3cfeca71c649429e406ea4f81ad58948",
-          "size": 1050608,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/mellstroyvoice.so"
-        },
-        "armeabi-v7a": {
-          "sha256": "ef2fb81b2d91dc9bf14b210295f0943ef13b7573d9b6179e594bdbccffabc205",
-          "size": 663532,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/mellstroyvoice.so"
-        }
-      }
-    },
-    {
-      "id": "randomanimepic",
-      "name": "randomanimepic",
-      "display_name": "RandomAnimePic",
-      "author": "Kote",
-      "description": "[ru] Случайные аниме-картинки и список тегов через NekosAPI v4 с автоконвертацией WebP→PNG на Host 118+ (by kote). [en] Random anime images and tag list via NekosAPI v4 with WebP→PNG conversion on Host 118+ (by kote).",
-      "version": "1.1.0",
-      "kind": "so",
-      "abi": "arm64-v8a, armeabi-v7a",
-      "commands": [
-        {
-          "name": "rapic",
-          "doc": "[ru] Получить рандомную аниме-картинку [en] Fetch random anime pic",
-          "usage": "[category]"
-        },
-        {
-          "name": "racategories",
-          "doc": "[ru] Список категорий из NekosAPI [en] Fetch categories from NekosAPI",
-          "usage": ""
-        }
-      ],
-      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/randomanimepic.cpp",
-      "license": "MIT",
-      "min_host_version": 26,
-      "source": "https://github.com/AresUser1/KoteModules/blob/main/src/randomanimepic.cpp",
-      "verified": true,
-      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/randomanimepic.so",
-      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/randomanimepic.so",
-      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/randomanimepic.so",
-      "sha256": "cbb64704d7540a5e4ed0e3c38910da04f52a7999e52e96c2bde1021b0ed57caf",
-      "size": 1162592,
-      "sha256_arm64": "cbb64704d7540a5e4ed0e3c38910da04f52a7999e52e96c2bde1021b0ed57caf",
-      "size_arm64": 1162592,
-      "sha256_arm32": "4357f8afec15c074a4dabb49ef359622b8e73e469a6bf0d70350957772b556e7",
-      "size_arm32": 765544,
-      "architectures": {
-        "arm64-v8a": {
-          "sha256": "cbb64704d7540a5e4ed0e3c38910da04f52a7999e52e96c2bde1021b0ed57caf",
-          "size": 1162592,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/randomanimepic.so"
-        },
-        "armeabi-v7a": {
-          "sha256": "4357f8afec15c074a4dabb49ef359622b8e73e469a6bf0d70350957772b556e7",
-          "size": 765544,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/randomanimepic.so"
-        }
-      }
-    },
-    {
-      "id": "wikisearch",
-      "name": "wikisearch",
-      "display_name": "WikiSearch",
-      "author": "Kote",
-      "description": "[ru] Быстрый поиск статей на Wikipedia с миниатюрами и LRU+TTL-кэшем (by kote). [en] Fast Wikipedia article search with thumbnails and LRU+TTL cache (by kote).",
-      "version": "1.0.0",
-      "kind": "so",
-      "abi": "arm64-v8a, armeabi-v7a",
-      "commands": [
-        {
-          "name": "wiki",
-          "doc": "[ru] Поиск статей на Wikipedia [en] Search Wikipedia articles",
-          "usage": "[lang] <query|reply>"
-        },
-        {
-          "name": "wikiclear",
-          "doc": "[ru] Очистить кэш WikiSearch [en] Clear WikiSearch cache",
-          "usage": ""
-        },
-        {
-          "name": "wikicache",
-          "doc": "[ru] Статистика кэша WikiSearch [en] WikiSearch cache statistics",
-          "usage": ""
-        }
-      ],
-      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/wikisearch.cpp",
-      "license": "MIT",
-      "min_host_version": 26,
-      "source": "https://github.com/AresUser1/KoteModules/blob/main/src/wikisearch.cpp",
-      "verified": true,
-      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/wikisearch.so",
-      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/wikisearch.so",
-      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/wikisearch.so",
-      "sha256": "ec2c1a5fe3a4dd40715e8d0226042e25d04f665c2fbc6fac84924deff7b961a6",
-      "size": 1169904,
-      "sha256_arm64": "ec2c1a5fe3a4dd40715e8d0226042e25d04f665c2fbc6fac84924deff7b961a6",
-      "size_arm64": 1169904,
-      "sha256_arm32": "1148fbce3248c7eaac5b87eb0bf4945465d3f612cca4054f64689c05e2013944",
-      "size_arm32": 773856,
-      "architectures": {
-        "arm64-v8a": {
-          "sha256": "ec2c1a5fe3a4dd40715e8d0226042e25d04f665c2fbc6fac84924deff7b961a6",
-          "size": 1169904,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/wikisearch.so"
-        },
-        "armeabi-v7a": {
-          "sha256": "1148fbce3248c7eaac5b87eb0bf4945465d3f612cca4054f64689c05e2013944",
-          "size": 773856,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/wikisearch.so"
-        }
-      }
-    },
-    {
-      "id": "petpet",
-      "name": "petpet",
-      "display_name": "PetPet GIF",
-      "author": "Kote",
-      "description": "[ru] Создаёт нативную petpet GIF-анимацию (рука гладит фото, стикер WebP/TGS, аватарку по @username/ID или картинку по URL) с настройкой разрешения и скорости в .cfg (Host 119+ для аватарок). [en] Generates native petpet GIF animations from reply photo/sticker, user/chat avatar (@username/ID), or image URL with configurable resolution and frame delay.",
-      "version": "1.0.0",
-      "kind": "so",
-      "commands": [
-        {
-          "name": "petpet",
-          "doc": "[ru] Сделать petpet GIF (рука гладит фото, стикер, аватарку или URL) [en] Create petpet GIF from photo, sticker, avatar or URL",
-          "usage": "[@user|id|url] (или реплай)"
-        },
-        {
-          "name": "петпет",
-          "doc": "[ru] Алиас .petpet — сделать petpet GIF [en] Alias for .petpet",
-          "usage": "[@user|id|url] (или реплай)"
-        }
-      ],
-      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/petpet.cpp",
-      "license": "MIT",
-      "min_host_version": 26,
-      "size": 1294152,
-      "sha256": "756de8651a84958b249cb6f7c9bfd68e790e1646055b2c83db7e702eb38b7550",
-      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/petpet.so",
-      "size_arm64": 1294152,
-      "sha256_arm64": "756de8651a84958b249cb6f7c9bfd68e790e1646055b2c83db7e702eb38b7550",
-      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/petpet.so",
-      "size_arm32": 897436,
-      "sha256_arm32": "b01210612a7620ba285bdb6061c7addd6b0d9276cd8d403a266aa6775af60a7f",
-      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/petpet.so",
-      "architectures": {
-        "arm64-v8a": {
-          "sha256": "756de8651a84958b249cb6f7c9bfd68e790e1646055b2c83db7e702eb38b7550",
-          "size": 1294152,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/petpet.so"
-        },
-        "armeabi-v7a": {
-          "sha256": "b01210612a7620ba285bdb6061c7addd6b0d9276cd8d403a266aa6775af60a7f",
-          "size": 897436,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/petpet.so"
-        }
-      },
-      "abi": "arm64-v8a, armeabi-v7a",
-      "verified": true
-    },
-    {
-      "id": "mute_ls",
-      "name": "mute_ls",
-      "display_name": "Мут в ЛС (Mute LS)",
-      "author": "Kote",
-      "description": "[ru] Мут собеседников в личных сообщениях: автоматически удаляет все входящие сообщения от замьюченных пользователей с поддержкой таймеров (30m/2h/1d/1w/навсегда), списка и опциональных уведомлений. [en] Private chat mute: auto-deletes incoming PMs from muted users with timed or permanent duration and list management.",
-      "version": "1.0.4",
-      "kind": "so",
-      "commands": [
-        {
-          "name": "mutels",
-          "doc": "[ru] Замутить собеседника в ЛС (автоудаление входящих) [en] Mute a user in PM (auto-delete incoming messages)",
-          "usage": "[30m|2h|1d|1w|навсегда] [@user|id]"
-        },
-        {
-          "name": "unmutels",
-          "doc": "[ru] Размутить собеседника в ЛС (или all для сброса всех) [en] Unmute a user in PM (or all)",
-          "usage": "[@user|id|all]"
-        },
-        {
-          "name": "mutelsstatus",
-          "doc": "[ru] Показать статус мута в текущем ЛС или по пользователю [en] Show PM mute status",
-          "usage": "[@user|id]"
-        },
-        {
-          "name": "mutelslist",
-          "doc": "[ru] Список всех замьюченных в ЛС пользователей [en] List all muted PM users",
-          "usage": ""
-        }
-      ],
-      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/mute_ls.cpp",
-      "license": "MIT",
-      "min_host_version": 60,
-      "size": 1146680,
-      "sha256": "e26aa191fa06e1cf96b9748bb503fc9a39ee71126d5b49c9cbd5ced145435ef1",
-      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/mute_ls.so",
-      "size_arm64": 1146680,
-      "sha256_arm64": "e26aa191fa06e1cf96b9748bb503fc9a39ee71126d5b49c9cbd5ced145435ef1",
-      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/mute_ls.so",
-      "size_arm32": 777260,
-      "sha256_arm32": "c7c7f1310ab69a6db4295edce42f721f4c2c8b58fded778b7d65d8a1ff6b3fbe",
-      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/mute_ls.so",
-      "architectures": {
-        "arm64-v8a": {
-          "sha256": "e26aa191fa06e1cf96b9748bb503fc9a39ee71126d5b49c9cbd5ced145435ef1",
-          "size": 1146680,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/mute_ls.so"
-        },
-        "armeabi-v7a": {
-          "sha256": "c7c7f1310ab69a6db4295edce42f721f4c2c8b58fded778b7d65d8a1ff6b3fbe",
-          "size": 777260,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/mute_ls.so"
-        }
-      },
-      "abi": "arm64-v8a, armeabi-v7a",
-      "verified": true
-    },
-    {
-      "id": "gemini",
-      "name": "gemini",
-      "display_name": "Google Gemini AI",
-      "author": "Kote",
-      "description": "[ru] Официальный Google Gemini API на C++/OpenSSL: прямые запросы, поддержка SOCKS5 / HTTP CONNECT / HTTPS-зеркал (.gproxy), Google Search grounding, мультимодальный reply (фото, аудио, PDF, код), память диалогов с кнопками «Очистить» / «Другой ответ», сохранённые промпты и статистика токенов. [en] Native Google Gemini API client over OpenSSL: SOCKS5/HTTP/HTTPS mirror proxy, Search grounding, multimodal reply, conversation memory with inline buttons, saved prompts, and token stats.",
-      "version": "2.1.0",
-      "kind": "so",
-      "commands": [
-        {
-          "name": "g",
-          "doc": "[ru] Спросить Gemini API (текст, reply на фото/аудио/PDF/код, Search grounding) [en] Ask Gemini API (text, multimodal reply, Search grounding)",
-          "usage": "[вопрос]"
-        },
-        {
-          "name": "gclear",
-          "doc": "[ru] Очистить память диалога с Gemini в текущем чате [en] Clear Gemini dialog history in current chat",
-          "usage": ""
-        },
-        {
-          "name": "gmem",
-          "doc": "[ru] Вкл/выкл сохранение памяти в текущем чате [en] Toggle dialog memory in current chat",
-          "usage": ""
-        },
-        {
-          "name": "gkey",
-          "doc": "[ru] Установить Gemini API ключ (аргументом или reply) [en] Set Gemini API key (arg or reply)",
-          "usage": "<ключ>"
-        },
-        {
-          "name": "gmodel",
-          "doc": "[ru] Показать или сменить модель Gemini [en] Show or set Gemini model",
-          "usage": "[модель]"
-        },
-        {
-          "name": "gmodels",
-          "doc": "[ru] Список доступных моделей Gemini для ключа [en] List available Gemini models",
-          "usage": ""
-        },
-        {
-          "name": "gsearch",
-          "doc": "[ru] Вкл/выкл Google Search grounding [en] Toggle Google Search grounding",
-          "usage": ""
-        },
-        {
-          "name": "gproxy",
-          "doc": "[ru] Прокси (socks5://, http://, https://-зеркало, test, off) [en] Proxy (socks5://, http://, https:// mirror, test, off)",
-          "usage": "[url|test|off]"
-        },
-        {
-          "name": "gsys",
-          "doc": "[ru] Установить или сбросить системный промпт [en] Set or clear system prompt",
-          "usage": "[текст|clear]"
-        },
-        {
-          "name": "gprompt",
-          "doc": "[ru] Применить сохранённый промпт (вкл. persona_kote) [en] Apply saved prompt",
-          "usage": "[имя|list]"
-        },
-        {
-          "name": "gsaveprompt",
-          "doc": "[ru] Сохранить системный промпт [en] Save a system prompt",
-          "usage": "<имя> | <текст>"
-        },
-        {
-          "name": "ginfo",
-          "doc": "[ru] Текущие настройки Gemini API [en] Show Gemini API settings",
-          "usage": ""
-        },
-        {
-          "name": "gstats",
-          "doc": "[ru] Локальная статистика запросов и токенов [en] Local request & token statistics",
-          "usage": "[reset]"
-        },
-        {
-          "name": "glimits",
-          "doc": "[ru] Справка по лимитам Free Tier (RPM/TPM/RPD) [en] Free Tier rate limits reference",
-          "usage": ""
-        }
-      ],
-      "git_url": "https://github.com/AresUser1/KoteModules/tree/main/src/gemini",
-      "license": "MIT",
-      "min_host_version": 26,
-      "size": 5648280,
-      "sha256": "ab8dcba87a44817f0f260a3f2347c2bd76f8d9550734cfa8f164f95ab930389d",
-      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/gemini.so",
-      "size_arm64": 5648280,
-      "sha256_arm64": "ab8dcba87a44817f0f260a3f2347c2bd76f8d9550734cfa8f164f95ab930389d",
-      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/gemini.so",
-      "size_arm32": 3785544,
-      "sha256_arm32": "cc619022a0dbd3ff52c88e264eee1dc67e98468abf4c4929ff856ec1017b9359",
-      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/gemini.so",
-      "architectures": {
-        "arm64-v8a": {
-          "sha256": "ab8dcba87a44817f0f260a3f2347c2bd76f8d9550734cfa8f164f95ab930389d",
-          "size": 5648280,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/gemini.so"
-        },
-        "armeabi-v7a": {
-          "sha256": "cc619022a0dbd3ff52c88e264eee1dc67e98468abf4c4929ff856ec1017b9359",
-          "size": 3785544,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/gemini.so"
-        }
-      },
-      "abi": "arm64-v8a, armeabi-v7a",
       "verified": true
     }
   ]
