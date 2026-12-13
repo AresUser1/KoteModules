@@ -48,7 +48,7 @@ namespace {
 using json = nlohmann::json;
 
 constexpr const char* MODULE_NAME    = "bakufarm";
-constexpr const char* MODULE_VERSION = "1.3.4";
+constexpr const char* MODULE_VERSION = "1.3.5";
 
 constexpr const char* BOT_BAKU_1 = "MafiaBakuBlackBot";
 constexpr const char* BOT_BAKU_2 = "MafiaBakuBlack1Bot";
@@ -205,11 +205,25 @@ static std::unordered_map<std::string, json> g_twin_peer_cache;
 
 static bool send_text_as(koto_ctx* ctx, const koto_api* api, long long account_id,
                          long long chat_id, const std::string& text, std::string* out_err = nullptr) {
-    long long me_uid = api->get_me ? api->get_me(ctx) : 0;
+    // 1. Сначала шлём стандартным telegram.messages.send.v1 (как в twinsync — работает из коробки!)
+    {
+        json req = {
+            {"chat_id", chat_id},
+            {"text", text},
+            {"no_webpage", true},
+            {"account_id", account_id}
+        };
+        std::string raw = koto::services::call(ctx, api, "telegram.messages.send.v1", req.dump());
+        auto j = json::parse(raw, nullptr, false);
+        if (j.is_object() && j.value("ok", false)) return true;
+        std::string err = j.is_object() ? j.value("error", std::string("send_fail")) : "parse_fail";
+        if (out_err) *out_err = err;
+        bf_log(ctx, api, 2, "send.v1 fail uid=" + std::to_string(account_id) + " cid=" + std::to_string(chat_id) + " err=" + err);
+    }
 
-    // Для твинка, отправляющего в супергруппу/канал (chat_id < 0):
-    // Сразу берём СОБСТВЕННЫЙ access_hash группы у этого твинка через messages.getDialogs(limit=20)
-    // (чтобы не словить CHANNEL_INVALID из-за access_hash основы!).
+    // 2. Fallback для твинка в группе (если send.v1 вернул CHANNEL_INVALID / peer_not_resolved):
+    // берём собственный access_hash твинка через messages.getDialogs(limit=20) и шлём через messages.sendMessage
+    long long me_uid = api->get_me ? api->get_me(ctx) : 0;
     if (chat_id < 0 && me_uid > 0 && account_id != me_uid) {
         long long bare = (chat_id <= -1000000000000LL) ? (-chat_id - 1000000000000LL) : (-chat_id);
         bool is_supergroup = (chat_id <= -1000000000000LL);
@@ -270,27 +284,11 @@ static bool send_text_as(koto_ctx* ctx, const koto_api* api, long long account_i
             };
             auto sres = tl_invoke(ctx, api, account_id, "messages.sendMessage", sm_params);
             if (sres.value("ok", false)) return true;
-            if (out_err) *out_err = "tl_send:" + sres.value("error", std::string("unknown"));
-            return false;
+            if (out_err) *out_err += " | tl:" + sres.value("error", std::string("unknown"));
+        } else {
+            if (out_err) *out_err += " | no_dlg_peer";
         }
-        if (out_err) *out_err = "twin_peer_not_in_top20_dialogs";
-        return false;
     }
-
-    json req = {
-        {"chat_id", chat_id},
-        {"text", text},
-        {"no_webpage", true},
-        {"account_id", account_id}
-    };
-    std::string raw = koto::services::call(ctx, api, "telegram.messages.send.v1", req.dump());
-    auto j = json::parse(raw, nullptr, false);
-    if (j.is_object() && j.value("ok", false)) return true;
-
-    std::string err = j.is_object() ? j.value("error", std::string("send_fail")) : "parse_fail";
-    if (out_err) *out_err = err;
-    bf_log(ctx, api, 2, "send_text_as fail uid=" + std::to_string(account_id) +
-           " cid=" + std::to_string(chat_id) + " err=" + err);
     return false;
 }
 
@@ -1121,14 +1119,17 @@ static void cmd_bakufarm(koto_ctx* ctx, const koto_api* api) {
         if (g_stop_flag.load()) break;
 
         if (don_uid == 0) {
-            set_phase("Раунд #" + std::to_string(round_num) + ": роль Дона не найдена, повтор через 5с...");
+            std::string diag = "⚠️ [BakuFarm] Раунд #" + std::to_string(round_num) +
+                               ": роль Дона не найдена (ролей=" + std::to_string(got_role.size()) + "/4)";
+            set_phase(diag);
             edit_progress(ctx, api, chat_id, status_msg_id);
+            send_text_as(ctx, api, main_reader_uid, chat_id, diag);
             sleep_interruptible(round_delay_sec * 1000);
             continue;
         }
 
         // Определяем, кто ливает (/leave@Bot в ЧАТ):
-        // • Если Дон без денег (< target), а среди остальных 3 мирных НИКТО не нуждается в деньгах — выходят мирные (выигрывает Дон, +10$).
+        // • Если Дон без денег (< target), а среди остальных 3 мирных НИКТО не нуждается в деньгах — выходят минимум 2 мирных (выигрывает Дон, +10$).
         // • Иначе (у мирных есть нуждающиеся, или Дон уже с деньгами) — выходит Дон (выигрывают 3 мирных, по +10$).
         size_t don_idx = squad[0];
         int peaceful_needy = 0;
@@ -1143,24 +1144,27 @@ static void cmd_bakufarm(koto_ctx* ctx, const koto_api* api) {
         }
         bool don_needs = accounts[don_idx].dollars < target_dollars;
 
-        // Соблюдаем 3с кулдаун после /start перед /leave
+        // Ждём 3с после получения роли и сразу пишем /leave@Bot в чат группы!
         sleep_interruptible(cmd_delay_ms);
         if (g_stop_flag.load()) break;
 
         if (don_needs && peaceful_needy == 0) {
-            set_phase("Раунд #" + std::to_string(round_num) + ": Дон (" + accounts[don_idx].name + ") фармит — выходят мирные!");
+            set_phase("Раунд #" + std::to_string(round_num) + ": Дон (" + accounts[don_idx].name + ") фармит — выходят 2 мирных!");
             edit_progress(ctx, api, chat_id, status_msg_id);
             std::string lerr;
             int left_ok = 0;
-            for (size_t pi = 0; pi < peaceful_squad.size() && !g_stop_flag.load(); ++pi) {
+            size_t need_leave = std::min<size_t>(2, peaceful_squad.size());
+            for (size_t pi = 0; pi < need_leave && !g_stop_flag.load(); ++pi) {
                 if (send_text_as(ctx, api, accounts[peaceful_squad[pi]].uid, chat_id, "/leave@" + bot_user, &lerr)) left_ok++;
-                if (pi + 1 < peaceful_squad.size()) sleep_interruptible(1500);
+                if (pi + 1 < need_leave) sleep_interruptible(1200);
             }
-            if (left_ok > 0) {
+            if (left_ok >= 2) {
                 accounts[don_idx].dollars += 10;
             } else {
-                set_phase("Раунд #" + std::to_string(round_num) + ": ошибка /leave мирных (" + lerr + ")");
+                std::string diag = "⚠️ [BakuFarm] ошибка /leave мирных (" + std::to_string(left_ok) + "/2): " + lerr;
+                set_phase(diag);
                 edit_progress(ctx, api, chat_id, status_msg_id);
+                send_text_as(ctx, api, main_reader_uid, chat_id, diag);
             }
         } else {
             set_phase("Раунд #" + std::to_string(round_num) + ": ливает Дон (" + accounts[don_idx].name + ") — мирные +10$!");
@@ -1171,8 +1175,10 @@ static void cmd_bakufarm(koto_ctx* ctx, const koto_api* api) {
                     accounts[pidx].dollars += 10;
                 }
             } else {
-                set_phase("Раунд #" + std::to_string(round_num) + ": ошибка /leave Дона (" + lerr + ")");
+                std::string diag = "⚠️ [BakuFarm] ошибка /leave от Дона (" + accounts[don_idx].name + "): " + lerr;
+                set_phase(diag);
                 edit_progress(ctx, api, chat_id, status_msg_id);
+                send_text_as(ctx, api, main_reader_uid, chat_id, diag);
             }
         }
 
