@@ -47,10 +47,11 @@ namespace {
 using json = nlohmann::json;
 
 constexpr const char* MODULE_NAME    = "bakufarm";
-constexpr const char* MODULE_VERSION = "1.0.0";
+constexpr const char* MODULE_VERSION = "1.1.0";
 
 constexpr const char* BOT_BAKU_1 = "MafiaBakuBlackBot";
 constexpr const char* BOT_BAKU_2 = "MafiaBakuBlack1Bot";
+constexpr const char* CB_LANG_RU = "page2:Language:ru";
 
 struct FarmAccount {
     long long uid = 0;
@@ -357,112 +358,51 @@ static std::unordered_set<long long> get_chat_admin_uids(koto_ctx* ctx, const ko
     return admins;
 }
 
-// ── Подготовка одного аккаунта: язык -> /profile -> баланс -> выключить 🟢 ON ─
+// ── Синхронная (батчевая) подготовка ВСЕХ аккаунтов разом:
+// 1) Резолв бота + проверка диалогов -> всем с пустым диалогом разом /start
+// 2) Если слали /start -> ждём 5 сек
+// 3) Всем, у кого «Выберите язык» -> жмём кнопку Русский (callback page2:Language:ru)
+// 4) Всем разом /profile (до 3 проходов на случай повторного запроса языка/приветствия бота)
+// 5) Всем разом отключаем все зелёные баффы (🟢 ON)
 
-static void prepare_account(koto_ctx* ctx, const koto_api* api, FarmAccount& acc,
-                            const std::string& bot_user, bool disable_buffs) {
-    if (g_stop_flag.load()) return;
-
-    acc.bot_uid = resolve_bot_for_account(ctx, api, acc.uid, bot_user);
-    if (acc.bot_uid <= 0) {
-        acc.bot_ready = false;
-        acc.dollars = -1;
-        return;
-    }
-
-    json bot_peer = "@" + bot_user;
-    auto hist = get_raw_history(ctx, api, acc.uid, bot_peer, 5);
-    bool empty_dialog = !hist.is_array() || hist.empty();
-
-    if (empty_dialog) {
-        send_text_as(ctx, api, acc.uid, acc.bot_uid, "/start");
-        sleep_interruptible(1800);
-        hist = get_raw_history(ctx, api, acc.uid, bot_peer, 5);
-    }
-
-    int profile_msg_id = 0;
-    int last_bot_id = 0;
-
-    // До 6 попыток: обрабатываем и первый «Выберите язык», и баг бота со вторым «Выберите язык» после /profile!
-    for (int attempt = 0; attempt < 6 && !g_stop_flag.load(); ++attempt) {
-        // Ищем самое свежее входящее сообщение от бота
-        json latest_bot;
-        for (const auto& m : hist) {
-            if (!is_incoming_bot_msg(m)) continue;
-            int id = m.value("id", 0);
-            if (id > latest_bot.value("id", 0)) latest_bot = m;
-        }
-
-        if (latest_bot.is_object()) {
-            int mid = latest_bot.value("id", 0);
-            std::string txt = latest_bot.value("message", std::string{});
-            auto btns = extract_buttons(latest_bot);
-
-            // 1. Если бот просит выбрать язык — жмём «Русский»!
-            std::string ru_data;
-            for (const auto& b : btns) {
-                if (contains_str(b.text, "Русский") && !b.callback_data.empty()) {
-                    ru_data = b.callback_data;
-                    break;
-                }
-            }
-            if (!ru_data.empty()) {
-                click_callback_as(ctx, api, acc.uid, bot_peer, mid, ru_data);
-                sleep_interruptible(1500);
-                // После выбора языка шлём /profile
-                send_text_as(ctx, api, acc.uid, acc.bot_uid, "/profile");
-                sleep_interruptible(2000);
-                hist = get_raw_history(ctx, api, acc.uid, bot_peer, 5);
-                continue;
-            }
-
-            // 2. Если это уже профиль (свежий или из текущего ответа после /profile)
-            int parsed = parse_dollars(txt);
-            if (parsed >= 0 && (attempt > 0 || mid > last_bot_id)) {
-                acc.dollars = parsed;
-                acc.bot_ready = true;
-                profile_msg_id = mid;
-                break;
-            }
-            last_bot_id = mid;
-        }
-
-        // Шлём /profile и ждём ответа
-        send_text_as(ctx, api, acc.uid, acc.bot_uid, "/profile");
-        sleep_interruptible(2000);
-        hist = get_raw_history(ctx, api, acc.uid, bot_peer, 5);
-    }
-
-    // Отключаем все зелёные баффы (кнопки с «🟢» и «ON»)
-    if (acc.bot_ready && disable_buffs && profile_msg_id > 0 && !g_stop_flag.load()) {
-        for (int pass = 0; pass < 7 && !g_stop_flag.load(); ++pass) {
-            hist = get_raw_history(ctx, api, acc.uid, bot_peer, 5);
-            json prof_msg;
-            for (const auto& m : hist) {
-                if (m.is_object() && m.value("id", 0) == profile_msg_id) {
-                    prof_msg = m;
-                    break;
-                }
-            }
-            if (!prof_msg.is_object()) break;
-
-            auto btns = extract_buttons(prof_msg);
-            std::string green_data;
-            for (const auto& b : btns) {
-                if (!b.callback_data.empty() &&
-                    contains_str(b.text, "ON") &&
-                    (contains_str(b.text, "🟢") || contains_str(b.text, "- ON"))) {
-                    green_data = b.callback_data;
-                    break;
-                }
-            }
-            if (green_data.empty()) break; // Все баффы уже выключены!
-            click_callback_as(ctx, api, acc.uid, bot_peer, profile_msg_id, green_data);
-            acc.buffs_off++;
-            sleep_interruptible(550);
+static json find_latest_bot_msg(const json& hist) {
+    json latest = json::object();
+    int best_id = 0;
+    if (!hist.is_array()) return latest;
+    for (const auto& m : hist) {
+        if (!is_incoming_bot_msg(m)) continue;
+        int id = m.value("id", 0);
+        if (id > best_id) {
+            best_id = id;
+            latest = m;
         }
     }
+    return latest;
 }
+
+static bool is_lang_prompt_msg(const json& msg, std::string& out_ru_data) {
+    out_ru_data.clear();
+    if (!msg.is_object() || msg.empty()) return false;
+    auto btns = extract_buttons(msg);
+    for (const auto& b : btns) {
+        if (contains_str(b.text, "Русский")) {
+            out_ru_data = !b.callback_data.empty() ? b.callback_data : std::string(CB_LANG_RU);
+            return true;
+        }
+    }
+    std::string txt = msg.value("message", std::string{});
+    if (contains_str(txt, "Выберите язык") || contains_ci_ascii(txt, "Choose language") ||
+        contains_ci_ascii(txt, "Select language") || contains_str(txt, "Dil seçin")) {
+        out_ru_data = CB_LANG_RU;
+        return true;
+    }
+    return false;
+}
+
+static void prepare_all_accounts_sync(koto_ctx* ctx, const koto_api* api,
+                                      std::vector<FarmAccount>& accounts,
+                                      const std::string& bot_user, bool disable_buffs,
+                                      long long status_cid, int status_mid);
 
 // ── Форматирование статуса ───────────────────────────────────────────────────
 
@@ -518,6 +458,162 @@ static void edit_progress(koto_ctx* ctx, const koto_api* api, long long chat_id,
 static void set_phase(const std::string& p) {
     std::lock_guard<std::mutex> lk(g_state_mtx);
     g_state.phase = p;
+}
+
+static void prepare_all_accounts_sync(koto_ctx* ctx, const koto_api* api,
+                                      std::vector<FarmAccount>& accounts,
+                                      const std::string& bot_user, bool disable_buffs,
+                                      long long status_cid, int status_mid) {
+    const size_t N = accounts.size();
+    std::vector<int> profile_msg_ids(N, 0);
+
+    // Фаза 1: Резолв бота для всех аккаунтов + проверка, у кого пустой диалог -> синхронный /start
+    set_phase("Резолв бота и проверка диалогов (" + std::to_string(N) + " акк.)...");
+    edit_progress(ctx, api, status_cid, status_mid);
+
+    bool any_started = false;
+    for (size_t i = 0; i < N && !g_stop_flag.load(); ++i) {
+        accounts[i].bot_uid = resolve_bot_for_account(ctx, api, accounts[i].uid, bot_user);
+        if (accounts[i].bot_uid <= 0) continue;
+
+        auto hist = get_raw_history(ctx, api, accounts[i].uid, accounts[i].bot_uid, 5);
+        if (!hist.is_array() || hist.empty()) {
+            send_text_as(ctx, api, accounts[i].uid, accounts[i].bot_uid, "/start");
+            any_started = true;
+            sleep_interruptible(120);
+        }
+    }
+    if (g_stop_flag.load()) return;
+
+    // Фаза 2: Если кому-то отправляли /start — ждём ровно 5 секунд!
+    if (any_started) {
+        set_phase("Отправлен /start новым аккаунтам — ждём 5 сек...");
+        edit_progress(ctx, api, status_cid, status_mid);
+        sleep_interruptible(5000);
+        if (g_stop_flag.load()) return;
+    }
+
+    // Фаза 3: Синхронно нажимаем кнопку Русский (page2:Language:ru) у всех, кому бот показал выбор языка
+    auto click_ru_for_all = [&]() -> bool {
+        bool clicked_any = false;
+        for (size_t i = 0; i < N && !g_stop_flag.load(); ++i) {
+            if (accounts[i].bot_uid <= 0 || accounts[i].bot_ready) continue;
+            auto hist = get_raw_history(ctx, api, accounts[i].uid, accounts[i].bot_uid, 5);
+            json latest = find_latest_bot_msg(hist);
+            std::string ru_data;
+            if (is_lang_prompt_msg(latest, ru_data)) {
+                int mid = latest.value("id", 0);
+                if (mid > 0) {
+                    click_callback_as(ctx, api, accounts[i].uid, accounts[i].bot_uid, mid, ru_data);
+                    clicked_any = true;
+                    sleep_interruptible(150);
+                }
+            }
+        }
+        return clicked_any;
+    };
+
+    if (click_ru_for_all()) {
+        set_phase("Выбран русский язык (page2:Language:ru) — ждём 2с...");
+        edit_progress(ctx, api, status_cid, status_mid);
+        sleep_interruptible(2000);
+        if (g_stop_flag.load()) return;
+    }
+
+    // Фаза 4: Синхронный /profile всем (до 4 проходов — с обработкой повторного «Выберите язык» и «Привет!»)
+    for (int pass = 0; pass < 4 && !g_stop_flag.load(); ++pass) {
+        int need_profile = 0;
+        for (size_t i = 0; i < N && !g_stop_flag.load(); ++i) {
+            if (accounts[i].bot_uid <= 0 || accounts[i].bot_ready) continue;
+            send_text_as(ctx, api, accounts[i].uid, accounts[i].bot_uid, "/profile");
+            need_profile++;
+            sleep_interruptible(120);
+        }
+        if (need_profile == 0) break;
+
+        set_phase("Запрос /profile (" + std::to_string(need_profile) + " акк., проход " + std::to_string(pass + 1) + ")...");
+        edit_progress(ctx, api, status_cid, status_mid);
+        sleep_interruptible(3000);
+        if (g_stop_flag.load()) return;
+
+        bool clicked_lang = false;
+        for (size_t i = 0; i < N && !g_stop_flag.load(); ++i) {
+            if (accounts[i].bot_uid <= 0 || accounts[i].bot_ready) continue;
+            auto hist = get_raw_history(ctx, api, accounts[i].uid, accounts[i].bot_uid, 5);
+            json latest = find_latest_bot_msg(hist);
+            if (latest.empty()) continue;
+
+            std::string ru_data;
+            if (is_lang_prompt_msg(latest, ru_data)) {
+                int mid = latest.value("id", 0);
+                if (mid > 0) {
+                    click_callback_as(ctx, api, accounts[i].uid, accounts[i].bot_uid, mid, ru_data);
+                    clicked_lang = true;
+                    sleep_interruptible(150);
+                }
+                continue;
+            }
+
+            std::string txt = latest.value("message", std::string{});
+            int parsed = parse_dollars(txt);
+            if (parsed >= 0) {
+                accounts[i].dollars = parsed;
+                accounts[i].bot_ready = true;
+                profile_msg_ids[i] = latest.value("id", 0);
+            }
+        }
+
+        {
+            std::lock_guard<std::mutex> lk(g_state_mtx);
+            g_state.accounts = accounts;
+        }
+        edit_progress(ctx, api, status_cid, status_mid);
+
+        if (clicked_lang) sleep_interruptible(2000);
+    }
+
+    // Фаза 5: Синхронное отключение всех зелёных баффов (🟢 ON) у всех аккаунтов разом
+    if (disable_buffs && !g_stop_flag.load()) {
+        set_phase("Отключение зелёных баффов (🟢 ON) у всех аккаунтов...");
+        edit_progress(ctx, api, status_cid, status_mid);
+
+        for (int bpass = 0; bpass < 6 && !g_stop_flag.load(); ++bpass) {
+            bool any_clicked = false;
+            for (size_t i = 0; i < N && !g_stop_flag.load(); ++i) {
+                if (!accounts[i].bot_ready || accounts[i].bot_uid <= 0 || profile_msg_ids[i] <= 0) continue;
+                auto hist = get_raw_history(ctx, api, accounts[i].uid, accounts[i].bot_uid, 5);
+                json prof_msg = json::object();
+                for (const auto& m : hist) {
+                    if (m.is_object() && m.value("id", 0) == profile_msg_ids[i]) {
+                        prof_msg = m;
+                        break;
+                    }
+                }
+                if (prof_msg.empty()) continue;
+
+                auto btns = extract_buttons(prof_msg);
+                for (const auto& b : btns) {
+                    if (!b.callback_data.empty() &&
+                        contains_str(b.text, "ON") &&
+                        (contains_str(b.text, "🟢") || contains_str(b.text, "- ON"))) {
+                        click_callback_as(ctx, api, accounts[i].uid, accounts[i].bot_uid, profile_msg_ids[i], b.callback_data);
+                        accounts[i].buffs_off++;
+                        any_clicked = true;
+                        sleep_interruptible(120);
+                        break; // 1 бафф за проход, чтобы бот успел обновить кнопки
+                    }
+                }
+            }
+            if (!any_clicked) break;
+            sleep_interruptible(700);
+        }
+
+        {
+            std::lock_guard<std::mutex> lk(g_state_mtx);
+            g_state.accounts = accounts;
+        }
+        edit_progress(ctx, api, status_cid, status_mid);
+    }
 }
 
 // ── Основная команда .bakufarm [1|2] [цель_$] | check [1|2] ──────────────────
@@ -622,19 +718,8 @@ static void cmd_bakufarm(koto_ctx* ctx, const koto_api* api) {
     }
     edit_progress(ctx, api, chat_id, status_msg_id);
 
-    // ── ЭТАП 1: Проходим по всем аккаунтам — язык, /profile, баланс, баффы ──
-    for (size_t i = 0; i < accounts.size() && !g_stop_flag.load(); ++i) {
-        set_phase("Проверка [" + std::to_string(i + 1) + "/" + std::to_string(accounts.size()) + "] " + accounts[i].name + "...");
-        edit_progress(ctx, api, chat_id, status_msg_id);
-
-        prepare_account(ctx, api, accounts[i], bot_user, disable_buffs);
-
-        {
-            std::lock_guard<std::mutex> lk(g_state_mtx);
-            g_state.accounts = accounts;
-        }
-        edit_progress(ctx, api, chat_id, status_msg_id);
-    }
+    // ── ЭТАП 1: Синхронная подготовка всех аккаунтов (язык -> 5с -> /profile -> баффы) ──
+    prepare_all_accounts_sync(ctx, api, accounts, bot_user, disable_buffs, chat_id, status_msg_id);
 
     if (check_only || g_stop_flag.load()) {
         {
@@ -703,7 +788,7 @@ static void cmd_bakufarm(koto_ctx* ctx, const koto_api* api) {
         int pre_chat_id = latest_msg_id(get_raw_history(ctx, api, main_reader_uid, chat_id, 5));
         std::unordered_map<long long, int> pre_join_dm_id;
         for (size_t idx : squad) {
-            pre_join_dm_id[accounts[idx].uid] = latest_msg_id(get_raw_history(ctx, api, accounts[idx].uid, bot_peer, 3));
+            pre_join_dm_id[accounts[idx].uid] = latest_msg_id(get_raw_history(ctx, api, accounts[idx].uid, accounts[idx].bot_uid, 3));
         }
 
         // Отправляем /game@Bot в чат
@@ -756,7 +841,7 @@ static void cmd_bakufarm(koto_ctx* ctx, const koto_api* api) {
             for (size_t idx : squad) {
                 long long uid = accounts[idx].uid;
                 if (joined.count(uid)) continue;
-                auto dm = get_raw_history(ctx, api, uid, bot_peer, 5);
+                auto dm = get_raw_history(ctx, api, uid, accounts[idx].bot_uid, 5);
                 for (const auto& m : dm) {
                     if (!is_incoming_bot_msg(m)) continue;
                     int mid = m.value("id", 0);
@@ -796,7 +881,7 @@ static void cmd_bakufarm(koto_ctx* ctx, const koto_api* api) {
             for (size_t idx : squad) {
                 long long uid = accounts[idx].uid;
                 if (got_role.count(uid)) continue;
-                auto dm = get_raw_history(ctx, api, uid, bot_peer, 5);
+                auto dm = get_raw_history(ctx, api, uid, accounts[idx].bot_uid, 5);
                 for (const auto& m : dm) {
                     if (!is_incoming_bot_msg(m)) continue;
                     int mid = m.value("id", 0);
