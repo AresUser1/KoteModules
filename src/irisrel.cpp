@@ -1,11 +1,12 @@
-// irisrel.cpp — IrisRel v1.0.0: асинхронный авто-трекер и авто-выполнение бесплатных действий отношений (отн) в Iris.
+// irisrel.cpp — IrisRel v1.1.0: асинхронный авто-трекер и авто-выполнение бесплатных действий отношений (отн) в Iris.
 // Работает через @iris_cm_bot с автоматическим переключением на запасной клон @iris_moon_bot при отсутствии ответа.
 // Полностью асинхронный (на таймере хоста koto.timer.set.v1 + koto_module_on_timer) — не блокирует юзербот!
 //
 // Требует Kotogram / KoteLoader v0.4.25+ (Host 122).
 // Команды:
 // • .irrel [list] — статус, список отслеживаемых отношений, таймеры и лог
-// • .irrel add <@id | id | reply> [код_беседы] — добавить партнёра и запустить авто-отн
+// • .irrel add all (алиасы .irrel all, .irrel sync) — сам забирает ВСЕ твои отношения из «мои отн» в ЛС Ириса и запускает авто-отн!
+// • .irrel add <@id | id | reply> [код_беседы] — добавить одного партнёра и запустить авто-отн
 // • .irrel del <@id | id | reply | all> — удалить партнёра
 // • .irrel chat <@id | id> <код_беседы | clear> — задать/убрать код беседы (формат «беседа {код} ...»)
 // • .irrel now — проверить доступные действия прямо сейчас
@@ -33,7 +34,7 @@ namespace {
 using json = nlohmann::json;
 
 constexpr const char* MODULE_NAME    = "irisrel";
-constexpr const char* MODULE_VERSION = "1.0.0";
+constexpr const char* MODULE_VERSION = "1.1.0";
 constexpr const char* TIMER_ID       = "irrel_tick";
 
 constexpr const char* DB_KEY_TARGETS = "targets_v1";
@@ -44,6 +45,8 @@ constexpr const char* DEF_FALLBACK_BOT = "iris_moon_bot";
 
 enum class Phase {
     IDLE,
+    SYNC_SEND,
+    SYNC_WAIT,
     SEND_CHECK,
     WAIT_CHECK,
     SEND_ACTION,
@@ -74,6 +77,15 @@ struct RelFSM {
     int pre_msg_id = 0;
     long long step_started_ts = 0;
     std::string pending_action;
+
+    // Для асинхронного .irrel add all / sync
+    long long sync_notify_chat = 0;
+    int sync_notify_msg_id = 0;
+    long long main_uid = 0;
+    int sync_added = 0;
+    int sync_total_found = 0;
+    int sync_pages = 0;
+    int sync_list_msg_id = 0;
 
     std::vector<RelTarget> targets;
     std::vector<std::string> trace;
@@ -324,6 +336,172 @@ static json get_dm_history(koto_ctx* ctx, const koto_api* api, long long bot_uid
     return json::array();
 }
 
+static json tl_invoke(koto_ctx* ctx, const koto_api* api, const std::string& method, const json& params) {
+    json req = {{"method", method}, {"params", params}};
+    std::string raw = koto::services::call(ctx, api, "telegram.tl.invoke.v1", req.dump());
+    auto j = json::parse(raw, nullptr, false);
+    return j.is_object() ? j : json::object();
+}
+
+static json get_dm_raw_history(koto_ctx* ctx, const koto_api* api, long long bot_uid, int limit = 3) {
+    json params = {
+        {"peer", bot_uid}, {"offset_id", 0}, {"offset_date", 0}, {"add_offset", 0},
+        {"limit", limit}, {"max_id", 0}, {"min_id", 0}, {"hash", 0}
+    };
+    auto res = tl_invoke(ctx, api, "messages.getHistory", params);
+    if (!res.value("ok", false)) {
+        std::string err = res.value("error", std::string{});
+        if (limit > 1 && (err.find("too_large") != std::string::npos || err.find("invalid_host_response") != std::string::npos)) {
+            return get_dm_raw_history(ctx, api, bot_uid, 1);
+        }
+        return json::array();
+    }
+    if (res.contains("result") && res["result"].is_object() &&
+        res["result"].contains("messages") && res["result"]["messages"].is_array()) {
+        return res["result"]["messages"];
+    }
+    return json::array();
+}
+
+static bool click_dm_callback(koto_ctx* ctx, const koto_api* api, long long bot_uid, int msg_id, const std::string& data_b64) {
+    auto res = tl_invoke(ctx, api, "messages.getBotCallbackAnswer", {
+        {"peer", bot_uid}, {"msg_id", msg_id}, {"data", data_b64}
+    });
+    return res.value("ok", false);
+}
+
+// Вырезает подстроку из UTF-8 по UTF-16 offset/length (как в Telegram entities)
+static std::string utf16_slice(const std::string& s, int u16_off, int u16_len) {
+    if (u16_off < 0 || u16_len <= 0) return "";
+    int cur = 0;
+    size_t b_start = std::string::npos, b_end = s.size();
+    for (size_t i = 0; i < s.size(); ) {
+        if (cur == u16_off && b_start == std::string::npos) b_start = i;
+        if (cur >= u16_off + u16_len) { b_end = i; break; }
+        unsigned char c = static_cast<unsigned char>(s[i]);
+        size_t step = 1;
+        int u16_units = 1;
+        if (c < 0x80) { step = 1; u16_units = 1; }
+        else if ((c & 0xE0) == 0xC0) { step = 2; u16_units = 1; }
+        else if ((c & 0xF0) == 0xE0) { step = 3; u16_units = 1; }
+        else if ((c & 0xF8) == 0xF0) { step = 4; u16_units = 2; }
+        i = std::min(s.size(), i + step);
+        cur += u16_units;
+    }
+    if (b_start == std::string::npos) return "";
+    return s.substr(b_start, b_end - b_start);
+}
+
+struct FoundPartner {
+    long long uid = 0;
+    std::string label;
+};
+
+static long long extract_uid_from_url(const std::string& url) {
+    // tg://user?id=123456 или https://t.me/@id123456
+    for (const char* pat : {"user?id=", "t.me/@id", "t.me/id"}) {
+        auto p = url.find(pat);
+        if (p != std::string::npos) {
+            p += std::strlen(pat);
+            long long v = 0;
+            bool any = false;
+            while (p < url.size() && std::isdigit(static_cast<unsigned char>(url[p]))) {
+                v = v * 10 + (url[p] - '0');
+                any = true;
+                ++p;
+            }
+            if (any && v > 0) return v;
+        }
+    }
+    return 0;
+}
+
+static std::vector<FoundPartner> extract_partners_from_msg(
+    koto_ctx* ctx, const koto_api* api, const json& msg, long long my_uid, long long bot_uid) {
+    std::vector<FoundPartner> out;
+    if (!msg.is_object()) return out;
+    std::string text = msg.value("message", msg.value("text", std::string{}));
+
+    auto add_unique = [&](long long uid, const std::string& lbl) {
+        if (uid <= 0 || uid == my_uid || uid == bot_uid) return;
+        for (const auto& p : out) if (p.uid == uid) return;
+        FoundPartner fp;
+        fp.uid = uid;
+        fp.label = trim_str(lbl);
+        if (fp.label.empty()) fp.label = "@" + std::to_string(uid);
+        out.push_back(std::move(fp));
+    };
+
+    if (msg.contains("entities") && msg["entities"].is_array()) {
+        for (const auto& ent : msg["entities"]) {
+            if (!ent.is_object()) continue;
+            std::string etype = ent.value("_", std::string{});
+            int off = ent.value("offset", 0);
+            int len = ent.value("length", 0);
+            std::string slice = trim_str(utf16_slice(text, off, len));
+
+            if (etype == "messageEntityMentionName" || etype == "inputMessageEntityMentionName") {
+                long long uid = ent.value("user_id", 0LL);
+                add_unique(uid, slice);
+            } else if (etype == "messageEntityTextUrl") {
+                std::string url = ent.value("url", std::string{});
+                long long uid = extract_uid_from_url(url);
+                if (uid > 0) {
+                    add_unique(uid, slice);
+                } else {
+                    auto p = url.find("t.me/");
+                    if (p != std::string::npos) {
+                        std::string uname = url.substr(p + 5);
+                        auto e = uname.find_first_of("/?# \t\r\n");
+                        if (e != std::string::npos) uname = uname.substr(0, e);
+                        if (!uname.empty() && uname[0] != '+' && uname != "joinchat") {
+                            std::string nm;
+                            long long ruid = resolve_peer_uid(ctx, api, "@" + uname, &nm);
+                            add_unique(ruid, slice.empty() ? (nm.empty() ? ("@" + uname) : nm) : slice);
+                        }
+                    }
+                }
+            } else if (etype == "messageEntityMention" && !slice.empty() && slice[0] == '@') {
+                std::string body = slice.substr(1);
+                if (!body.empty() && std::all_of(body.begin(), body.end(), [](unsigned char c) { return std::isdigit(c); })) {
+                    add_unique(std::atoll(body.c_str()), slice);
+                } else if (!body.empty()) {
+                    std::string nm;
+                    long long ruid = resolve_peer_uid(ctx, api, slice, &nm);
+                    add_unique(ruid, nm.empty() ? slice : nm);
+                }
+            }
+        }
+    }
+    return out;
+}
+
+static std::string find_next_page_callback(const json& msg) {
+    if (!msg.is_object() || !msg.contains("reply_markup") || !msg["reply_markup"].is_object()) return "";
+    const auto& rm = msg["reply_markup"];
+    if (!rm.contains("rows") || !rm["rows"].is_array()) return "";
+    for (const auto& row : rm["rows"]) {
+        if (!row.is_object() || !row.contains("buttons") || !row["buttons"].is_array()) continue;
+        for (const auto& b : row["buttons"]) {
+            if (!b.is_object()) continue;
+            std::string txt = b.value("text", std::string{});
+            std::string data;
+            if (b.contains("type") && b["type"].is_object() && b["type"].contains("data") && b["type"]["data"].is_string()) {
+                data = b["type"]["data"].get<std::string>();
+            } else if (b.contains("data") && b["data"].is_string()) {
+                data = b["data"].get<std::string>();
+            }
+            if (data.empty()) continue;
+            if (contains_str(txt, "»") || contains_str(txt, "➡") || contains_str(txt, "▶") ||
+                contains_str(txt, "Вперёд") || contains_str(txt, "Вперед") || contains_str(txt, "Далее") ||
+                txt == ">") {
+                return data;
+            }
+        }
+    }
+    return "";
+}
+
 static int latest_msg_id(const json& msgs) {
     int mx = 0;
     if (!msgs.is_array()) return 0;
@@ -479,7 +657,8 @@ static void fsm_step(koto_ctx* ctx, const koto_api* api) {
     {
         std::lock_guard<std::mutex> lk(g_mtx);
         ensure_loaded_locked(ctx, api);
-        if (!g_fsm.enabled || g_fsm.targets.empty()) {
+        bool is_sync = (g_fsm.phase == Phase::SYNC_SEND || g_fsm.phase == Phase::SYNC_WAIT);
+        if (!is_sync && (!g_fsm.enabled || g_fsm.targets.empty())) {
             g_fsm.phase = Phase::IDLE;
             g_fsm.timer_armed = false;
             return;
@@ -494,7 +673,176 @@ static void fsm_step(koto_ctx* ctx, const koto_api* api) {
 
     long long next_delay_ms = 2000;
 
-    if (cur_phase == Phase::IDLE) {
+    if (cur_phase == Phase::SYNC_SEND) {
+        bool use_fb = false;
+        {
+            std::lock_guard<std::mutex> lk(g_mtx);
+            use_fb = g_fsm.using_fallback;
+        }
+        std::string bot_user = use_fb ? fallback_bot : primary_bot;
+        long long bot_uid = resolve_peer_uid(ctx, api, "@" + bot_user);
+        if (bot_uid <= 0) {
+            std::lock_guard<std::mutex> lk(g_mtx);
+            if (!use_fb && !fallback_bot.empty() && fallback_bot != primary_bot) {
+                g_fsm.using_fallback = true;
+                add_trace_locked("sync: resolve @" + bot_user + " fail -> @" + fallback_bot);
+                next_delay_ms = 1500;
+            } else {
+                add_trace_locked("sync: resolve fail");
+                g_fsm.phase = Phase::IDLE;
+                next_delay_ms = 2000;
+            }
+        } else {
+            int pre_id = latest_msg_id(get_dm_history(ctx, api, bot_uid, 4));
+            bool sent = send_dm_text(ctx, api, bot_uid, "мои отн");
+            std::lock_guard<std::mutex> lk(g_mtx);
+            if (sent) {
+                g_fsm.active_bot_user = bot_user;
+                g_fsm.active_bot_uid = bot_uid;
+                g_fsm.pre_msg_id = pre_id;
+                g_fsm.sync_list_msg_id = 0;
+                g_fsm.step_started_ts = now_sec();
+                g_fsm.phase = Phase::SYNC_WAIT;
+                add_trace_locked("sync: sent «мои отн» -> @" + bot_user);
+                next_delay_ms = 2500;
+            } else if (!use_fb && !fallback_bot.empty() && fallback_bot != primary_bot) {
+                g_fsm.using_fallback = true;
+                next_delay_ms = 1500;
+            } else {
+                g_fsm.phase = Phase::IDLE;
+                next_delay_ms = 2000;
+            }
+        }
+    } else if (cur_phase == Phase::SYNC_WAIT) {
+        long long bot_uid = 0, started_ts = 0, my_uid = 0;
+        int pre_id = 0, list_mid = 0, pages = 0;
+        bool use_fb = false;
+        std::string bot_user;
+        {
+            std::lock_guard<std::mutex> lk(g_mtx);
+            bot_uid = g_fsm.active_bot_uid;
+            started_ts = g_fsm.step_started_ts;
+            pre_id = g_fsm.pre_msg_id;
+            list_mid = g_fsm.sync_list_msg_id;
+            pages = g_fsm.sync_pages;
+            my_uid = g_fsm.main_uid;
+            use_fb = g_fsm.using_fallback;
+            bot_user = g_fsm.active_bot_user;
+        }
+
+        auto raw_msgs = get_dm_raw_history(ctx, api, bot_uid, 3);
+        json target_msg = json::object();
+        int best_id = 0;
+        for (const auto& m : raw_msgs) {
+            if (!m.is_object() || m.value("out", false)) continue;
+            int mid = m.value("id", 0);
+            if (list_mid > 0) {
+                if (mid == list_mid) { target_msg = m; best_id = mid; break; }
+            } else if (mid > pre_id && mid > best_id) {
+                best_id = mid;
+                target_msg = m;
+            }
+        }
+
+        if (best_id > 0 && !target_msg.empty()) {
+            auto partners = extract_partners_from_msg(ctx, api, target_msg, my_uid, bot_uid);
+            std::string next_cb = (pages < 5) ? find_next_page_callback(target_msg) : "";
+            int newly_added = 0;
+            {
+                std::lock_guard<std::mutex> lk(g_mtx);
+                for (const auto& fp : partners) {
+                    g_fsm.sync_total_found++;
+                    bool exists = false;
+                    for (auto& t : g_fsm.targets) {
+                        if (t.user_id == fp.uid) {
+                            if (!fp.label.empty() && fp.label[0] != '@') t.label = fp.label;
+                            t.next_check_ts = 0;
+                            exists = true;
+                            break;
+                        }
+                    }
+                    if (!exists) {
+                        RelTarget t;
+                        t.user_id = fp.uid;
+                        t.label = fp.label;
+                        t.next_check_ts = 0;
+                        t.last_status = "ожидает проверки...";
+                        g_fsm.targets.push_back(std::move(t));
+                        g_fsm.sync_added++;
+                        newly_added++;
+                    }
+                }
+            }
+
+            if (!next_cb.empty() && !partners.empty()) {
+                click_dm_callback(ctx, api, bot_uid, best_id, next_cb);
+                std::lock_guard<std::mutex> lk(g_mtx);
+                g_fsm.sync_list_msg_id = best_id;
+                g_fsm.sync_pages++;
+                g_fsm.step_started_ts = now_sec();
+                next_delay_ms = 2500;
+            } else {
+                long long ncid = 0;
+                int nmid = 0;
+                std::string note;
+                {
+                    std::lock_guard<std::mutex> lk(g_mtx);
+                    g_fsm.enabled = !g_fsm.targets.empty();
+                    g_fsm.phase = Phase::IDLE;
+                    save_state_locked(ctx, api);
+                    ncid = g_fsm.sync_notify_chat;
+                    nmid = g_fsm.sync_notify_msg_id;
+                    g_fsm.sync_notify_chat = 0;
+                    g_fsm.sync_notify_msg_id = 0;
+                    add_trace_locked("sync done: +" + std::to_string(g_fsm.sync_added) + " (total " + std::to_string(g_fsm.targets.size()) + ")");
+                    if (g_fsm.targets.empty()) {
+                        note = "⚠️ В ответе <b>«мои отн»</b> от @" + html_escape_str(bot_user) +
+                               " не удалось найти отношения (или их нет).\nМожно добавить вручную: <code>.irrel add @id</code>";
+                    } else {
+                        note = "✅ <b>Синхронизация «мои отн» завершена!</b> (@" + html_escape_str(bot_user) + ")\n"
+                               "➕ Новых: <b>" + std::to_string(g_fsm.sync_added) + "</b> | Всего отслеживается: <b>" +
+                               std::to_string(g_fsm.targets.size()) + "</b>\n"
+                               "🚀 Авто-выполнение бесплатных (✅) действий запущено в фоне! Статус: <code>.irrel</code>";
+                    }
+                }
+                if (ncid != 0 && !note.empty()) {
+                    if (nmid > 0) {
+                        json req = {{"chat_id", ncid}, {"msg_id", nmid}, {"text", note}, {"parse_mode", "html"}, {"no_webpage", true}};
+                        koto::services::call(ctx, api, "telegram.messages.edit.v1", req.dump());
+                    } else {
+                        json req = {{"chat_id", ncid}, {"text", note}, {"parse_mode", "html"}, {"no_webpage", true}};
+                        koto::services::call(ctx, api, "telegram.messages.send.v1", req.dump());
+                    }
+                }
+                next_delay_ms = 1500;
+            }
+        } else if (now_sec() - started_ts >= bot_timeout) {
+            std::lock_guard<std::mutex> lk(g_mtx);
+            if (!use_fb && !fallback_bot.empty() && fallback_bot != primary_bot) {
+                g_fsm.using_fallback = true;
+                g_fsm.phase = Phase::SYNC_SEND;
+                add_trace_locked("sync: @" + bot_user + " молчит -> @" + fallback_bot);
+                next_delay_ms = 1500;
+            } else {
+                long long ncid = g_fsm.sync_notify_chat;
+                int nmid = g_fsm.sync_notify_msg_id;
+                g_fsm.sync_notify_chat = 0;
+                g_fsm.sync_notify_msg_id = 0;
+                g_fsm.phase = Phase::IDLE;
+                add_trace_locked("sync: timeout");
+                if (ncid != 0) {
+                    std::string err_note = "⚠️ Боты Iris не ответили на «мои отн». Попробуй позже: <code>.irrel add all</code>";
+                    json req = nmid > 0
+                        ? json{{"chat_id", ncid}, {"msg_id", nmid}, {"text", err_note}, {"parse_mode", "html"}, {"no_webpage", true}}
+                        : json{{"chat_id", ncid}, {"text", err_note}, {"parse_mode", "html"}, {"no_webpage", true}};
+                    koto::services::call(ctx, api, nmid > 0 ? "telegram.messages.edit.v1" : "telegram.messages.send.v1", req.dump());
+                }
+                next_delay_ms = 2000;
+            }
+        } else {
+            next_delay_ms = 2000;
+        }
+    } else if (cur_phase == Phase::IDLE) {
         long long now = now_sec();
         size_t due_idx = SIZE_MAX;
         long long soonest = LLONG_MAX;
@@ -792,8 +1140,8 @@ static std::string build_status_html_locked(koto_ctx* ctx, const koto_api* api) 
 
     if (g_fsm.targets.empty()) {
         oss << "<i>Список отношений пуст.</i>\n"
-            << "Добавь партнёра: <code>.irrel add @8173933680</code> (или реплаем)\n"
-            << "Если нужна конкретная беседа: <code>.irrel add @8173933680 КОД_БЕСЕДЫ</code>";
+            << "Подтянуть ВСЕ отношения из «мои отн»: <code>.irrel add all</code>\n"
+            << "Или добавить вручную: <code>.irrel add @8173933680</code> (или реплаем)";
     } else {
         for (size_t i = 0; i < g_fsm.targets.size(); ++i) {
             const auto& t = g_fsm.targets[i];
@@ -914,9 +1262,39 @@ static void cmd_irrel(koto_ctx* ctx, const koto_api* api) {
             need_arm_now = !g_fsm.targets.empty();
             add_trace_locked("force check NOW");
             reply_html = "⚡ <b>Запущена немедленная проверка всех отношений...</b>\nПосмотреть статус: <code>.irrel</code>";
+        } else if (sub_low == "all" || sub_low == "sync") {
+            long long cid = api->chat_id ? api->chat_id(ctx) : 0;
+            int mid = (api->is_outgoing && api->is_outgoing(ctx) && api->msg_id) ? static_cast<int>(api->msg_id(ctx)) : 0;
+            g_fsm.main_uid = api->get_me ? api->get_me(ctx) : 0;
+            g_fsm.sync_notify_chat = cid;
+            g_fsm.sync_notify_msg_id = mid;
+            g_fsm.sync_added = 0;
+            g_fsm.sync_total_found = 0;
+            g_fsm.sync_pages = 0;
+            g_fsm.sync_list_msg_id = 0;
+            g_fsm.using_fallback = false;
+            g_fsm.phase = Phase::SYNC_SEND;
+            need_arm_now = true;
+            reply_html = "🔄 <b>Запрашиваю «мои отн» в ЛС Iris...</b>\nВсе найденные отношения добавятся автоматически.";
         } else if (sub_low == "add") {
             std::string tok1, tok2;
             iss >> tok1 >> tok2;
+            std::string tok1_low = to_lower_utf8(tok1);
+            if (tok1_low == "all" || tok1_low == "все") {
+                long long cid = api->chat_id ? api->chat_id(ctx) : 0;
+                int mid = (api->is_outgoing && api->is_outgoing(ctx) && api->msg_id) ? static_cast<int>(api->msg_id(ctx)) : 0;
+                g_fsm.main_uid = api->get_me ? api->get_me(ctx) : 0;
+                g_fsm.sync_notify_chat = cid;
+                g_fsm.sync_notify_msg_id = mid;
+                g_fsm.sync_added = 0;
+                g_fsm.sync_total_found = 0;
+                g_fsm.sync_pages = 0;
+                g_fsm.sync_list_msg_id = 0;
+                g_fsm.using_fallback = false;
+                g_fsm.phase = Phase::SYNC_SEND;
+                need_arm_now = true;
+                reply_html = "🔄 <b>Запрашиваю «мои отн» в ЛС Iris...</b>\nВсе найденные отношения добавятся автоматически.";
+            } else {
             // Unlock while resolving peer if needed
             g_mtx.unlock();
             std::string lbl;
@@ -930,7 +1308,7 @@ static void cmd_irrel(koto_ctx* ctx, const koto_api* api) {
             g_mtx.lock();
 
             if (uid <= 0) {
-                reply_html = "❌ Укажи ID / @username или ответь на сообщение партнёра.\nПример: <code>.irrel add @8173933680</code>";
+                reply_html = "❌ Укажи ID / @username, ответь на сообщение или используй <code>.irrel add all</code> (подтянет все из «мои отн»).";
             } else {
                 bool updated = false;
                 for (auto& t : g_fsm.targets) {
@@ -961,6 +1339,7 @@ static void cmd_irrel(koto_ctx* ctx, const koto_api* api) {
                              (updated ? "обновлён" : "добавлен") +
                              (code.empty() ? "" : " [беседа <code>" + html_escape_str(code) + "</code>]") +
                              "!\n🚀 Проверка запустится через 1 сек. Статус: <code>.irrel</code>";
+            }
             }
         } else if (sub_low == "del" || sub_low == "rm" || sub_low == "remove") {
             std::string tok;
@@ -1028,7 +1407,8 @@ static void cmd_irrel(koto_ctx* ctx, const koto_api* api) {
         } else {
             reply_html = "❓ Неизвестная подкоманда.\n"
                          "• <code>.irrel</code> — статус и список\n"
-                         "• <code>.irrel add @id [код_беседы]</code> — добавить\n"
+                         "• <code>.irrel add all</code> (или <code>.irrel all</code>) — подтянуть ВСЕ отношения из «мои отн»\n"
+                         "• <code>.irrel add @id [код_беседы]</code> — добавить одного\n"
                          "• <code>.irrel del @id | all</code> — удалить\n"
                          "• <code>.irrel chat @id код | clear</code> — код беседы\n"
                          "• <code>.irrel now</code> — проверить сейчас\n"
@@ -1073,7 +1453,7 @@ static const koto_command COMMANDS[] = {
 static const koto_module MODULE = {
     KOTO_MODULE_ABI,
     MODULE_NAME,
-    "[ru] IrisRel v1.0.0 — асинхронный авто-трекер отношений в Iris (@iris_cm_bot + запасной клон @iris_moon_bot). Сам проверяет «отн действия @id», выполняет доступные бесплатные (✅) действия и ждёт их завершения по таймеру. [en] Async Iris relationship auto-actions tracker with clone fallback.",
+    "[ru] IrisRel v1.1.0 — асинхронный авто-трекер отношений в Iris (@iris_cm_bot + запасной клон @iris_moon_bot). Подтягивает все отношения через .irrel add all («мои отн»), выполняет доступные бесплатные (✅) действия и ждёт их завершения по таймеру. [en] Async Iris relationship auto-actions tracker with auto-sync and clone fallback.",
     MODULE_VERSION,
     122,
     KOTO_MOD_NO_TWIN,
