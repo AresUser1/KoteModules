@@ -48,7 +48,7 @@ namespace {
 using json = nlohmann::json;
 
 constexpr const char* MODULE_NAME    = "bakufarm";
-constexpr const char* MODULE_VERSION = "1.4.2";
+constexpr const char* MODULE_VERSION = "1.4.3";
 
 constexpr const char* BOT_BAKU_1 = "MafiaBakuBlackBot";
 constexpr const char* BOT_BAKU_2 = "MafiaBakuBlack1Bot";
@@ -81,11 +81,38 @@ struct FarmState {
     int rounds_done = 0;
     std::string phase;
     std::vector<FarmAccount> accounts;
+    std::vector<std::string> trace;
 };
 
 static std::atomic<bool> g_stop_flag{false};
 static std::mutex g_state_mtx;
 static FarmState g_state;
+
+static std::string html_escape_str(const std::string& s) {
+    std::string out;
+    out.reserve(s.size());
+    for (char c : s) {
+        if (c == '<') out += "&lt;";
+        else if (c == '>') out += "&gt;";
+        else if (c == '&') out += "&amp;";
+        else if (c == '\n' || c == '\r') out += ' ';
+        else out += c;
+    }
+    return out;
+}
+
+static void add_trace(const std::string& line) {
+    std::time_t now = std::time(nullptr);
+    std::tm tm_val{};
+    localtime_r(&now, &tm_val);
+    char tbuf[16] = {0};
+    std::strftime(tbuf, sizeof(tbuf), "%H:%M:%S", &tm_val);
+    std::lock_guard<std::mutex> lk(g_state_mtx);
+    g_state.trace.push_back(std::string(tbuf) + " " + line);
+    if (g_state.trace.size() > 12) {
+        g_state.trace.erase(g_state.trace.begin());
+    }
+}
 
 // ── Утилиты ──────────────────────────────────────────────────────────────────
 
@@ -651,6 +678,13 @@ static std::string build_status_text(const FarmState& st) {
         oss << "\n";
     }
     oss << "\n📊 Готово: " << done_cnt << " | В очереди: " << need_cnt;
+    if (!st.trace.empty()) {
+        oss << "\n\n📋 <b>Лог:</b>\n<pre>";
+        for (const auto& l : st.trace) {
+            oss << html_escape_str(l) << "\n";
+        }
+        oss << "</pre>";
+    }
     if (st.running) oss << "\n⏹ Остановить: <code>.stopbakufarm</code>";
     return oss.str();
 }
@@ -1017,7 +1051,9 @@ static void cmd_bakufarm(koto_ctx* ctx, const koto_api* api) {
         g_state.rounds_done = 0;
         g_state.phase = "Проверка профилей и отключение баффов...";
         g_state.accounts = accounts;
+        g_state.trace.clear();
     }
+    add_trace("start v" + std::string(MODULE_VERSION) + " bot=@" + bot_user + " cid=" + std::to_string(chat_id) + " admin=" + std::to_string(admin_uid));
     edit_progress(ctx, api, chat_id, status_msg_id);
 
     // ── ЭТАП 1: Синхронная подготовка всех аккаунтов (язык -> 5с -> /profile -> баффы) ──
@@ -1095,7 +1131,10 @@ static void cmd_bakufarm(koto_ctx* ctx, const koto_api* api) {
 
         // Отправляем /game@Bot в чат
         long long starter_uid = (admin_uid != 0) ? admin_uid : accounts[squad[0]].uid;
-        send_text_as(ctx, api, starter_uid, chat_id, "/game@" + bot_user);
+        std::string gerr;
+        bool gok = send_text_as(ctx, api, starter_uid, chat_id, "/game@" + bot_user, &gerr);
+        add_trace("R" + std::to_string(round_num) + " /game ok=" + std::to_string(gok) + (gerr.empty() ? "" : " " + gerr));
+        edit_progress(ctx, api, chat_id, status_msg_id);
 
         // Ждём сообщение «Ведётся набор в игру» с кнопкой ?start=... (до 20 сек)
         std::string start_payload;
@@ -1158,6 +1197,7 @@ static void cmd_bakufarm(koto_ctx* ctx, const koto_api* api) {
         }
         if (g_stop_flag.load()) break;
 
+        add_trace("R" + std::to_string(round_num) + " joined=" + std::to_string(joined.size()) + "/4");
         // Выдерживаем кулдаун 3+ сек перед /start@Bot
         sleep_interruptible(cmd_delay_ms);
         if (g_stop_flag.load()) break;
@@ -1165,8 +1205,10 @@ static void cmd_bakufarm(koto_ctx* ctx, const koto_api* api) {
         // Запускаем игру (/start@Bot если есть админ, иначе просим в чат)
         if (admin_uid != 0) {
             set_phase("Раунд #" + std::to_string(round_num) + ": старт игры (/start@" + bot_user + ")...");
+            std::string serr;
+            bool sok = send_text_as(ctx, api, admin_uid, chat_id, "/start@" + bot_user, &serr);
+            add_trace("R" + std::to_string(round_num) + " /start ok=" + std::to_string(sok) + (serr.empty() ? "" : " " + serr));
             edit_progress(ctx, api, chat_id, status_msg_id);
-            send_text_as(ctx, api, admin_uid, chat_id, "/start@" + bot_user);
         } else {
             set_phase("Раунд #" + std::to_string(round_num) + ": ждём, пока админ напишет /start@" + bot_user + "...");
             edit_progress(ctx, api, chat_id, status_msg_id);
@@ -1183,7 +1225,11 @@ static void cmd_bakufarm(koto_ctx* ctx, const koto_api* api) {
             for (size_t idx : squad) {
                 long long uid = accounts[idx].uid;
                 if (got_role.count(uid)) continue;
-                auto dm = get_raw_history(ctx, api, uid, accounts[idx].bot_uid, 3);
+                std::string dm_err;
+                auto dm = get_raw_history(ctx, api, uid, accounts[idx].bot_uid, 3, &dm_err);
+                if (!dm_err.empty() && t == 2) {
+                    add_trace("dm_err " + accounts[idx].name + ": " + dm_err);
+                }
                 for (const auto& m : dm) {
                     if (!is_incoming_bot_msg(m)) continue;
                     int mid = m.value("id", 0);
@@ -1191,7 +1237,9 @@ static void cmd_bakufarm(koto_ctx* ctx, const koto_api* api) {
                     std::string txt = m.value("message", std::string{});
                     if (is_role_message(txt)) {
                         got_role.insert(uid);
-                        if (is_don_role(txt)) don_uid = uid;
+                        bool is_d = is_don_role(txt);
+                        if (is_d) don_uid = uid;
+                        add_trace("role " + accounts[idx].name + " don=" + std::to_string(is_d) + " mid=" + std::to_string(mid));
                         // Вытаскиваем инвайт-хэш из кнопки «Перейти в группу» (https://t.me/+...) для обхода Архива!
                         auto btns = extract_buttons(m);
                         for (const auto& b : btns) {
@@ -1243,13 +1291,17 @@ static void cmd_bakufarm(koto_ctx* ctx, const koto_api* api) {
         // ИЛИ «Голосование завершено» в ЛС Дона, но не дольше 68с (ночь в Баку длится ровно 60с!)
         int pre_morning_chat_id = latest_msg_id(get_chat_text_history(ctx, api, chat_id, 5));
         int pre_morning_don_dm = latest_msg_id(get_raw_history(ctx, api, don_uid, accounts[don_idx].bot_uid, 2));
+        add_trace("wait morning: don=" + accounts[don_idx].name + " pre_c=" + std::to_string(pre_morning_chat_id) + " pre_d=" + std::to_string(pre_morning_don_dm));
         set_phase("Раунд #" + std::to_string(round_num) + ": Дон — " + accounts[don_idx].name + ", ждём Утро: 1 (~60с)...");
         edit_progress(ctx, api, chat_id, status_msg_id);
 
         bool morning_arrived = false;
+        std::string morning_src = "timeout68s";
         long long wait_start_ts = static_cast<long long>(std::time(nullptr));
+        int tick = 0;
         while (!g_stop_flag.load() && (static_cast<long long>(std::time(nullptr)) - wait_start_ts) < 68) {
             sleep_interruptible(2000);
+            tick++;
             // 1. Проверяем чат группы (лёгкий telegram.history.v1)
             auto cmsgs = get_chat_text_history(ctx, api, chat_id, 10);
             for (const auto& m : cmsgs) {
@@ -1257,6 +1309,7 @@ static void cmd_bakufarm(koto_ctx* ctx, const koto_api* api) {
                 std::string txt = m.value("text", m.value("message", std::string{}));
                 if (is_morning_message(txt)) {
                     morning_arrived = true;
+                    morning_src = "chat mid=" + std::to_string(m.value("id", 0));
                     break;
                 }
             }
@@ -1269,12 +1322,20 @@ static void cmd_bakufarm(koto_ctx* ctx, const koto_api* api) {
                 std::string txt = m.value("message", std::string{});
                 if (contains_str(txt, "Голосование завершено") || contains_str(txt, "линчевал")) {
                     morning_arrived = true;
+                    morning_src = "don_dm mid=" + std::to_string(m.value("id", 0));
                     break;
                 }
             }
             if (morning_arrived) break;
+
+            if (tick % 10 == 0) {
+                add_trace("waiting " + std::to_string(static_cast<long long>(std::time(nullptr)) - wait_start_ts) + "s c=" + std::to_string(latest_msg_id(cmsgs)) + " d=" + std::to_string(latest_msg_id(dmsgs)));
+                edit_progress(ctx, api, chat_id, status_msg_id);
+            }
         }
         if (g_stop_flag.load()) break;
+        add_trace("morning! src=" + morning_src);
+        edit_progress(ctx, api, chat_id, status_msg_id);
 
         // После «Утро: 1» ждём 3с и сразу пишем /leave@Bot в чат группы!
         sleep_interruptible(cmd_delay_ms);
@@ -1304,7 +1365,9 @@ static void cmd_bakufarm(koto_ctx* ctx, const koto_api* api) {
             set_phase("Раунд #" + std::to_string(round_num) + ": Утро! Ливает Дон (" + accounts[don_idx].name + ") — мирные +10$!");
             edit_progress(ctx, api, chat_id, status_msg_id);
             std::string lerr;
-            if (send_text_as(ctx, api, don_uid, chat_id, "/leave@" + bot_user, &lerr)) {
+            bool lok = send_text_as(ctx, api, don_uid, chat_id, "/leave@" + bot_user, &lerr);
+            add_trace("leave don=" + accounts[don_idx].name + " ok=" + std::to_string(lok) + (lerr.empty() ? "" : " err=" + lerr));
+            if (lok) {
                 for (size_t pidx : peaceful_squad) {
                     accounts[pidx].dollars += 10;
                 }
