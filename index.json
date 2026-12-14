@@ -5791,30 +5791,30 @@
     {
       "id": "irisrel",
       "name": "irisrel",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "author": "Kote",
       "category": "automation",
       "min_host_version": 122,
-      "description": "[ru] IrisRel v1.0.0 — асинхронный авто-трекер и авто-выполнение бесплатных (✅) действий отношений в Iris (@iris_cm_bot + запасной клон @iris_moon_bot). Не блокирует юзербот! [en] Async Iris relationship auto-actions tracker with clone fallback.",
+      "description": "[ru] IrisRel v1.1.0 — асинхронный авто-трекер отношений в Iris (@iris_cm_bot + запасной клон @iris_moon_bot). Подтягивает все отношения через .irrel add all («мои отн»), сам выполняет бесплатные (✅) действия и ждёт по таймеру. [en] Async Iris relationship auto-actions tracker with auto-sync and clone fallback.",
       "commands": [
         ".irrel",
         ".irisrel",
         ".stopirrel"
       ],
-      "download_url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@c28b1c2/dist/android-arm64-v8a/irisrel.so",
-      "sha256": "0cc236fd5b90dde39f456edfca2161f8ea872b6c7559d8dc1432a36591040163",
-      "size_bytes": 440472,
+      "download_url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@a7042c0/dist/android-arm64-v8a/irisrel.so",
+      "sha256": "66c9c277dbce1cae998865a0f5d17b5a70ff241c0025d933d5bac91d9a9f7a91",
+      "size_bytes": 487768,
       "source_url": "https://github.com/AresUser1/KoteModules/blob/main/src/irisrel.cpp",
       "binaries": {
         "android-arm64-v8a": {
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@c28b1c2/dist/android-arm64-v8a/irisrel.so",
-          "sha256": "0cc236fd5b90dde39f456edfca2161f8ea872b6c7559d8dc1432a36591040163",
-          "size_bytes": 440472
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@a7042c0/dist/android-arm64-v8a/irisrel.so",
+          "sha256": "66c9c277dbce1cae998865a0f5d17b5a70ff241c0025d933d5bac91d9a9f7a91",
+          "size_bytes": 487768
         },
         "android-armeabi-v7a": {
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@c28b1c2/dist/android-armeabi-v7a/irisrel.so",
-          "sha256": "14b414b484b357802850582b74b9bc815bcaefb589b9ef4665bfb4307b50c1f2",
-          "size_bytes": 359676
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@a7042c0/dist/android-armeabi-v7a/irisrel.so",
+          "sha256": "75bd49e902ac8b89e18df774266f6421033e232a01deaf9a114e45d4c4bd85d9",
+          "size_bytes": 397656
         }
       }
     }
