@@ -545,8 +545,8 @@
       "name": "bakufarm",
       "display_name": "BakuFarm (Автофарм Mafia Baku 1 & 2)",
       "author": "Kote",
-      "description": "[ru] Автофарм долларов в Mafia Baku Black 1 & 2 (@MafiaBakuBlackBot / @MafiaBakuBlack1Bot) через твинков: авто-настройка русского языка, отключение зелёных баффов в /profile, очередь фарма до нужного баланса (20$), авто-вход четвёрками, старт админом и умный /leave Дона или мирных. [en] Twin-powered auto-farm for Mafia Baku Black 1 & 2.",
-      "version": "2.0.0",
+      "description": "[ru] BakuFarm v2.0.1 — полностью асинхронный автофарм Mafia Baku Black 1 & 2 (фикс основы, быстрый /profile без /start при активном диалоге, уведомление о завершении). [en] Fully async non-blocking Mafia Baku Black 1 & 2 twin auto-farm.",
+      "version": "2.0.1",
       "kind": "so",
       "abi": "arm64-v8a, armeabi-v7a",
       "commands": [
@@ -577,7 +577,7 @@
         }
       ],
       "size": 535272,
-      "sha256": "33a4ee66450345cdbbf4d974a215013cbf84f7d488a1abe7c3093d1afea17245",
+      "sha256": "aa166b970d5a3e68e0fb6b976b07dc205098dd99de9c8c939c1ef3fdb7c7737a",
       "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@3100fb3/dist/android-arm64-v8a/bakufarm.so",
       "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/bakufarm.cpp",
       "license": "MIT",
@@ -600,7 +600,21 @@
           "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@3100fb3/dist/android-armeabi-v7a/bakufarm.so"
         }
       },
-      "verified": true
+      "verified": true,
+      "download_url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@c28b1c2/dist/android-arm64-v8a/bakufarm.so",
+      "size_bytes": 540264,
+      "binaries": {
+        "android-arm64-v8a": {
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@c28b1c2/dist/android-arm64-v8a/bakufarm.so",
+          "sha256": "aa166b970d5a3e68e0fb6b976b07dc205098dd99de9c8c939c1ef3fdb7c7737a",
+          "size_bytes": 540264
+        },
+        "android-armeabi-v7a": {
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@c28b1c2/dist/android-armeabi-v7a/bakufarm.so",
+          "sha256": "96ed015cf37fe6b91c19b80cd5c74fcaa175cd4c9ca950cd442888b80910a722",
+          "size_bytes": 448656
+        }
+      }
     },
     {
       "id": "bakusearch",
@@ -5773,6 +5787,36 @@
         }
       },
       "verified": true
+    },
+    {
+      "id": "irisrel",
+      "name": "irisrel",
+      "version": "1.0.0",
+      "author": "Kote",
+      "category": "automation",
+      "min_host_version": 122,
+      "description": "[ru] IrisRel v1.0.0 — асинхронный авто-трекер и авто-выполнение бесплатных (✅) действий отношений в Iris (@iris_cm_bot + запасной клон @iris_moon_bot). Не блокирует юзербот! [en] Async Iris relationship auto-actions tracker with clone fallback.",
+      "commands": [
+        ".irrel",
+        ".irisrel",
+        ".stopirrel"
+      ],
+      "download_url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@c28b1c2/dist/android-arm64-v8a/irisrel.so",
+      "sha256": "0cc236fd5b90dde39f456edfca2161f8ea872b6c7559d8dc1432a36591040163",
+      "size_bytes": 440472,
+      "source_url": "https://github.com/AresUser1/KoteModules/blob/main/src/irisrel.cpp",
+      "binaries": {
+        "android-arm64-v8a": {
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@c28b1c2/dist/android-arm64-v8a/irisrel.so",
+          "sha256": "0cc236fd5b90dde39f456edfca2161f8ea872b6c7559d8dc1432a36591040163",
+          "size_bytes": 440472
+        },
+        "android-armeabi-v7a": {
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@c28b1c2/dist/android-armeabi-v7a/irisrel.so",
+          "sha256": "14b414b484b357802850582b74b9bc815bcaefb589b9ef4665bfb4307b50c1f2",
+          "size_bytes": 359676
+        }
+      }
     }
   ]
 }
