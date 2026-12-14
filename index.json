@@ -576,45 +576,31 @@
           "usage": "[1|2]"
         }
       ],
-      "size": 535272,
+      "size": 540264,
       "sha256": "aa166b970d5a3e68e0fb6b976b07dc205098dd99de9c8c939c1ef3fdb7c7737a",
-      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@3100fb3/dist/android-arm64-v8a/bakufarm.so",
+      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@c0ab1af/dist/android-arm64-v8a/bakufarm.so",
       "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/bakufarm.cpp",
       "license": "MIT",
       "min_host_version": 122,
-      "size_arm64": 535272,
-      "sha256_arm64": "33a4ee66450345cdbbf4d974a215013cbf84f7d488a1abe7c3093d1afea17245",
-      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@3100fb3/dist/android-arm64-v8a/bakufarm.so",
-      "size_arm32": 444340,
-      "sha256_arm32": "a936bc4bb4a0db2692eb1ec7623c67e3d6ff456999a9278da65dfd9625623de2",
-      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@3100fb3/dist/android-armeabi-v7a/bakufarm.so",
+      "size_arm64": 540264,
+      "sha256_arm64": "aa166b970d5a3e68e0fb6b976b07dc205098dd99de9c8c939c1ef3fdb7c7737a",
+      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@c0ab1af/dist/android-arm64-v8a/bakufarm.so",
+      "size_arm32": 448656,
+      "sha256_arm32": "96ed015cf37fe6b91c19b80cd5c74fcaa175cd4c9ca950cd442888b80910a722",
+      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@c0ab1af/dist/android-armeabi-v7a/bakufarm.so",
       "architectures": {
         "arm64-v8a": {
-          "sha256": "33a4ee66450345cdbbf4d974a215013cbf84f7d488a1abe7c3093d1afea17245",
-          "size": 535272,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@3100fb3/dist/android-arm64-v8a/bakufarm.so"
+          "sha256": "aa166b970d5a3e68e0fb6b976b07dc205098dd99de9c8c939c1ef3fdb7c7737a",
+          "size": 540264,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@c0ab1af/dist/android-arm64-v8a/bakufarm.so"
         },
         "armeabi-v7a": {
-          "sha256": "a936bc4bb4a0db2692eb1ec7623c67e3d6ff456999a9278da65dfd9625623de2",
-          "size": 444340,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@3100fb3/dist/android-armeabi-v7a/bakufarm.so"
+          "sha256": "96ed015cf37fe6b91c19b80cd5c74fcaa175cd4c9ca950cd442888b80910a722",
+          "size": 448656,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@c0ab1af/dist/android-armeabi-v7a/bakufarm.so"
         }
       },
-      "verified": true,
-      "download_url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@c28b1c2/dist/android-arm64-v8a/bakufarm.so",
-      "size_bytes": 540264,
-      "binaries": {
-        "android-arm64-v8a": {
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@c28b1c2/dist/android-arm64-v8a/bakufarm.so",
-          "sha256": "aa166b970d5a3e68e0fb6b976b07dc205098dd99de9c8c939c1ef3fdb7c7737a",
-          "size_bytes": 540264
-        },
-        "android-armeabi-v7a": {
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@c28b1c2/dist/android-armeabi-v7a/bakufarm.so",
-          "sha256": "96ed015cf37fe6b91c19b80cd5c74fcaa175cd4c9ca950cd442888b80910a722",
-          "size_bytes": 448656
-        }
-      }
+      "verified": true
     },
     {
       "id": "bakusearch",
@@ -1532,7 +1518,7 @@
       "display_name": "Fonts",
       "author": "Kote",
       "description": "[ru] 30 Unicode-шрифтов (22 для русского: Small Caps, старославянский, мягкий, сердечки, рамки, квадраты, кружки, глюк и др.), выбор кнопками и интерактивный .autofont. [en] 30 Unicode text fonts (22 Cyrillic-friendly), inline picker & interactive .autofont panel.",
-      "version": "1.2.1",
+      "version": "1.2.2",
       "kind": "so",
       "abi": "arm64-v8a, armeabi-v7a",
       "commands": [
@@ -1552,29 +1538,29 @@
           "usage": "<style | off>"
         }
       ],
-      "size": 119672,
-      "sha256": "a2954a5a20045883afa343935c3d895e9dd5f7759862bb34b8d20661b1e77361",
-      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/fonts.so",
+      "size": 119616,
+      "sha256": "8a21966382aa9f41f5e6d4ccfa1c12ae29ac2343779c447f0cea983ddfbf8752",
+      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@c0ab1af/dist/android-arm64-v8a/fonts.so",
       "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/fonts.cpp",
       "license": "MIT",
       "min_host_version": 26,
-      "size_arm64": 119672,
-      "sha256_arm64": "a2954a5a20045883afa343935c3d895e9dd5f7759862bb34b8d20661b1e77361",
-      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/fonts.so",
-      "size_arm32": 83320,
-      "sha256_arm32": "99c045c33bd782cc92f828a586fc92eb75e81d34c6fb14b376dd12279ef84be7",
-      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/fonts.so",
+      "size_arm64": 119616,
+      "sha256_arm64": "8a21966382aa9f41f5e6d4ccfa1c12ae29ac2343779c447f0cea983ddfbf8752",
+      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@c0ab1af/dist/android-arm64-v8a/fonts.so",
+      "size_arm32": 83480,
+      "sha256_arm32": "bf4c8dff8be07677b147bb002e55baedecbb1d98a379eca683f7de61f6c56e9c",
+      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@c0ab1af/dist/android-armeabi-v7a/fonts.so",
       "source": "https://github.com/AresUser1/KoteModules/blob/main/src/fonts.cpp",
       "architectures": {
         "arm64-v8a": {
-          "sha256": "a2954a5a20045883afa343935c3d895e9dd5f7759862bb34b8d20661b1e77361",
-          "size": 119672,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/fonts.so"
+          "sha256": "8a21966382aa9f41f5e6d4ccfa1c12ae29ac2343779c447f0cea983ddfbf8752",
+          "size": 119616,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@c0ab1af/dist/android-arm64-v8a/fonts.so"
         },
         "armeabi-v7a": {
-          "sha256": "99c045c33bd782cc92f828a586fc92eb75e81d34c6fb14b376dd12279ef84be7",
-          "size": 83320,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/fonts.so"
+          "sha256": "bf4c8dff8be07677b147bb002e55baedecbb1d98a379eca683f7de61f6c56e9c",
+          "size": 83480,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@c0ab1af/dist/android-armeabi-v7a/fonts.so"
         }
       },
       "verified": true
@@ -5797,24 +5783,49 @@
       "min_host_version": 122,
       "description": "[ru] IrisRel v1.1.0 — асинхронный авто-трекер отношений в Iris (@iris_cm_bot + запасной клон @iris_moon_bot). Подтягивает все отношения через .irrel add all («мои отн»), сам выполняет бесплатные (✅) действия и ждёт по таймеру. [en] Async Iris relationship auto-actions tracker with auto-sync and clone fallback.",
       "commands": [
-        ".irrel",
-        ".irisrel",
-        ".stopirrel"
-      ],
-      "download_url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@a7042c0/dist/android-arm64-v8a/irisrel.so",
-      "sha256": "66c9c277dbce1cae998865a0f5d17b5a70ff241c0025d933d5bac91d9a9f7a91",
-      "size_bytes": 487768,
-      "source_url": "https://github.com/AresUser1/KoteModules/blob/main/src/irisrel.cpp",
-      "binaries": {
-        "android-arm64-v8a": {
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@a7042c0/dist/android-arm64-v8a/irisrel.so",
-          "sha256": "66c9c277dbce1cae998865a0f5d17b5a70ff241c0025d933d5bac91d9a9f7a91",
-          "size_bytes": 487768
+        {
+          "name": "irrel",
+          "doc": "[ru] Авто-трекер и выполнение бесплатных действий отношений в Iris [en] Async Iris relationship auto-actions tracker",
+          "usage": "[add all | add @id | del | now | on | off]"
         },
-        "android-armeabi-v7a": {
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@a7042c0/dist/android-armeabi-v7a/irisrel.so",
+        {
+          "name": "irisrel",
+          "doc": "[ru] Алиас для .irrel [en] Alias for .irrel",
+          "usage": "[add all | add @id | del | now | on | off]"
+        },
+        {
+          "name": "stopirrel",
+          "doc": "[ru] Остановить фоновый трекер IrisRel [en] Stop IrisRel background tracker",
+          "usage": ""
+        }
+      ],
+      "sha256": "66c9c277dbce1cae998865a0f5d17b5a70ff241c0025d933d5bac91d9a9f7a91",
+      "source_url": "https://github.com/AresUser1/KoteModules/blob/main/src/irisrel.cpp",
+      "display_name": "IrisRel",
+      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/irisrel.cpp",
+      "source": "https://github.com/AresUser1/KoteModules/blob/main/src/irisrel.cpp",
+      "license": "MIT",
+      "kind": "so",
+      "abi": "arm64-v8a, armeabi-v7a",
+      "verified": true,
+      "size": 487768,
+      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@c0ab1af/dist/android-arm64-v8a/irisrel.so",
+      "size_arm64": 487768,
+      "sha256_arm64": "66c9c277dbce1cae998865a0f5d17b5a70ff241c0025d933d5bac91d9a9f7a91",
+      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@c0ab1af/dist/android-arm64-v8a/irisrel.so",
+      "size_arm32": 397656,
+      "sha256_arm32": "75bd49e902ac8b89e18df774266f6421033e232a01deaf9a114e45d4c4bd85d9",
+      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@c0ab1af/dist/android-armeabi-v7a/irisrel.so",
+      "architectures": {
+        "arm64-v8a": {
+          "sha256": "66c9c277dbce1cae998865a0f5d17b5a70ff241c0025d933d5bac91d9a9f7a91",
+          "size": 487768,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@c0ab1af/dist/android-arm64-v8a/irisrel.so"
+        },
+        "armeabi-v7a": {
           "sha256": "75bd49e902ac8b89e18df774266f6421033e232a01deaf9a114e45d4c4bd85d9",
-          "size_bytes": 397656
+          "size": 397656,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@c0ab1af/dist/android-armeabi-v7a/irisrel.so"
         }
       }
     }
