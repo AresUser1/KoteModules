@@ -5777,11 +5777,11 @@
     {
       "id": "irisrel",
       "name": "irisrel",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "author": "Kote",
       "category": "automation",
       "min_host_version": 122,
-      "description": "[ru] IrisRel v1.1.0 — асинхронный авто-трекер отношений в Iris (@iris_cm_bot + запасной клон @iris_moon_bot). Подтягивает все отношения через .irrel add all («мои отн»), сам выполняет бесплатные (✅) действия и ждёт по таймеру. [en] Async Iris relationship auto-actions tracker with auto-sync and clone fallback.",
+      "description": "[ru] IrisRel v1.2.0 — асинхронный авто-трекер отношений в Iris (@iris_cm_bot + клон @iris_moon_bot). Подтягивает все через .irrel add all, ставит глобальную паузу на время активного действия (5д 8ч и др.) и не спамит лишние проверки. [en] Async Iris relationship auto-actions tracker with global busy cooldown & clone fallback.",
       "commands": [
         {
           "name": "irrel",
@@ -5799,7 +5799,7 @@
           "usage": ""
         }
       ],
-      "sha256": "66c9c277dbce1cae998865a0f5d17b5a70ff241c0025d933d5bac91d9a9f7a91",
+      "sha256": "968b27c4bd4e8dad11f0a7744f0fed0fff12055d4aa105b0d5b63c1f391547d0",
       "source_url": "https://github.com/AresUser1/KoteModules/blob/main/src/irisrel.cpp",
       "display_name": "IrisRel",
       "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/irisrel.cpp",
@@ -5808,24 +5808,24 @@
       "kind": "so",
       "abi": "arm64-v8a, armeabi-v7a",
       "verified": true,
-      "size": 487768,
-      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@c0ab1af/dist/android-arm64-v8a/irisrel.so",
-      "size_arm64": 487768,
-      "sha256_arm64": "66c9c277dbce1cae998865a0f5d17b5a70ff241c0025d933d5bac91d9a9f7a91",
-      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@c0ab1af/dist/android-arm64-v8a/irisrel.so",
-      "size_arm32": 397656,
-      "sha256_arm32": "75bd49e902ac8b89e18df774266f6421033e232a01deaf9a114e45d4c4bd85d9",
-      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@c0ab1af/dist/android-armeabi-v7a/irisrel.so",
+      "size": 490768,
+      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@b91a9f5/dist/android-arm64-v8a/irisrel.so",
+      "size_arm64": 490768,
+      "sha256_arm64": "968b27c4bd4e8dad11f0a7744f0fed0fff12055d4aa105b0d5b63c1f391547d0",
+      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@b91a9f5/dist/android-arm64-v8a/irisrel.so",
+      "size_arm32": 401164,
+      "sha256_arm32": "6548f2480159a668e6f7abd4e7e43670d2527716e2da7d44b9b5c318d8025135",
+      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@b91a9f5/dist/android-armeabi-v7a/irisrel.so",
       "architectures": {
         "arm64-v8a": {
-          "sha256": "66c9c277dbce1cae998865a0f5d17b5a70ff241c0025d933d5bac91d9a9f7a91",
-          "size": 487768,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@c0ab1af/dist/android-arm64-v8a/irisrel.so"
+          "sha256": "968b27c4bd4e8dad11f0a7744f0fed0fff12055d4aa105b0d5b63c1f391547d0",
+          "size": 490768,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@b91a9f5/dist/android-arm64-v8a/irisrel.so"
         },
         "armeabi-v7a": {
-          "sha256": "75bd49e902ac8b89e18df774266f6421033e232a01deaf9a114e45d4c4bd85d9",
-          "size": 397656,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@c0ab1af/dist/android-armeabi-v7a/irisrel.so"
+          "sha256": "6548f2480159a668e6f7abd4e7e43670d2527716e2da7d44b9b5c318d8025135",
+          "size": 401164,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@b91a9f5/dist/android-armeabi-v7a/irisrel.so"
         }
       }
     }
