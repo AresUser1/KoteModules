@@ -5777,7 +5777,7 @@
     {
       "id": "irisrel",
       "name": "irisrel",
-      "version": "1.2.1",
+      "version": "1.2.2",
       "author": "Kote",
       "category": "automation",
       "min_host_version": 122,
@@ -5799,7 +5799,7 @@
           "usage": ""
         }
       ],
-      "sha256": "00cb3ae469a95b054d2156a139675338edb424a3ce3f2a9aa689f2070c6c0c17",
+      "sha256": "384370efe5efe5d1391fc37590ab3309c9a5c422db09bf5694a4d0bd918724b7",
       "source_url": "https://github.com/AresUser1/KoteModules/blob/main/src/irisrel.cpp",
       "display_name": "IrisRel",
       "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/irisrel.cpp",
@@ -5808,24 +5808,24 @@
       "kind": "so",
       "abi": "arm64-v8a, armeabi-v7a",
       "verified": true,
-      "size": 491104,
-      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@bbbaad1/dist/android-arm64-v8a/irisrel.so",
-      "size_arm64": 491104,
-      "sha256_arm64": "00cb3ae469a95b054d2156a139675338edb424a3ce3f2a9aa689f2070c6c0c17",
-      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@bbbaad1/dist/android-arm64-v8a/irisrel.so",
-      "size_arm32": 400984,
-      "sha256_arm32": "3ad5b7e1b4295bf5a946b426a158b7336dacf3e8c6a02ae8475490df241cfd1b",
-      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@bbbaad1/dist/android-armeabi-v7a/irisrel.so",
+      "size": 491912,
+      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@035257f/dist/android-arm64-v8a/irisrel.so",
+      "size_arm64": 491912,
+      "sha256_arm64": "384370efe5efe5d1391fc37590ab3309c9a5c422db09bf5694a4d0bd918724b7",
+      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@035257f/dist/android-arm64-v8a/irisrel.so",
+      "size_arm32": 401912,
+      "sha256_arm32": "b96f80408aceb61870be790fa1e704620a780e1673389bcd1bd8fd1e8bf15b79",
+      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@035257f/dist/android-armeabi-v7a/irisrel.so",
       "architectures": {
         "arm64-v8a": {
-          "sha256": "00cb3ae469a95b054d2156a139675338edb424a3ce3f2a9aa689f2070c6c0c17",
-          "size": 491104,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@bbbaad1/dist/android-arm64-v8a/irisrel.so"
+          "sha256": "384370efe5efe5d1391fc37590ab3309c9a5c422db09bf5694a4d0bd918724b7",
+          "size": 491912,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@035257f/dist/android-arm64-v8a/irisrel.so"
         },
         "armeabi-v7a": {
-          "sha256": "3ad5b7e1b4295bf5a946b426a158b7336dacf3e8c6a02ae8475490df241cfd1b",
-          "size": 400984,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@bbbaad1/dist/android-armeabi-v7a/irisrel.so"
+          "sha256": "b96f80408aceb61870be790fa1e704620a780e1673389bcd1bd8fd1e8bf15b79",
+          "size": 401912,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@035257f/dist/android-armeabi-v7a/irisrel.so"
         }
       }
     }
