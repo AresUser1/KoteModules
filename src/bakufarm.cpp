@@ -1,4 +1,4 @@
-// bakufarm.cpp — BakuFarm v2.0.0: полностью АСИНХРОННЫЙ (неблокирующий!) автофарм Mafia Baku Black 1 & 2.
+// bakufarm.cpp — BakuFarm v2.0.1: полностью АСИНХРОННЫЙ (неблокирующий!) автофарм Mafia Baku Black 1 & 2.
 // Работает на базе таймера хоста (koto.timer.set.v1 + koto_module_on_timer) — пока идёт фарм,
 // ВСЕ остальные команды юзербота (.h, .tt, .ping, .tsay и т.д.) работают без задержек!
 //
@@ -33,7 +33,7 @@ namespace {
 using json = nlohmann::json;
 
 constexpr const char* MODULE_NAME    = "bakufarm";
-constexpr const char* MODULE_VERSION = "2.0.0";
+constexpr const char* MODULE_VERSION = "2.0.1";
 constexpr const char* TIMER_ID       = "bf_tick";
 
 constexpr const char* BOT_BAKU_1     = "MafiaBakuBlackBot";
@@ -207,27 +207,37 @@ static void cancel_tick(koto_ctx* ctx, const koto_api* api) {
 // ── TL / Host Service хелперы ────────────────────────────────────────────────
 
 static json tl_invoke(koto_ctx* ctx, const koto_api* api, long long account_id,
-                      const std::string& rpc_method, const json& params) {
-    json req = {{"method", rpc_method}, {"params", params}, {"account_id", account_id}};
+                      const std::string& rpc_method, const json& params, long long main_uid = 0) {
+    json req = {{"method", rpc_method}, {"params", params}};
+    if (account_id > 0 && (main_uid <= 0 || account_id != main_uid)) {
+        req["account_id"] = account_id;
+    }
     std::string raw = koto::services::call(ctx, api, "telegram.tl.invoke.v1", req.dump());
     auto j = json::parse(raw, nullptr, false);
     return j.is_object() ? j : json::object();
 }
 
 static long long resolve_bot_for_account(koto_ctx* ctx, const koto_api* api,
-                                         long long account_id, const std::string& bot_user) {
-    json req = {{"target", "@" + bot_user}, {"account_id", account_id}};
-    std::string raw = koto::services::call(ctx, api, "telegram.peer.resolve.v1", req.dump());
-    auto j = json::parse(raw, nullptr, false);
-    if (j.is_object() && j.value("ok", false)) {
-        long long cid = j.value("id", j.value("chat_id", 0LL));
-        if (cid > 0) return cid;
-        if (j.contains("peer") && j["peer"].is_object()) {
-            long long pid = j["peer"].value("id", 0LL);
-            if (pid > 0) return pid;
+                                         long long account_id, bool is_main, const std::string& bot_user) {
+    auto try_resolve = [&](const std::string& target, bool with_acc) -> long long {
+        json req = {{"target", target}};
+        if (with_acc && account_id > 0) req["account_id"] = account_id;
+        std::string raw = koto::services::call(ctx, api, "telegram.peer.resolve.v1", req.dump());
+        auto j = json::parse(raw, nullptr, false);
+        if (j.is_object() && j.value("ok", false)) {
+            long long cid = j.value("id", j.value("chat_id", 0LL));
+            if (cid > 0) return cid;
+            if (j.contains("peer") && j["peer"].is_object()) {
+                long long pid = j["peer"].value("id", 0LL);
+                if (pid > 0) return pid;
+            }
         }
-    }
-    return 0;
+        return 0;
+    };
+    long long uid = try_resolve("@" + bot_user, !is_main);
+    if (uid <= 0) uid = try_resolve(bot_user, !is_main);
+    if (uid <= 0 && !is_main) uid = try_resolve("@" + bot_user, false);
+    return uid;
 }
 
 static std::string extract_invite_hash_from_url(const std::string& url) {
@@ -334,7 +344,10 @@ static bool send_text_as(koto_ctx* ctx, const koto_api* api, long long account_i
         }
     }
 
-    json req = {{"chat_id", chat_id}, {"text", text}, {"no_webpage", true}, {"account_id", account_id}};
+    json req = {{"chat_id", chat_id}, {"text", text}, {"no_webpage", true}};
+    if (account_id > 0 && (main_uid <= 0 || account_id != main_uid)) {
+        req["account_id"] = account_id;
+    }
     std::string raw = koto::services::call(ctx, api, "telegram.messages.send.v1", req.dump());
     auto j = json::parse(raw, nullptr, false);
     if (j.is_object() && j.value("ok", false)) return true;
@@ -359,11 +372,15 @@ static json get_chat_text_history(koto_ctx* ctx, const koto_api* api, long long 
 }
 
 static json get_dm_text_history(koto_ctx* ctx, const koto_api* api, long long account_id,
-                                long long bot_uid, int limit = 5, std::string* out_err = nullptr) {
+                                long long bot_uid, int limit = 5, std::string* out_err = nullptr,
+                                long long main_uid = 0) {
     json req = {
         {"peer", {{"type", "user"}, {"id", bot_uid}}},
-        {"limit", limit}, {"include_text", true}, {"account_id", account_id}
+        {"limit", limit}, {"include_text", true}
     };
+    if (account_id > 0 && (main_uid <= 0 || account_id != main_uid)) {
+        req["account_id"] = account_id;
+    }
     std::string raw = koto::services::call(ctx, api, "telegram.history.v1", req.dump());
     auto j = json::parse(raw, nullptr, false);
     if (j.is_object() && j.value("ok", false) && j.contains("messages") && j["messages"].is_array()) {
@@ -374,16 +391,17 @@ static json get_dm_text_history(koto_ctx* ctx, const koto_api* api, long long ac
 }
 
 static json get_raw_history(koto_ctx* ctx, const koto_api* api, long long account_id,
-                            const json& peer_val, int limit = 2, std::string* out_err = nullptr) {
+                            const json& peer_val, int limit = 2, std::string* out_err = nullptr,
+                            long long main_uid = 0) {
     json params = {
         {"peer", peer_val}, {"offset_id", 0}, {"offset_date", 0}, {"add_offset", 0},
         {"limit", limit}, {"max_id", 0}, {"min_id", 0}, {"hash", 0}
     };
-    auto res = tl_invoke(ctx, api, account_id, "messages.getHistory", params);
+    auto res = tl_invoke(ctx, api, account_id, "messages.getHistory", params, main_uid);
     if (!res.value("ok", false)) {
         std::string err = res.value("error", std::string("unknown"));
         if (limit > 1 && (err.find("too_large") != std::string::npos || err.find("invalid_host_response") != std::string::npos)) {
-            return get_raw_history(ctx, api, account_id, peer_val, 1, out_err);
+            return get_raw_history(ctx, api, account_id, peer_val, 1, out_err, main_uid);
         }
         if (out_err) *out_err = err;
         return json::array();
@@ -396,10 +414,11 @@ static json get_raw_history(koto_ctx* ctx, const koto_api* api, long long accoun
 }
 
 static bool click_callback_as(koto_ctx* ctx, const koto_api* api, long long account_id,
-                              const json& peer_val, int msg_id, const std::string& data_b64) {
+                              const json& peer_val, int msg_id, const std::string& data_b64,
+                              long long main_uid = 0) {
     auto res = tl_invoke(ctx, api, account_id, "messages.getBotCallbackAnswer", {
         {"peer", peer_val}, {"msg_id", msg_id}, {"data", data_b64}
-    });
+    }, main_uid);
     return res.value("ok", false);
 }
 
@@ -663,9 +682,12 @@ static void fsm_step(koto_ctx* ctx, const koto_api* api) {
 
     int next_delay_ms = 1500;
     bool keep_running = true;
+    std::string finish_notify_html;
 
     if (cur_phase == Phase::PREP_START) {
         bool any_started = false;
+        bool any_lang_prompt = false;
+        int fast_prof_sent = 0;
         std::string bot_user;
         long long main_uid = 0;
         std::vector<FarmAccount> accs;
@@ -675,41 +697,77 @@ static void fsm_step(koto_ctx* ctx, const koto_api* api) {
             main_uid = g_fsm.main_uid;
             accs = g_fsm.accounts;
         }
+        long long shared_bot_uid = 0;
         for (auto& a : accs) {
             if (!a.in_chat) continue;
-            a.bot_uid = resolve_bot_for_account(ctx, api, a.uid, bot_user);
+            a.bot_uid = resolve_bot_for_account(ctx, api, a.uid, a.is_main, bot_user);
+            if (a.bot_uid > 0 && shared_bot_uid == 0) shared_bot_uid = a.bot_uid;
+        }
+        for (auto& a : accs) {
+            if (!a.in_chat) continue;
+            if (a.bot_uid <= 0 && shared_bot_uid > 0) a.bot_uid = shared_bot_uid;
             if (a.bot_uid <= 0) { a.last_err = "resolve_bot_fail"; continue; }
             std::string herr;
-            auto hist = get_raw_history(ctx, api, a.uid, a.bot_uid, 2, &herr);
-            if (!herr.empty()) a.last_err = herr;
-            else if (!hist.is_array() || hist.empty()) {
+            auto hist = get_dm_text_history(ctx, api, a.uid, a.bot_uid, 2, &herr, main_uid);
+            if (!herr.empty()) {
+                // Фолбэк на raw history, если telegram.history.v1 вернул ошибку
+                herr.clear();
+                hist = get_raw_history(ctx, api, a.uid, a.bot_uid, 2, &herr, main_uid);
+            }
+            if (!herr.empty()) {
+                a.last_err = herr;
+                continue;
+            }
+            if (!hist.is_array() || hist.empty()) {
                 send_text_as(ctx, api, a.uid, main_uid, a.bot_uid, "/start");
                 any_started = true;
+            } else {
+                // Диалог с ботом уже активен — /start НЕ пишем!
+                json latest = find_latest_bot_msg(hist);
+                std::string ru_data;
+                if (is_lang_prompt_msg(latest, ru_data)) {
+                    any_lang_prompt = true;
+                } else {
+                    // Сразу шлём /profile без потери времени на /start и проверку языка!
+                    send_text_as(ctx, api, a.uid, main_uid, a.bot_uid, "/profile");
+                    fast_prof_sent++;
+                }
             }
         }
         {
             std::lock_guard<std::mutex> lk(g_mtx);
             g_fsm.accounts = accs;
-            g_fsm.phase = Phase::PREP_LANG;
-            g_fsm.status_line = any_started ? "Отправлен /start новым аккаунтам — ждём 5с..." : "Проверка языка у аккаунтов...";
-            add_trace_locked(any_started ? "prep: /start sent (wait 5s)" : "prep: dialogs ok");
-            next_delay_ms = any_started ? g_fsm.bot_cd_ms : 1000;
+            if (any_started || any_lang_prompt) {
+                g_fsm.phase = Phase::PREP_LANG;
+                g_fsm.status_line = any_started ? "Отправлен /start новым аккаунтам — ждём 5с..." : "Проверка языка у аккаунтов...";
+                add_trace_locked(any_started ? "prep: /start sent (wait 5s)" : "prep: lang check");
+                next_delay_ms = any_started ? g_fsm.bot_cd_ms : 1000;
+            } else {
+                // Все диалоги активны — /profile уже отправлен!
+                g_fsm.prep_pass = 0;
+                g_fsm.phase = Phase::PREP_PROF_READ;
+                g_fsm.status_line = "Диалоги активны! Запрошен /profile (" + std::to_string(fast_prof_sent) + " акк.)...";
+                add_trace_locked("prep: active dialogs -> /profile x" + std::to_string(fast_prof_sent));
+                next_delay_ms = g_fsm.bot_cd_ms;
+            }
         }
     } else if (cur_phase == Phase::PREP_LANG) {
         std::vector<FarmAccount> accs;
+        long long main_uid = 0;
         {
             std::lock_guard<std::mutex> lk(g_mtx);
             accs = g_fsm.accounts;
+            main_uid = g_fsm.main_uid;
         }
         int clicked = 0;
         for (auto& a : accs) {
             if (!a.in_chat || a.bot_uid <= 0 || a.bot_ready) continue;
-            auto hist = get_raw_history(ctx, api, a.uid, a.bot_uid, 2);
+            auto hist = get_raw_history(ctx, api, a.uid, a.bot_uid, 2, nullptr, main_uid);
             json latest = find_latest_bot_msg(hist);
             std::string ru_data;
             if (is_lang_prompt_msg(latest, ru_data)) {
                 int mid = latest.value("id", 0);
-                if (mid > 0) { click_callback_as(ctx, api, a.uid, a.bot_uid, mid, ru_data); clicked++; }
+                if (mid > 0) { click_callback_as(ctx, api, a.uid, a.bot_uid, mid, ru_data, main_uid); clicked++; }
             }
         }
         {
@@ -754,16 +812,18 @@ static void fsm_step(koto_ctx* ctx, const koto_api* api) {
         }
     } else if (cur_phase == Phase::PREP_PROF_READ) {
         std::vector<FarmAccount> accs;
+        long long main_uid = 0;
         {
             std::lock_guard<std::mutex> lk(g_mtx);
             accs = g_fsm.accounts;
+            main_uid = g_fsm.main_uid;
         }
         int clicked_lang = 0;
         int unready = 0;
         for (auto& a : accs) {
             if (!a.in_chat || a.bot_uid <= 0 || a.bot_ready) continue;
             std::string herr;
-            auto hist = get_raw_history(ctx, api, a.uid, a.bot_uid, 2, &herr);
+            auto hist = get_raw_history(ctx, api, a.uid, a.bot_uid, 2, &herr, main_uid);
             if (!herr.empty()) { a.last_err = herr; unready++; continue; }
             json latest = find_latest_bot_msg(hist);
             if (latest.empty()) { a.last_err = "no_bot_reply"; unready++; continue; }
@@ -771,7 +831,7 @@ static void fsm_step(koto_ctx* ctx, const koto_api* api) {
             std::string ru_data;
             if (is_lang_prompt_msg(latest, ru_data)) {
                 int mid = latest.value("id", 0);
-                if (mid > 0) { click_callback_as(ctx, api, a.uid, a.bot_uid, mid, ru_data); clicked_lang++; }
+                if (mid > 0) { click_callback_as(ctx, api, a.uid, a.bot_uid, mid, ru_data, main_uid); clicked_lang++; }
                 unready++;
                 continue;
             }
@@ -820,23 +880,25 @@ static void fsm_step(koto_ctx* ctx, const koto_api* api) {
         }
     } else if (cur_phase == Phase::BUFFS_STEP) {
         std::vector<FarmAccount> accs;
+        long long main_uid = 0;
         int bpass = 0;
         {
             std::lock_guard<std::mutex> lk(g_mtx);
             accs = g_fsm.accounts;
+            main_uid = g_fsm.main_uid;
             bpass = g_fsm.buff_pass;
         }
         int clicked = 0;
         for (auto& a : accs) {
             if (!a.bot_ready || a.bot_uid <= 0 || a.prof_msg_id <= 0) continue;
-            auto hist = get_raw_history(ctx, api, a.uid, a.bot_uid, 2);
+            auto hist = get_raw_history(ctx, api, a.uid, a.bot_uid, 2, nullptr, main_uid);
             for (const auto& m : hist) {
                 if (m.is_object() && m.value("id", 0) == a.prof_msg_id) {
                     std::string gdata;
                     int cur_g = count_green_buffs(m, gdata);
                     if (a.init_green >= 0) a.buffs_off = std::max(0, a.init_green - cur_g);
                     if (cur_g > 0 && !gdata.empty() && bpass < 6) {
-                        click_callback_as(ctx, api, a.uid, a.bot_uid, a.prof_msg_id, gdata);
+                        click_callback_as(ctx, api, a.uid, a.bot_uid, a.prof_msg_id, gdata, main_uid);
                         clicked++;
                     }
                     break;
@@ -915,7 +977,7 @@ static void fsm_step(koto_ctx* ctx, const koto_api* api) {
             for (size_t idx : squad) {
                 long long uid = 0, buid = 0;
                 { std::lock_guard<std::mutex> lk(g_mtx); uid = g_fsm.accounts[idx].uid; buid = g_fsm.accounts[idx].bot_uid; }
-                pre_dm[uid] = latest_msg_id(get_dm_text_history(ctx, api, uid, buid, 3));
+                pre_dm[uid] = latest_msg_id(get_dm_text_history(ctx, api, uid, buid, 3, nullptr, main_uid));
             }
             std::string gerr;
             bool gok = send_text_as(ctx, api, starter_uid, main_uid, chat_id, "/game@" + bot_user, &gerr);
@@ -943,7 +1005,7 @@ static void fsm_step(koto_ctx* ctx, const koto_api* api) {
             pre_cid = g_fsm.pre_chat_id; started_ts = g_fsm.step_started_ts;
             bot_user = g_fsm.bot_username; squad = g_fsm.squad;
         }
-        auto cmsgs = get_raw_history(ctx, api, main_uid, chat_id, 6);
+        auto cmsgs = get_raw_history(ctx, api, main_uid, chat_id, 6, nullptr, main_uid);
         std::string payload;
         for (const auto& m : cmsgs) {
             if (!m.is_object() || m.value("id", 0) <= pre_cid) continue;
@@ -979,10 +1041,10 @@ static void fsm_step(koto_ctx* ctx, const koto_api* api) {
         }
     } else if (cur_phase == Phase::ROUND_WAIT_JOIN) {
         std::vector<size_t> squad;
-        long long started_ts = 0;
+        long long started_ts = 0, main_uid = 0;
         {
             std::lock_guard<std::mutex> lk(g_mtx);
-            squad = g_fsm.squad; started_ts = g_fsm.step_started_ts;
+            squad = g_fsm.squad; started_ts = g_fsm.step_started_ts; main_uid = g_fsm.main_uid;
         }
         for (size_t idx : squad) {
             long long uid = 0, buid = 0;
@@ -995,7 +1057,7 @@ static void fsm_step(koto_ctx* ctx, const koto_api* api) {
                 already = g_fsm.joined.count(uid) > 0;
             }
             if (already) continue;
-            auto dm = get_dm_text_history(ctx, api, uid, buid, 5);
+            auto dm = get_dm_text_history(ctx, api, uid, buid, 5, nullptr, main_uid);
             for (const auto& m : dm) {
                 if (!m.is_object() || m.value("out", false)) continue;
                 int mid = m.value("id", 0);
@@ -1079,7 +1141,7 @@ static void fsm_step(koto_ctx* ctx, const koto_api* api) {
                 already = g_fsm.got_role.count(uid) > 0;
             }
             if (already) continue;
-            auto dm = get_dm_text_history(ctx, api, uid, buid, 5);
+            auto dm = get_dm_text_history(ctx, api, uid, buid, 5, nullptr, main_uid);
             if (!peek_done && elapsed >= 10 && idx == squad[0]) {
                 int lm = latest_msg_id(dm);
                 std::string sample;
@@ -1122,7 +1184,7 @@ static void fsm_step(koto_ctx* ctx, const koto_api* api) {
         if (don_uid != 0) {
             long long don_buid = 0;
             { std::lock_guard<std::mutex> lk(g_mtx); don_buid = g_fsm.accounts[don_idx].bot_uid; }
-            auto raw_dm = get_raw_history(ctx, api, don_uid, don_buid, 2);
+            auto raw_dm = get_raw_history(ctx, api, don_uid, don_buid, 2, nullptr, main_uid);
             for (const auto& m : raw_dm) {
                 for (const auto& b : extract_buttons(m)) {
                     if (!b.url.empty()) {
@@ -1136,7 +1198,7 @@ static void fsm_step(koto_ctx* ctx, const koto_api* api) {
                 }
             }
             int pre_c = latest_msg_id(get_chat_text_history(ctx, api, chat_id, 5));
-            int pre_d = latest_msg_id(get_dm_text_history(ctx, api, don_uid, don_buid, 3));
+            int pre_d = latest_msg_id(get_dm_text_history(ctx, api, don_uid, don_buid, 3, nullptr, main_uid));
             {
                 std::lock_guard<std::mutex> lk(g_mtx);
                 g_fsm.pre_morning_chat_id = pre_c;
@@ -1157,11 +1219,11 @@ static void fsm_step(koto_ctx* ctx, const koto_api* api) {
             next_delay_ms = 2000;
         }
     } else if (cur_phase == Phase::ROUND_WAIT_MORNING) {
-        long long chat_id = 0, don_uid = 0, don_buid = 0, started_ts = 0;
+        long long chat_id = 0, don_uid = 0, don_buid = 0, started_ts = 0, main_uid = 0;
         int pre_c = 0, pre_d = 0;
         {
             std::lock_guard<std::mutex> lk(g_mtx);
-            chat_id = g_fsm.chat_id; don_uid = g_fsm.don_uid;
+            chat_id = g_fsm.chat_id; don_uid = g_fsm.don_uid; main_uid = g_fsm.main_uid;
             don_buid = g_fsm.accounts[g_fsm.don_idx].bot_uid;
             pre_c = g_fsm.pre_morning_chat_id; pre_d = g_fsm.pre_morning_don_dm;
             started_ts = g_fsm.step_started_ts;
@@ -1176,7 +1238,7 @@ static void fsm_step(koto_ctx* ctx, const koto_api* api) {
             }
         }
         if (!morning) {
-            auto dmsgs = get_dm_text_history(ctx, api, don_uid, don_buid, 3);
+            auto dmsgs = get_dm_text_history(ctx, api, don_uid, don_buid, 3, nullptr, main_uid);
             for (const auto& m : dmsgs) {
                 if (!m.is_object() || m.value("out", false) || m.value("id", 0) <= pre_d) continue;
                 std::string txt = m.value("text", m.value("message", std::string{}));
@@ -1284,6 +1346,29 @@ static void fsm_step(koto_ctx* ctx, const koto_api* api) {
         schedule_next_tick(ctx, api, next_delay_ms);
     } else {
         cancel_tick(ctx, api);
+        // Отправляем отдельное уведомление в чат, чтобы пользователь сразу увидел завершение!
+        long long notify_cid = 0;
+        std::string notify_text;
+        {
+            std::lock_guard<std::mutex> lk(g_mtx);
+            notify_cid = g_fsm.chat_id;
+            std::ostringstream oss;
+            oss << "🔔 <b>BakuFarm завершён!</b>\n"
+                << "📌 " << html_escape_str(g_fsm.status_line) << "\n"
+                << "🎯 Цель: <b>" << g_fsm.target_dollars << "$</b> | Сыграно раундов: <b>" << g_fsm.rounds_done << "</b>";
+            int done_c = 0, total_c = 0;
+            for (const auto& a : g_fsm.accounts) {
+                if (!a.in_chat) continue;
+                total_c++;
+                if (a.dollars >= g_fsm.target_dollars) done_c++;
+            }
+            oss << "\n📊 Готово: <b>" << done_c << "/" << total_c << "</b>";
+            notify_text = oss.str();
+        }
+        if (notify_cid != 0 && !notify_text.empty()) {
+            json req = {{"chat_id", notify_cid}, {"text", notify_text}, {"parse_mode", "html"}, {"no_webpage", true}};
+            koto::services::call(ctx, api, "telegram.messages.send.v1", req.dump());
+        }
     }
 }
 
@@ -1483,7 +1568,7 @@ static const koto_command COMMANDS[] = {
 static const koto_module MODULE = {
     KOTO_MODULE_ABI,
     MODULE_NAME,
-    "[ru] BakuFarm v2.0.0 — полностью асинхронный автофарм Mafia Baku Black 1 & 2 на таймерах хоста (не блокирует остальные команды юзербота!). [en] Fully async non-blocking Mafia Baku Black 1 & 2 twin auto-farm.",
+    "[ru] BakuFarm v2.0.1 — полностью асинхронный автофарм Mafia Baku Black 1 & 2 на таймерах хоста (не блокирует остальные команды юзербота!). [en] Fully async non-blocking Mafia Baku Black 1 & 2 twin auto-farm.",
     MODULE_VERSION,
     122,
     KOTO_MOD_NO_TWIN,
