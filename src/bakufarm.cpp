@@ -48,7 +48,7 @@ namespace {
 using json = nlohmann::json;
 
 constexpr const char* MODULE_NAME    = "bakufarm";
-constexpr const char* MODULE_VERSION = "1.3.5";
+constexpr const char* MODULE_VERSION = "1.4.0";
 
 constexpr const char* BOT_BAKU_1 = "MafiaBakuBlackBot";
 constexpr const char* BOT_BAKU_2 = "MafiaBakuBlack1Bot";
@@ -202,77 +202,121 @@ static long long resolve_bot_for_account(koto_ctx* ctx, const koto_api* api,
 // Кэш собственных inputPeerChannel твинков для текущей группы (чтобы не путать access_hash с основой!)
 static std::mutex g_peer_cache_mtx;
 static std::unordered_map<std::string, json> g_twin_peer_cache;
+static std::string g_arena_invite_hash; // хэш из кнопки «Перейти в группу» (https://t.me/+<hash>)
 
-static bool send_text_as(koto_ctx* ctx, const koto_api* api, long long account_id,
-                         long long chat_id, const std::string& text, std::string* out_err = nullptr) {
-    // 1. Сначала шлём стандартным telegram.messages.send.v1 (как в twinsync — работает из коробки!)
-    {
-        json req = {
-            {"chat_id", chat_id},
-            {"text", text},
-            {"no_webpage", true},
-            {"account_id", account_id}
-        };
-        std::string raw = koto::services::call(ctx, api, "telegram.messages.send.v1", req.dump());
-        auto j = json::parse(raw, nullptr, false);
-        if (j.is_object() && j.value("ok", false)) return true;
-        std::string err = j.is_object() ? j.value("error", std::string("send_fail")) : "parse_fail";
-        if (out_err) *out_err = err;
-        bf_log(ctx, api, 2, "send.v1 fail uid=" + std::to_string(account_id) + " cid=" + std::to_string(chat_id) + " err=" + err);
+static std::string extract_invite_hash_from_url(const std::string& url) {
+    auto p = url.find("t.me/+");
+    if (p != std::string::npos) {
+        std::string h = url.substr(p + 6);
+        auto e = h.find_first_of("/?# \t\r\n");
+        return e == std::string::npos ? h : h.substr(0, e);
+    }
+    p = url.find("joinchat/");
+    if (p != std::string::npos) {
+        std::string h = url.substr(p + 9);
+        auto e = h.find_first_of("/?# \t\r\n");
+        return e == std::string::npos ? h : h.substr(0, e);
+    }
+    return "";
+}
+
+static json resolve_twin_group_peer(koto_ctx* ctx, const koto_api* api,
+                                    long long account_id, long long chat_id) {
+    long long bare = (chat_id <= -1000000000000LL) ? (-chat_id - 1000000000000LL) : (-chat_id);
+    if (chat_id > -1000000000000LL) {
+        return {{"_", "inputPeerChat"}, {"chat_id", bare}};
     }
 
-    // 2. Fallback для твинка в группе (если send.v1 вернул CHANNEL_INVALID / peer_not_resolved):
-    // берём собственный access_hash твинка через messages.getDialogs(limit=20) и шлём через messages.sendMessage
-    long long me_uid = api->get_me ? api->get_me(ctx) : 0;
-    if (chat_id < 0 && me_uid > 0 && account_id != me_uid) {
-        long long bare = (chat_id <= -1000000000000LL) ? (-chat_id - 1000000000000LL) : (-chat_id);
-        bool is_supergroup = (chat_id <= -1000000000000LL);
-        std::string ckey = std::to_string(account_id) + ":" + std::to_string(chat_id);
-        json resolved_peer;
+    std::string ckey = std::to_string(account_id) + ":" + std::to_string(chat_id);
+    {
+        std::lock_guard<std::mutex> lk(g_peer_cache_mtx);
+        auto it = g_twin_peer_cache.find(ckey);
+        if (it != g_twin_peer_cache.end()) return it->second;
+    }
 
-        if (!is_supergroup) {
-            resolved_peer = {{"_", "inputPeerChat"}, {"chat_id", bare}};
-        } else {
-            {
-                std::lock_guard<std::mutex> lk(g_peer_cache_mtx);
-                auto it = g_twin_peer_cache.find(ckey);
-                if (it != g_twin_peer_cache.end()) resolved_peer = it->second;
-            }
-            if (!resolved_peer.is_object()) {
-                for (int folder : {0, 1}) {
-                    json dlg_params = {
-                        {"exclude_pinned", false},
-                        {"folder_id", folder},
-                        {"offset_date", 0},
-                        {"offset_id", 0},
-                        {"offset_peer", {{"_", "inputPeerEmpty"}}},
-                        {"limit", 20},
-                        {"hash", 0}
+    // Способ 1 (самый быстрый и 100% работает даже если группа глубоко в Архиве!):
+    // messages.checkChatInvite по ссылке из кнопки «Перейти в группу» -> chatInviteAlready.chat.access_hash!
+    std::string inv_hash;
+    {
+        std::lock_guard<std::mutex> lk(g_peer_cache_mtx);
+        inv_hash = g_arena_invite_hash;
+    }
+    if (!inv_hash.empty()) {
+        auto cres = tl_invoke(ctx, api, account_id, "messages.checkChatInvite", {{"hash", inv_hash}});
+        if (cres.value("ok", false) && cres.contains("result") && cres["result"].is_object()) {
+            const auto& r = cres["result"];
+            if (r.contains("chat") && r["chat"].is_object()) {
+                const auto& ch = r["chat"];
+                if (ch.contains("access_hash") && ch["access_hash"].is_number_integer()) {
+                    long long ch_id = ch.value("id", bare);
+                    json peer = {
+                        {"_", "inputPeerChannel"},
+                        {"channel_id", ch_id},
+                        {"access_hash", ch["access_hash"].get<long long>()}
                     };
-                    auto dres = tl_invoke(ctx, api, account_id, "messages.getDialogs", dlg_params);
-                    if (!dres.value("ok", false) || !dres.contains("result") || !dres["result"].is_object()) continue;
-                    const auto& r = dres["result"];
-                    if (!r.contains("chats") || !r["chats"].is_array()) continue;
-                    for (const auto& ch : r["chats"]) {
-                        if (!ch.is_object()) continue;
-                        if (ch.value("id", 0LL) == bare && ch.contains("access_hash") && ch["access_hash"].is_number_integer()) {
-                            resolved_peer = {
-                                {"_", "inputPeerChannel"},
-                                {"channel_id", bare},
-                                {"access_hash", ch["access_hash"].get<long long>()}
-                            };
-                            break;
-                        }
-                    }
-                    if (resolved_peer.is_object()) {
-                        std::lock_guard<std::mutex> lk(g_peer_cache_mtx);
-                        g_twin_peer_cache[ckey] = resolved_peer;
-                        break;
-                    }
+                    std::lock_guard<std::mutex> lk(g_peer_cache_mtx);
+                    g_twin_peer_cache[ckey] = peer;
+                    return peer;
                 }
             }
         }
+    }
 
+    // Способ 2: постраничный messages.getDialogs (limit=15, до 6 страниц в основном списке и в Архиве)
+    for (int folder : {1, 0}) {
+        int off_date = 0;
+        int off_id = 0;
+        json off_peer = {{"_", "inputPeerEmpty"}};
+        for (int page = 0; page < 6 && !g_stop_flag.load(); ++page) {
+            json dlg_params = {
+                {"exclude_pinned", false},
+                {"folder_id", folder},
+                {"offset_date", off_date},
+                {"offset_id", off_id},
+                {"offset_peer", off_peer},
+                {"limit", 15},
+                {"hash", 0}
+            };
+            auto dres = tl_invoke(ctx, api, account_id, "messages.getDialogs", dlg_params);
+            if (!dres.value("ok", false) || !dres.contains("result") || !dres["result"].is_object()) break;
+            const auto& r = dres["result"];
+            if (r.contains("chats") && r["chats"].is_array()) {
+                for (const auto& ch : r["chats"]) {
+                    if (!ch.is_object()) continue;
+                    if (ch.value("id", 0LL) == bare && ch.contains("access_hash") && ch["access_hash"].is_number_integer()) {
+                        json peer = {
+                            {"_", "inputPeerChannel"},
+                            {"channel_id", bare},
+                            {"access_hash", ch["access_hash"].get<long long>()}
+                        };
+                        std::lock_guard<std::mutex> lk(g_peer_cache_mtx);
+                        g_twin_peer_cache[ckey] = peer;
+                        return peer;
+                    }
+                }
+            }
+            if (!r.contains("messages") || !r["messages"].is_array() || r["messages"].size() < 15) break;
+            const auto& last_m = r["messages"].back();
+            if (!last_m.is_object()) break;
+            int ndate = last_m.value("date", 0);
+            int nid = last_m.value("id", 0);
+            if (ndate <= 0 || (ndate == off_date && nid == off_id)) break;
+            off_date = ndate;
+            off_id = nid;
+        }
+    }
+    return json();
+}
+
+static bool send_text_as(koto_ctx* ctx, const koto_api* api, long long account_id,
+                         long long chat_id, const std::string& text, std::string* out_err = nullptr) {
+    long long me_uid = api->get_me ? api->get_me(ctx) : 0;
+
+    // Для твинка в группе (chat_id < 0): сначала резолвим СОБСТВЕННЫЙ access_hash твинка
+    // через checkChatInvite (из кнопки «Перейти в группу») или постраничный getDialogs (Архив + основной),
+    // чтобы гарантированно обойти проблему Архива и чужого access_hash основы!
+    if (chat_id < 0 && me_uid > 0 && account_id != me_uid) {
+        json resolved_peer = resolve_twin_group_peer(ctx, api, account_id, chat_id);
         if (resolved_peer.is_object()) {
             static std::atomic<long long> s_rand_seq{1};
             long long rid = (static_cast<long long>(std::time(nullptr)) << 20) ^ (account_id & 0xFFFFF) ^ (s_rand_seq.fetch_add(1) * 2654435761LL);
@@ -284,11 +328,23 @@ static bool send_text_as(koto_ctx* ctx, const koto_api* api, long long account_i
             };
             auto sres = tl_invoke(ctx, api, account_id, "messages.sendMessage", sm_params);
             if (sres.value("ok", false)) return true;
-            if (out_err) *out_err += " | tl:" + sres.value("error", std::string("unknown"));
-        } else {
-            if (out_err) *out_err += " | no_dlg_peer";
+            if (out_err) *out_err = "tl_send:" + sres.value("error", std::string("unknown"));
         }
     }
+
+    // Стандартный telegram.messages.send.v1 (для основы, ЛС бота, или как fallback)
+    json req = {
+        {"chat_id", chat_id},
+        {"text", text},
+        {"no_webpage", true},
+        {"account_id", account_id}
+    };
+    std::string raw = koto::services::call(ctx, api, "telegram.messages.send.v1", req.dump());
+    auto j = json::parse(raw, nullptr, false);
+    if (j.is_object() && j.value("ok", false)) return true;
+    std::string err = j.is_object() ? j.value("error", std::string("send_fail")) : "parse_fail";
+    if (out_err) *out_err = out_err->empty() ? err : (*out_err + " | " + err);
+    bf_log(ctx, api, 2, "send_text_as fail uid=" + std::to_string(account_id) + " cid=" + std::to_string(chat_id) + " err=" + err);
     return false;
 }
 
@@ -442,9 +498,21 @@ static int parse_dollars(const std::string& text) {
     return -1;
 }
 
+static bool is_morning_message(const std::string& text) {
+    return contains_str(text, "Утро:") ||
+           contains_str(text, "Сейчас самое время обсудить") ||
+           contains_str(text, "Странно, этой ночью все остались");
+}
+
+static bool is_game_over_message(const std::string& text) {
+    return contains_str(text, "Игра окончена") || contains_str(text, "Победители:");
+}
+
 static bool is_role_message(const std::string& text) {
     return contains_str(text, "Твоя роль") || contains_str(text, "твоя роль") ||
            contains_str(text, "Мафия проводит голосование") ||
+           contains_str(text, "Мирный Житель") ||
+           contains_str(text, "Комиссар Каттани") ||
            contains_ci_ascii(text, "Your role");
 }
 
@@ -1109,6 +1177,18 @@ static void cmd_bakufarm(koto_ctx* ctx, const koto_api* api) {
                     if (is_role_message(txt)) {
                         got_role.insert(uid);
                         if (is_don_role(txt)) don_uid = uid;
+                        // Вытаскиваем инвайт-хэш из кнопки «Перейти в группу» (https://t.me/+...) для обхода Архива!
+                        auto btns = extract_buttons(m);
+                        for (const auto& b : btns) {
+                            if (!b.url.empty()) {
+                                std::string h = extract_invite_hash_from_url(b.url);
+                                if (!h.empty()) {
+                                    std::lock_guard<std::mutex> lk(g_peer_cache_mtx);
+                                    g_arena_invite_hash = h;
+                                    break;
+                                }
+                            }
+                        }
                         break;
                     }
                 }
@@ -1144,12 +1224,36 @@ static void cmd_bakufarm(koto_ctx* ctx, const koto_api* api) {
         }
         bool don_needs = accounts[don_idx].dollars < target_dollars;
 
-        // Ждём 3с после получения роли и сразу пишем /leave@Bot в чат группы!
+        // Ждём наступления утра («Утро: 1» / «Сейчас самое время обсудить» / «Странно, этой ночью...»)
+        // в чате группы — ночью бот не даёт писать /leave!
+        int pre_morning_chat_id = latest_msg_id(get_raw_history(ctx, api, main_reader_uid, chat_id, 3));
+        set_phase("Раунд #" + std::to_string(round_num) + ": Дон — " + accounts[don_idx].name + ", ждём Утро: 1...");
+        edit_progress(ctx, api, chat_id, status_msg_id);
+
+        bool morning_arrived = false;
+        for (int wt = 0; wt < 95 && !g_stop_flag.load(); ++wt) {
+            sleep_interruptible(1500);
+            auto cmsgs = get_raw_history(ctx, api, main_reader_uid, chat_id, 5);
+            for (const auto& m : cmsgs) {
+                if (!m.is_object() || m.value("id", 0) <= pre_morning_chat_id) continue;
+                std::string txt = m.value("message", std::string{});
+                if (is_morning_message(txt)) {
+                    morning_arrived = true;
+                    break;
+                }
+            }
+            if (morning_arrived) break;
+        }
+        if (g_stop_flag.load()) break;
+
+        // После «Утро: 1» ждём 3с и сразу пишем /leave@Bot в чат группы!
         sleep_interruptible(cmd_delay_ms);
         if (g_stop_flag.load()) break;
 
+        int pre_leave_chat_id = latest_msg_id(get_raw_history(ctx, api, main_reader_uid, chat_id, 2));
+
         if (don_needs && peaceful_needy == 0) {
-            set_phase("Раунд #" + std::to_string(round_num) + ": Дон (" + accounts[don_idx].name + ") фармит — выходят 2 мирных!");
+            set_phase("Раунд #" + std::to_string(round_num) + ": Утро! Дон (" + accounts[don_idx].name + ") фармит — выходят 2 мирных!");
             edit_progress(ctx, api, chat_id, status_msg_id);
             std::string lerr;
             int left_ok = 0;
@@ -1167,7 +1271,7 @@ static void cmd_bakufarm(koto_ctx* ctx, const koto_api* api) {
                 send_text_as(ctx, api, main_reader_uid, chat_id, diag);
             }
         } else {
-            set_phase("Раунд #" + std::to_string(round_num) + ": ливает Дон (" + accounts[don_idx].name + ") — мирные +10$!");
+            set_phase("Раунд #" + std::to_string(round_num) + ": Утро! Ливает Дон (" + accounts[don_idx].name + ") — мирные +10$!");
             edit_progress(ctx, api, chat_id, status_msg_id);
             std::string lerr;
             if (send_text_as(ctx, api, don_uid, chat_id, "/leave@" + bot_user, &lerr)) {
@@ -1180,6 +1284,20 @@ static void cmd_bakufarm(koto_ctx* ctx, const koto_api* api) {
                 edit_progress(ctx, api, chat_id, status_msg_id);
                 send_text_as(ctx, api, main_reader_uid, chat_id, diag);
             }
+        }
+
+        // Ждём «Игра окончена!» (до 10с), чтобы бот точно завершил раунд перед новым /game
+        for (int gt = 0; gt < 10 && !g_stop_flag.load(); ++gt) {
+            sleep_interruptible(1000);
+            auto cmsgs = get_raw_history(ctx, api, main_reader_uid, chat_id, 4);
+            bool over = false;
+            for (const auto& m : cmsgs) {
+                if (m.is_object() && m.value("id", 0) > pre_leave_chat_id && is_game_over_message(m.value("message", std::string{}))) {
+                    over = true;
+                    break;
+                }
+            }
+            if (over) break;
         }
 
         {
