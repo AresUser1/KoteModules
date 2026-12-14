@@ -34,7 +34,7 @@ namespace {
 using json = nlohmann::json;
 
 constexpr const char* MODULE_NAME    = "irisrel";
-constexpr const char* MODULE_VERSION = "1.2.1";
+constexpr const char* MODULE_VERSION = "1.2.2";
 constexpr const char* TIMER_ID       = "irrel_tick";
 
 constexpr const char* DB_KEY_TARGETS = "targets_v1";
@@ -529,7 +529,8 @@ static void notify_saved(koto_ctx* ctx, const koto_api* api, const std::string& 
 
 // ── Парсеры ответов Iris ─────────────────────────────────────────────────────
 
-// Парсит длительность (поддерживает: "через 5 дней 8 ч", "осталось 2ч 15м", "через 46 минут", "через час" и т.д.).
+// Парсит длительность (поддерживает: "через 1 мес", "через 5 дней 8 ч", "осталось 2ч 15м", "через 46 минут", "через час").
+// Строго требует ключевое слово ("через"/"осталось"/"подождите"/"ждать"), чтобы не парсить названия действий в «...» (например «секретом»)!
 static long long parse_ru_duration_sec(const std::string& text) {
     std::string low = to_lower_utf8(text);
     std::string tail;
@@ -540,7 +541,7 @@ static long long parse_ru_duration_sec(const std::string& text) {
             break;
         }
     }
-    if (tail.empty()) tail = low;
+    if (tail.empty()) return -1;
 
     // Обрезаем по "или" / переносу строки
     auto stop = tail.find('\n');
@@ -554,12 +555,18 @@ static long long parse_ru_duration_sec(const std::string& text) {
     long long pending_num = -1;
     bool found_any = false;
 
-    auto unit_mult = [](const std::string& w) -> long long {
-        if (contains_str(w, "нед")) return 604800LL;
-        if (w == "д" || contains_str(w, "дн") || contains_str(w, "ден") || contains_str(w, "сут")) return 86400LL;
-        if (w == "ч" || contains_str(w, "час")) return 3600LL;
-        if (w == "м" || contains_str(w, "мин")) return 60LL;
-        if (w == "с" || contains_str(w, "сек")) return 1LL;
+    auto sw = [](const std::string& s, const char* pref) {
+        return s.rfind(pref, 0) == 0;
+    };
+
+    auto unit_mult = [&](const std::string& w) -> long long {
+        if (w == "г" || w == "лет" || sw(w, "год")) return 31536000LL;
+        if (sw(w, "мес")) return 2592000LL;
+        if (sw(w, "нед")) return 604800LL;
+        if (w == "д" || sw(w, "дн") || sw(w, "ден") || sw(w, "сут")) return 86400LL;
+        if (w == "ч" || sw(w, "час")) return 3600LL;
+        if (w == "м" || sw(w, "мин")) return 60LL;
+        if (w == "с" || w == "сек" || sw(w, "секунд")) return 1LL;
         return 0LL;
     };
 
@@ -629,20 +636,20 @@ static std::string parse_best_free_action(const std::string& text) {
     return "";
 }
 
-// Находит минимальный таймер ожидания среди всех строк с 🕔
+// Находит минимальный таймер ожидания среди всех строк с "через"
 static long long parse_min_cooldown_sec(const std::string& text) {
     std::istringstream iss(text);
     std::string line;
     long long best = LLONG_MAX;
     while (std::getline(iss, line)) {
-        if (!contains_str(line, "🕔") && !contains_str(line, "через")) continue;
+        if (!contains_str(to_lower_utf8(line), "через")) continue;
         long long d = parse_ru_duration_sec(line);
         if (d > 0 && d < best) best = d;
     }
     return (best == LLONG_MAX) ? -1 : best;
 }
 
-// Парсит прирост HP: "выросла на 34 hp", "на 5,7k hp", "на 100k hp"
+// Парсит прирост HP: "выросла на 34 hp", "на 5,7k hp", "на 1 000 hp", "+3k hp"
 static long long parse_hp_gain(const std::string& text) {
     std::string low = to_lower_utf8(text);
     auto pos = low.find("на ");
@@ -651,9 +658,12 @@ static long long parse_hp_gain(const std::string& text) {
         while (p < low.size() && low[p] == ' ') ++p;
         if (p < low.size() && std::isdigit(static_cast<unsigned char>(low[p]))) {
             std::string num_s;
-            while (p < low.size() && (std::isdigit(static_cast<unsigned char>(low[p])) || low[p] == ',' || low[p] == '.')) {
-                num_s.push_back(low[p] == ',' ? '.' : low[p]);
-                ++p;
+            while (p < low.size()) {
+                unsigned char ch = static_cast<unsigned char>(low[p]);
+                if (std::isdigit(ch)) { num_s.push_back(low[p]); ++p; }
+                else if (low[p] == ',' || low[p] == '.') { num_s.push_back('.'); ++p; }
+                else if (low[p] == ' ' && p + 1 < low.size() && std::isdigit(static_cast<unsigned char>(low[p + 1]))) { ++p; }
+                else break;
             }
             double val = std::atof(num_s.c_str());
             if (p < low.size() && (low[p] == 'k' || (p + 1 < low.size() && static_cast<unsigned char>(low[p]) == 0xD0 && static_cast<unsigned char>(low[p + 1]) == 0xBA))) {
@@ -1025,7 +1035,7 @@ static void fsm_step(koto_ctx* ctx, const koto_api* api) {
                     next_delay_ms = 1800;
                 } else {
                     long long min_cd = parse_min_cooldown_sec(reply_txt);
-                    long long wait_s = (min_cd > 0) ? (min_cd + safety_buf) : 300;
+                    long long wait_s = (min_cd > 0) ? (min_cd + safety_buf) : 1800; // если бот не указал срок — ждём 30м, не спамим!
                     g_fsm.targets[idx].next_check_ts = now_sec() + wait_s;
                     g_fsm.targets[idx].last_status = "все на КД, ждём " + format_duration_ru(wait_s);
                     add_trace_locked("@" + std::to_string(g_fsm.targets[idx].user_id) + ": нет ✅, сон " + format_duration_ru(wait_s));
