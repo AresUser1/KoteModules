@@ -34,12 +34,12 @@ namespace {
 using json = nlohmann::json;
 
 constexpr const char* MODULE_NAME    = "irisrel";
-constexpr const char* MODULE_VERSION = "1.2.0";
+constexpr const char* MODULE_VERSION = "1.2.1";
 constexpr const char* TIMER_ID       = "irrel_tick";
 
 constexpr const char* DB_KEY_TARGETS = "targets_v1";
 constexpr const char* DB_KEY_ENABLED = "enabled";
-constexpr const char* DB_KEY_BUSY    = "global_busy_ts";
+constexpr const char* DB_KEY_AUTOSYNC = "auto_sync";
 
 constexpr const char* DEF_PRIMARY_BOT  = "iris_cm_bot";
 constexpr const char* DEF_FALLBACK_BOT = "iris_moon_bot";
@@ -77,7 +77,8 @@ struct RelFSM {
     long long active_bot_uid = 0;
     int pre_msg_id = 0;
     long long step_started_ts = 0;
-    long long global_busy_until_ts = 0;
+    bool auto_sync = false;
+    long long last_sync_ts = 0;
     std::string pending_action;
 
     // Для асинхронного .irrel add all / sync
@@ -243,8 +244,7 @@ static void save_state_locked(koto_ctx* ctx, const koto_api* api) {
     std::string dump = arr.dump();
     api->db_set(ctx, DB_KEY_TARGETS, dump.c_str());
     api->db_set(ctx, DB_KEY_ENABLED, g_fsm.enabled ? "1" : "0");
-    std::string bstr = std::to_string(g_fsm.global_busy_until_ts);
-    api->db_set(ctx, DB_KEY_BUSY, bstr.c_str());
+    api->db_set(ctx, DB_KEY_AUTOSYNC, g_fsm.auto_sync ? "1" : "0");
 }
 
 static void ensure_loaded_locked(koto_ctx* ctx, const koto_api* api) {
@@ -258,11 +258,11 @@ static void ensure_loaded_locked(koto_ctx* ctx, const koto_api* api) {
         ebuf[en] = '\0';
         g_fsm.enabled = (ebuf[0] == '1');
     }
-    char bbuf[32] = {0};
-    int bn = api->db_get(ctx, DB_KEY_BUSY, bbuf, sizeof(bbuf) - 1);
-    if (bn > 0) {
-        bbuf[bn] = '\0';
-        g_fsm.global_busy_until_ts = std::atoll(bbuf);
+    char abuf[16] = {0};
+    int an = api->db_get(ctx, DB_KEY_AUTOSYNC, abuf, sizeof(abuf) - 1);
+    if (an > 0) {
+        abuf[an] = '\0';
+        g_fsm.auto_sync = (abuf[0] == '1');
     }
 
     std::vector<char> buf(65536, 0);
@@ -795,7 +795,7 @@ static void fsm_step(koto_ctx* ctx, const koto_api* api) {
                     for (auto& t : g_fsm.targets) {
                         if (t.user_id == fp.uid) {
                             if (!fp.label.empty() && fp.label[0] != '@') t.label = fp.label;
-                            t.next_check_ts = 0;
+                            // НЕ сбрасываем next_check_ts у уже существующих — их КД сохраняется!
                             exists = true;
                             break;
                         }
@@ -827,6 +827,7 @@ static void fsm_step(koto_ctx* ctx, const koto_api* api) {
                 {
                     std::lock_guard<std::mutex> lk(g_mtx);
                     g_fsm.enabled = !g_fsm.targets.empty();
+                    g_fsm.last_sync_ts = now_sec();
                     g_fsm.phase = Phase::IDLE;
                     save_state_locked(ctx, api);
                     ncid = g_fsm.sync_notify_chat;
@@ -834,14 +835,16 @@ static void fsm_step(koto_ctx* ctx, const koto_api* api) {
                     g_fsm.sync_notify_chat = 0;
                     g_fsm.sync_notify_msg_id = 0;
                     add_trace_locked("sync done: +" + std::to_string(g_fsm.sync_added) + " (total " + std::to_string(g_fsm.targets.size()) + ")");
-                    if (g_fsm.targets.empty()) {
-                        note = "⚠️ В ответе <b>«мои отн»</b> от @" + html_escape_str(bot_user) +
-                               " не удалось найти отношения (или их нет).\nМожно добавить вручную: <code>.irrel add @id</code>";
-                    } else {
-                        note = "✅ <b>Синхронизация «мои отн» завершена!</b> (@" + html_escape_str(bot_user) + ")\n"
-                               "➕ Новых: <b>" + std::to_string(g_fsm.sync_added) + "</b> | Всего отслеживается: <b>" +
-                               std::to_string(g_fsm.targets.size()) + "</b>\n"
-                               "🚀 Авто-выполнение бесплатных (✅) действий запущено в фоне! Статус: <code>.irrel</code>";
+                    if (ncid != 0) {
+                        if (g_fsm.targets.empty()) {
+                            note = "⚠️ В ответе <b>«мои отн»</b> от @" + html_escape_str(bot_user) +
+                                   " не удалось найти отношения (или их нет).\nМожно добавить вручную: <code>.irrel add @id</code>";
+                        } else {
+                            note = "✅ <b>Синхронизация «мои отн» завершена!</b> (@" + html_escape_str(bot_user) + ")\n"
+                                   "➕ Новых: <b>" + std::to_string(g_fsm.sync_added) + "</b> | Всего отслеживается: <b>" +
+                                   std::to_string(g_fsm.targets.size()) + "</b>\n"
+                                   "🚀 Авто-выполнение бесплатных (✅) действий запущено в фоне! Статус: <code>.irrel</code>";
+                        }
                     }
                 }
                 if (ncid != 0 && !note.empty()) {
@@ -887,30 +890,40 @@ static void fsm_step(koto_ctx* ctx, const koto_api* api) {
         long long soonest = LLONG_MAX;
         {
             std::lock_guard<std::mutex> lk(g_mtx);
-            // Если сейчас уже идёт глобальное действие отношений (например «5 дней 8 ч») —
-            // НИКОГО не проверяем и не спамим боту, просто спим до его завершения!
-            if (g_fsm.global_busy_until_ts > now) {
-                long long wait_s = std::max(5LL, g_fsm.global_busy_until_ts - now);
-                next_delay_ms = wait_s * 1000LL;
-            } else {
-                for (size_t i = 0; i < g_fsm.targets.size(); ++i) {
-                    if (g_fsm.targets[i].next_check_ts <= now) {
-                        due_idx = i;
-                        break;
-                    }
-                    if (g_fsm.targets[i].next_check_ts < soonest) {
-                        soonest = g_fsm.targets[i].next_check_ts;
-                    }
+            // Ищем ближайшего партнёра, чьё время КД уже истекло (next_check_ts <= now).
+            // Пока не подошло время ближайшего — НИКОГО не дёргаем, просто спим!
+            for (size_t i = 0; i < g_fsm.targets.size(); ++i) {
+                if (g_fsm.targets[i].next_check_ts <= now) {
+                    due_idx = i;
+                    break;
                 }
-                if (due_idx != SIZE_MAX) {
+                if (g_fsm.targets[i].next_check_ts < soonest) {
+                    soonest = g_fsm.targets[i].next_check_ts;
+                }
+            }
+            if (due_idx != SIZE_MAX) {
+                // Проснулись (пришло время ближайшего)! Если включён auto_sync и с прошлого «мои отн» прошло >= 5 мин,
+                // сначала тихо проверяем «мои отн», чтобы подтянуть новые отношения (не сбрасывая КД старых!).
+                if (g_fsm.auto_sync && (now - g_fsm.last_sync_ts) >= 300) {
+                    g_fsm.sync_notify_chat = 0;
+                    g_fsm.sync_notify_msg_id = 0;
+                    g_fsm.sync_added = 0;
+                    g_fsm.sync_total_found = 0;
+                    g_fsm.sync_pages = 0;
+                    g_fsm.sync_list_msg_id = 0;
+                    g_fsm.using_fallback = false;
+                    g_fsm.last_sync_ts = now;
+                    g_fsm.phase = Phase::SYNC_SEND;
+                    next_delay_ms = 1000;
+                } else {
                     g_fsm.cur_idx = due_idx;
                     g_fsm.using_fallback = false;
                     g_fsm.phase = Phase::SEND_CHECK;
                     next_delay_ms = 1000;
-                } else {
-                    long long wait_s = std::max(5LL, soonest - now);
-                    next_delay_ms = wait_s * 1000LL;
                 }
+            } else {
+                long long wait_s = std::max(5LL, soonest - now);
+                next_delay_ms = wait_s * 1000LL;
             }
         }
     } else if (cur_phase == Phase::SEND_CHECK) {
@@ -1130,32 +1143,25 @@ static void fsm_step(koto_ctx* ctx, const koto_api* api) {
                         t.actions_done++;
                         t.last_action = act;
                         t.next_check_ts = now_sec() + wait_s;
-                        g_fsm.global_busy_until_ts = now_sec() + wait_s;
                         t.last_status = "✅ «" + act + "»" + (hp > 0 ? " (+" + std::to_string(hp) + " hp)" : "") +
-                                        ", занято на " + format_duration_ru(wait_s);
+                                        ", след. через " + format_duration_ru(wait_s);
                         add_trace_locked("✅ @" + std::to_string(t.user_id) + " «" + act + "» +" + std::to_string(hp) +
-                                         "hp -> пауза " + format_duration_ru(wait_s));
+                                         "hp -> " + format_duration_ru(wait_s));
                         saved_note = "💝 <b>IrisRel</b> (@" + bot_user + ")\n"
                                      "👤 Партнёр: <b>" + html_escape_str(t.label) + "</b> (<code>@" + std::to_string(t.user_id) + "</code>)\n"
                                      "✅ Действие: <b>" + html_escape_str(act) + "</b>" +
                                      (hp > 0 ? " (+<b>" + std::to_string(hp) + " hp</b>)" : "") + "\n"
-                                     "⏳ Все проверки на паузе на: <b>" + format_duration_ru(wait_s) + "</b>";
+                                     "⏳ Следующая проверка с ним через: <b>" + format_duration_ru(wait_s) + "</b>";
                     } else {
                         std::string short_err = reply_txt;
                         auto nl = short_err.find('\n');
                         if (nl != std::string::npos) short_err = short_err.substr(0, nl);
                         if (short_err.size() > 80) short_err = short_err.substr(0, 80) + "...";
-                        // Если бот сказал, что действие уже идёт или КД — ставим глобальную паузу (или 5 мин, если время не указано)
-                        if (dur > 0) {
-                            g_fsm.global_busy_until_ts = now_sec() + wait_s;
-                            t.next_check_ts = now_sec() + wait_s;
-                            add_trace_locked("⏳ глобал КД " + format_duration_ru(wait_s) + ": " + short_err);
-                        } else {
-                            g_fsm.global_busy_until_ts = now_sec() + 300;
-                            t.next_check_ts = now_sec() + 300;
-                            add_trace_locked("⚠️ повтор через 5м: " + short_err);
-                        }
+                        // КД ставим ТОЛЬКО этому партнёру (если время не указано — повтор через 5 минут)
+                        t.next_check_ts = now_sec() + wait_s;
                         t.last_status = short_err;
+                        add_trace_locked((dur > 0 ? "⏳ @" : "⚠️ @") + std::to_string(t.user_id) + " (" +
+                                         format_duration_ru(wait_s) + "): " + short_err);
                     }
                     save_state_locked(ctx, api);
                 }
@@ -1191,9 +1197,14 @@ static std::string build_status_html_locked(koto_ctx* ctx, const koto_api* api) 
     std::ostringstream oss;
     oss << "💝 <b>IrisRel v" << MODULE_VERSION << "</b> — авто-отношения\n";
     oss << "📌 Статус: " << (g_fsm.enabled ? "<b>🟢 Работает в фоне</b>" : "<b>🔴 Остановлен</b>") << "\n";
-    oss << "🤖 Боты: @" << html_escape_str(pbot) << " → @" << html_escape_str(fbot) << "\n";
-    if (g_fsm.global_busy_until_ts > now) {
-        oss << "⏳ <b>Активное действие:</b> пауза всех проверок на <b>" << format_duration_ru(g_fsm.global_busy_until_ts - now) << "</b>\n";
+    oss << "🤖 Боты: @" << html_escape_str(pbot) << " → @" << html_escape_str(fbot)
+        << (g_fsm.auto_sync ? " | 🔄 Авто-поиск новых: ВКЛ" : "") << "\n";
+    long long soonest = LLONG_MAX;
+    for (const auto& t : g_fsm.targets) {
+        if (t.next_check_ts < soonest) soonest = t.next_check_ts;
+    }
+    if (!g_fsm.targets.empty() && soonest > now && soonest != LLONG_MAX) {
+        oss << "⏳ Ближайшая проверка через: <b>" << format_duration_ru(soonest - now) << "</b>\n";
     }
     oss << "\n";
 
@@ -1314,18 +1325,19 @@ static void cmd_irrel(koto_ctx* ctx, const koto_api* api) {
             add_trace_locked("tracker OFF");
             reply_html = "⏹ <b>IrisRel остановлен.</b>";
         } else if (sub_low == "now" || sub_low == "check") {
-            g_fsm.global_busy_until_ts = 0;
             for (auto& t : g_fsm.targets) t.next_check_ts = 0;
+            g_fsm.last_sync_ts = 0;
             g_fsm.enabled = true;
             g_fsm.phase = Phase::IDLE;
             save_state_locked(ctx, api);
             need_arm_now = !g_fsm.targets.empty();
             add_trace_locked("force check NOW");
-            reply_html = "⚡ <b>Пауза сброшена, запущена немедленная проверка...</b>\nПосмотреть статус: <code>.irrel</code>";
+            reply_html = "⚡ <b>Запущена немедленная проверка всех отношений...</b>\nПосмотреть статус: <code>.irrel</code>";
         } else if (sub_low == "all" || sub_low == "sync") {
             long long cid = api->chat_id ? api->chat_id(ctx) : 0;
             int mid = (api->is_outgoing && api->is_outgoing(ctx) && api->msg_id) ? static_cast<int>(api->msg_id(ctx)) : 0;
             g_fsm.main_uid = api->get_me ? api->get_me(ctx) : 0;
+            g_fsm.auto_sync = true;
             g_fsm.sync_notify_chat = cid;
             g_fsm.sync_notify_msg_id = mid;
             g_fsm.sync_added = 0;
@@ -1334,8 +1346,9 @@ static void cmd_irrel(koto_ctx* ctx, const koto_api* api) {
             g_fsm.sync_list_msg_id = 0;
             g_fsm.using_fallback = false;
             g_fsm.phase = Phase::SYNC_SEND;
+            save_state_locked(ctx, api);
             need_arm_now = true;
-            reply_html = "🔄 <b>Запрашиваю «мои отн» в ЛС Iris...</b>\nВсе найденные отношения добавятся автоматически.";
+            reply_html = "🔄 <b>Запрашиваю «мои отн» в ЛС Iris...</b>\nВсе найденные отношения добавятся автоматически (КД старых сохранится).";
         } else if (sub_low == "add") {
             std::string tok1, tok2;
             iss >> tok1 >> tok2;
@@ -1344,6 +1357,7 @@ static void cmd_irrel(koto_ctx* ctx, const koto_api* api) {
                 long long cid = api->chat_id ? api->chat_id(ctx) : 0;
                 int mid = (api->is_outgoing && api->is_outgoing(ctx) && api->msg_id) ? static_cast<int>(api->msg_id(ctx)) : 0;
                 g_fsm.main_uid = api->get_me ? api->get_me(ctx) : 0;
+                g_fsm.auto_sync = true;
                 g_fsm.sync_notify_chat = cid;
                 g_fsm.sync_notify_msg_id = mid;
                 g_fsm.sync_added = 0;
@@ -1352,8 +1366,9 @@ static void cmd_irrel(koto_ctx* ctx, const koto_api* api) {
                 g_fsm.sync_list_msg_id = 0;
                 g_fsm.using_fallback = false;
                 g_fsm.phase = Phase::SYNC_SEND;
+                save_state_locked(ctx, api);
                 need_arm_now = true;
-                reply_html = "🔄 <b>Запрашиваю «мои отн» в ЛС Iris...</b>\nВсе найденные отношения добавятся автоматически.";
+                reply_html = "🔄 <b>Запрашиваю «мои отн» в ЛС Iris...</b>\nВсе найденные отношения добавятся автоматически (КД старых сохранится).";
             } else {
             // Unlock while resolving peer if needed
             g_mtx.unlock();
