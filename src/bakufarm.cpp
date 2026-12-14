@@ -48,7 +48,7 @@ namespace {
 using json = nlohmann::json;
 
 constexpr const char* MODULE_NAME    = "bakufarm";
-constexpr const char* MODULE_VERSION = "1.4.3";
+constexpr const char* MODULE_VERSION = "1.4.4";
 
 constexpr const char* BOT_BAKU_1 = "MafiaBakuBlackBot";
 constexpr const char* BOT_BAKU_2 = "MafiaBakuBlack1Bot";
@@ -387,6 +387,24 @@ static json get_chat_text_history(koto_ctx* ctx, const koto_api* api, long long 
     if (j.is_object() && j.value("ok", false) && j.contains("messages") && j["messages"].is_array()) {
         return j["messages"];
     }
+    return json::array();
+}
+
+// Лёгкое чтение ЛС бота от имени любого твинка через telegram.history.v1 (~500 байт на 5 сообщений!)
+static json get_dm_text_history(koto_ctx* ctx, const koto_api* api, long long account_id,
+                                long long bot_uid, int limit = 5, std::string* out_err = nullptr) {
+    json req = {
+        {"peer", {{"type", "user"}, {"id", bot_uid}}},
+        {"limit", limit},
+        {"include_text", true},
+        {"account_id", account_id}
+    };
+    std::string raw = koto::services::call(ctx, api, "telegram.history.v1", req.dump());
+    auto j = json::parse(raw, nullptr, false);
+    if (j.is_object() && j.value("ok", false) && j.contains("messages") && j["messages"].is_array()) {
+        return j["messages"];
+    }
+    if (out_err) *out_err = j.is_object() ? j.value("error", std::string("hist_fail")) : "parse_fail";
     return json::array();
 }
 
@@ -1122,11 +1140,11 @@ static void cmd_bakufarm(koto_ctx* ctx, const koto_api* api) {
         }
         edit_progress(ctx, api, chat_id, status_msg_id);
 
-        // Запоминаем последние msg_id ДО начала раунда (чтобы не ловить старые сообщения!)
-        int pre_chat_id = latest_msg_id(get_raw_history(ctx, api, main_reader_uid, chat_id, 5));
+        // Запоминаем последние msg_id ДО начала раунда через лёгкий telegram.history.v1 (никогда не переполняется!)
+        int pre_chat_id = latest_msg_id(get_chat_text_history(ctx, api, chat_id, 5));
         std::unordered_map<long long, int> pre_join_dm_id;
         for (size_t idx : squad) {
-            pre_join_dm_id[accounts[idx].uid] = latest_msg_id(get_raw_history(ctx, api, accounts[idx].uid, accounts[idx].bot_uid, 3));
+            pre_join_dm_id[accounts[idx].uid] = latest_msg_id(get_dm_text_history(ctx, api, accounts[idx].uid, accounts[idx].bot_uid, 3));
         }
 
         // Отправляем /game@Bot в чат
@@ -1174,7 +1192,7 @@ static void cmd_bakufarm(koto_ctx* ctx, const koto_api* api) {
         }
         if (g_stop_flag.load()) break;
 
-        // Ждём подтверждения входа («Ты присоединился к игре!») и фиксируем pre_start_dm_id
+        // Ждём подтверждения входа («Ты присоединился к игре!») через лёгкий telegram.history.v1
         std::unordered_map<long long, int> pre_start_dm_id = pre_join_dm_id;
         std::unordered_set<long long> joined;
         for (int t = 0; t < 15 && joined.size() < squad.size() && !g_stop_flag.load(); ++t) {
@@ -1182,12 +1200,14 @@ static void cmd_bakufarm(koto_ctx* ctx, const koto_api* api) {
             for (size_t idx : squad) {
                 long long uid = accounts[idx].uid;
                 if (joined.count(uid)) continue;
-                auto dm = get_raw_history(ctx, api, uid, accounts[idx].bot_uid, 3);
+                std::string jerr;
+                auto dm = get_dm_text_history(ctx, api, uid, accounts[idx].bot_uid, 5, &jerr);
+                if (!jerr.empty() && t == 1) add_trace("j_err " + accounts[idx].name + ":" + jerr);
                 for (const auto& m : dm) {
-                    if (!is_incoming_bot_msg(m)) continue;
+                    if (!m.is_object() || m.value("out", false)) continue;
                     int mid = m.value("id", 0);
                     if (mid <= pre_join_dm_id[uid]) continue;
-                    std::string txt = m.value("message", std::string{});
+                    std::string txt = m.value("text", m.value("message", std::string{}));
                     if (is_joined_message(txt)) {
                         joined.insert(uid);
                         if (mid > pre_start_dm_id[uid]) pre_start_dm_id[uid] = mid;
@@ -1216,7 +1236,7 @@ static void cmd_bakufarm(koto_ctx* ctx, const koto_api* api) {
                          "⏳ Все 4 аккаунта зашли! Админ, напишите /start@" + bot_user + " чтобы начать раунд.");
         }
 
-        // Ждём НОВЫЕ сообщения с ролями («Твоя роль - ...») строго после pre_start_dm_id!
+        // Ждём НОВЫЕ сообщения с ролями («Твоя роль - ...») через лёгкий telegram.history.v1!
         long long don_uid = 0;
         std::unordered_set<long long> got_role;
         int role_wait_sec = (admin_uid != 0) ? 25 : 90;
@@ -1226,37 +1246,49 @@ static void cmd_bakufarm(koto_ctx* ctx, const koto_api* api) {
                 long long uid = accounts[idx].uid;
                 if (got_role.count(uid)) continue;
                 std::string dm_err;
-                auto dm = get_raw_history(ctx, api, uid, accounts[idx].bot_uid, 3, &dm_err);
+                auto dm = get_dm_text_history(ctx, api, uid, accounts[idx].bot_uid, 5, &dm_err);
                 if (!dm_err.empty() && t == 2) {
                     add_trace("dm_err " + accounts[idx].name + ": " + dm_err);
                 }
                 for (const auto& m : dm) {
-                    if (!is_incoming_bot_msg(m)) continue;
+                    if (!m.is_object() || m.value("out", false)) continue;
                     int mid = m.value("id", 0);
                     if (mid <= pre_start_dm_id[uid]) continue;
-                    std::string txt = m.value("message", std::string{});
+                    std::string txt = m.value("text", m.value("message", std::string{}));
                     if (is_role_message(txt)) {
                         got_role.insert(uid);
                         bool is_d = is_don_role(txt);
                         if (is_d) don_uid = uid;
                         add_trace("role " + accounts[idx].name + " don=" + std::to_string(is_d) + " mid=" + std::to_string(mid));
-                        // Вытаскиваем инвайт-хэш из кнопки «Перейти в группу» (https://t.me/+...) для обхода Архива!
-                        auto btns = extract_buttons(m);
-                        for (const auto& b : btns) {
-                            if (!b.url.empty()) {
-                                std::string h = extract_invite_hash_from_url(b.url);
-                                if (!h.empty()) {
-                                    std::lock_guard<std::mutex> lk(g_peer_cache_mtx);
-                                    g_arena_invite_hash = h;
-                                    break;
-                                }
-                            }
-                        }
                         break;
                     }
                 }
             }
             if (don_uid != 0 || got_role.size() >= squad.size()) break;
+        }
+
+        // Если нашли Дона — разово вытаскиваем инвайт-хэш из кнопки «Перейти в группу» (для обхода Архива!)
+        if (don_uid != 0 && !g_stop_flag.load()) {
+            long long don_bot_uid = 0;
+            for (size_t idx : squad) {
+                if (accounts[idx].uid == don_uid) { don_bot_uid = accounts[idx].bot_uid; break; }
+            }
+            if (don_bot_uid > 0) {
+                auto raw_dm = get_raw_history(ctx, api, don_uid, don_bot_uid, 2);
+                for (const auto& m : raw_dm) {
+                    auto btns = extract_buttons(m);
+                    for (const auto& b : btns) {
+                        if (!b.url.empty()) {
+                            std::string h = extract_invite_hash_from_url(b.url);
+                            if (!h.empty()) {
+                                std::lock_guard<std::mutex> lk(g_peer_cache_mtx);
+                                g_arena_invite_hash = h;
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         if (g_stop_flag.load()) break;
@@ -1290,7 +1322,7 @@ static void cmd_bakufarm(koto_ctx* ctx, const koto_api* api) {
         // Ждём наступления утра («Утро: 1» / «Сейчас самое время обсудить» / «Странно, этой ночью...»)
         // ИЛИ «Голосование завершено» в ЛС Дона, но не дольше 68с (ночь в Баку длится ровно 60с!)
         int pre_morning_chat_id = latest_msg_id(get_chat_text_history(ctx, api, chat_id, 5));
-        int pre_morning_don_dm = latest_msg_id(get_raw_history(ctx, api, don_uid, accounts[don_idx].bot_uid, 2));
+        int pre_morning_don_dm = latest_msg_id(get_dm_text_history(ctx, api, don_uid, accounts[don_idx].bot_uid, 3));
         add_trace("wait morning: don=" + accounts[don_idx].name + " pre_c=" + std::to_string(pre_morning_chat_id) + " pre_d=" + std::to_string(pre_morning_don_dm));
         set_phase("Раунд #" + std::to_string(round_num) + ": Дон — " + accounts[don_idx].name + ", ждём Утро: 1 (~60с)...");
         edit_progress(ctx, api, chat_id, status_msg_id);
@@ -1316,10 +1348,10 @@ static void cmd_bakufarm(koto_ctx* ctx, const koto_api* api) {
             if (morning_arrived) break;
 
             // 2. Дублирующий триггер: «Голосование завершено» в ЛС Дона приходит в ту же секунду, что и Утро: 1!
-            auto dmsgs = get_raw_history(ctx, api, don_uid, accounts[don_idx].bot_uid, 2);
+            auto dmsgs = get_dm_text_history(ctx, api, don_uid, accounts[don_idx].bot_uid, 3);
             for (const auto& m : dmsgs) {
-                if (!is_incoming_bot_msg(m) || m.value("id", 0) <= pre_morning_don_dm) continue;
-                std::string txt = m.value("message", std::string{});
+                if (!m.is_object() || m.value("out", false) || m.value("id", 0) <= pre_morning_don_dm) continue;
+                std::string txt = m.value("text", m.value("message", std::string{}));
                 if (contains_str(txt, "Голосование завершено") || contains_str(txt, "линчевал")) {
                     morning_arrived = true;
                     morning_src = "don_dm mid=" + std::to_string(m.value("id", 0));
