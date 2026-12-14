@@ -48,7 +48,7 @@ namespace {
 using json = nlohmann::json;
 
 constexpr const char* MODULE_NAME    = "bakufarm";
-constexpr const char* MODULE_VERSION = "1.4.0";
+constexpr const char* MODULE_VERSION = "1.4.1";
 
 constexpr const char* BOT_BAKU_1 = "MafiaBakuBlackBot";
 constexpr const char* BOT_BAKU_2 = "MafiaBakuBlack1Bot";
@@ -346,6 +346,29 @@ static bool send_text_as(koto_ctx* ctx, const koto_api* api, long long account_i
     if (out_err) *out_err = out_err->empty() ? err : (*out_err + " | " + err);
     bf_log(ctx, api, 2, "send_text_as fail uid=" + std::to_string(account_id) + " cid=" + std::to_string(chat_id) + " err=" + err);
     return false;
+}
+
+// Лёгкое чтение истории чата через telegram.history.v1 (только id + text, без тяжёлых GIF/кнопок!)
+static json get_chat_text_history(koto_ctx* ctx, const koto_api* api, long long chat_id, int limit = 10) {
+    json peer_obj;
+    if (chat_id <= -1000000000000LL) {
+        peer_obj = {{"type", "channel"}, {"id", -chat_id - 1000000000000LL}};
+    } else if (chat_id < 0) {
+        peer_obj = {{"type", "chat"}, {"id", -chat_id}};
+    } else {
+        peer_obj = {{"type", "user"}, {"id", chat_id}};
+    }
+    json req = {
+        {"peer", peer_obj},
+        {"limit", limit},
+        {"include_text", true}
+    };
+    std::string raw = koto::services::call(ctx, api, "telegram.history.v1", req.dump());
+    auto j = json::parse(raw, nullptr, false);
+    if (j.is_object() && j.value("ok", false) && j.contains("messages") && j["messages"].is_array()) {
+        return j["messages"];
+    }
+    return json::array();
 }
 
 static json get_raw_history(koto_ctx* ctx, const koto_api* api, long long account_id,
@@ -1225,18 +1248,18 @@ static void cmd_bakufarm(koto_ctx* ctx, const koto_api* api) {
         bool don_needs = accounts[don_idx].dollars < target_dollars;
 
         // Ждём наступления утра («Утро: 1» / «Сейчас самое время обсудить» / «Странно, этой ночью...»)
-        // в чате группы — ночью бот не даёт писать /leave!
-        int pre_morning_chat_id = latest_msg_id(get_raw_history(ctx, api, main_reader_uid, chat_id, 3));
+        // в чате группы через лёгкий telegram.history.v1 (не переполняется на GIF-ах ночи!)
+        int pre_morning_chat_id = latest_msg_id(get_chat_text_history(ctx, api, chat_id, 5));
         set_phase("Раунд #" + std::to_string(round_num) + ": Дон — " + accounts[don_idx].name + ", ждём Утро: 1...");
         edit_progress(ctx, api, chat_id, status_msg_id);
 
         bool morning_arrived = false;
-        for (int wt = 0; wt < 95 && !g_stop_flag.load(); ++wt) {
+        for (int wt = 0; wt < 90 && !g_stop_flag.load(); ++wt) {
             sleep_interruptible(1500);
-            auto cmsgs = get_raw_history(ctx, api, main_reader_uid, chat_id, 5);
+            auto cmsgs = get_chat_text_history(ctx, api, chat_id, 10);
             for (const auto& m : cmsgs) {
                 if (!m.is_object() || m.value("id", 0) <= pre_morning_chat_id) continue;
-                std::string txt = m.value("message", std::string{});
+                std::string txt = m.value("text", m.value("message", std::string{}));
                 if (is_morning_message(txt)) {
                     morning_arrived = true;
                     break;
@@ -1250,7 +1273,7 @@ static void cmd_bakufarm(koto_ctx* ctx, const koto_api* api) {
         sleep_interruptible(cmd_delay_ms);
         if (g_stop_flag.load()) break;
 
-        int pre_leave_chat_id = latest_msg_id(get_raw_history(ctx, api, main_reader_uid, chat_id, 2));
+        int pre_leave_chat_id = latest_msg_id(get_chat_text_history(ctx, api, chat_id, 3));
 
         if (don_needs && peaceful_needy == 0) {
             set_phase("Раунд #" + std::to_string(round_num) + ": Утро! Дон (" + accounts[don_idx].name + ") фармит — выходят 2 мирных!");
@@ -1286,13 +1309,14 @@ static void cmd_bakufarm(koto_ctx* ctx, const koto_api* api) {
             }
         }
 
-        // Ждём «Игра окончена!» (до 10с), чтобы бот точно завершил раунд перед новым /game
+        // Ждём «Игра окончена!» (до 10с) через лёгкий telegram.history.v1
         for (int gt = 0; gt < 10 && !g_stop_flag.load(); ++gt) {
             sleep_interruptible(1000);
-            auto cmsgs = get_raw_history(ctx, api, main_reader_uid, chat_id, 4);
+            auto cmsgs = get_chat_text_history(ctx, api, chat_id, 8);
             bool over = false;
             for (const auto& m : cmsgs) {
-                if (m.is_object() && m.value("id", 0) > pre_leave_chat_id && is_game_over_message(m.value("message", std::string{}))) {
+                if (m.is_object() && m.value("id", 0) > pre_leave_chat_id &&
+                    is_game_over_message(m.value("text", m.value("message", std::string{})))) {
                     over = true;
                     break;
                 }
