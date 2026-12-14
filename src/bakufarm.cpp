@@ -48,7 +48,7 @@ namespace {
 using json = nlohmann::json;
 
 constexpr const char* MODULE_NAME    = "bakufarm";
-constexpr const char* MODULE_VERSION = "1.4.1";
+constexpr const char* MODULE_VERSION = "1.4.2";
 
 constexpr const char* BOT_BAKU_1 = "MafiaBakuBlackBot";
 constexpr const char* BOT_BAKU_2 = "MafiaBakuBlack1Bot";
@@ -348,18 +348,10 @@ static bool send_text_as(koto_ctx* ctx, const koto_api* api, long long account_i
     return false;
 }
 
-// Лёгкое чтение истории чата через telegram.history.v1 (только id + text, без тяжёлых GIF/кнопок!)
-static json get_chat_text_history(koto_ctx* ctx, const koto_api* api, long long chat_id, int limit = 10) {
-    json peer_obj;
-    if (chat_id <= -1000000000000LL) {
-        peer_obj = {{"type", "channel"}, {"id", -chat_id - 1000000000000LL}};
-    } else if (chat_id < 0) {
-        peer_obj = {{"type", "chat"}, {"id", -chat_id}};
-    } else {
-        peer_obj = {{"type", "user"}, {"id", chat_id}};
-    }
+// Лёгкое чтение истории текущего чата через telegram.history.v1 (peer:{} = current chat, только id + text!)
+static json get_chat_text_history(koto_ctx* ctx, const koto_api* api, long long /*chat_id*/, int limit = 10) {
     json req = {
-        {"peer", peer_obj},
+        {"peer", json::object()},
         {"limit", limit},
         {"include_text", true}
     };
@@ -1248,19 +1240,34 @@ static void cmd_bakufarm(koto_ctx* ctx, const koto_api* api) {
         bool don_needs = accounts[don_idx].dollars < target_dollars;
 
         // Ждём наступления утра («Утро: 1» / «Сейчас самое время обсудить» / «Странно, этой ночью...»)
-        // в чате группы через лёгкий telegram.history.v1 (не переполняется на GIF-ах ночи!)
+        // ИЛИ «Голосование завершено» в ЛС Дона, но не дольше 68с (ночь в Баку длится ровно 60с!)
         int pre_morning_chat_id = latest_msg_id(get_chat_text_history(ctx, api, chat_id, 5));
-        set_phase("Раунд #" + std::to_string(round_num) + ": Дон — " + accounts[don_idx].name + ", ждём Утро: 1...");
+        int pre_morning_don_dm = latest_msg_id(get_raw_history(ctx, api, don_uid, accounts[don_idx].bot_uid, 2));
+        set_phase("Раунд #" + std::to_string(round_num) + ": Дон — " + accounts[don_idx].name + ", ждём Утро: 1 (~60с)...");
         edit_progress(ctx, api, chat_id, status_msg_id);
 
         bool morning_arrived = false;
-        for (int wt = 0; wt < 90 && !g_stop_flag.load(); ++wt) {
-            sleep_interruptible(1500);
+        long long wait_start_ts = static_cast<long long>(std::time(nullptr));
+        while (!g_stop_flag.load() && (static_cast<long long>(std::time(nullptr)) - wait_start_ts) < 68) {
+            sleep_interruptible(2000);
+            // 1. Проверяем чат группы (лёгкий telegram.history.v1)
             auto cmsgs = get_chat_text_history(ctx, api, chat_id, 10);
             for (const auto& m : cmsgs) {
                 if (!m.is_object() || m.value("id", 0) <= pre_morning_chat_id) continue;
                 std::string txt = m.value("text", m.value("message", std::string{}));
                 if (is_morning_message(txt)) {
+                    morning_arrived = true;
+                    break;
+                }
+            }
+            if (morning_arrived) break;
+
+            // 2. Дублирующий триггер: «Голосование завершено» в ЛС Дона приходит в ту же секунду, что и Утро: 1!
+            auto dmsgs = get_raw_history(ctx, api, don_uid, accounts[don_idx].bot_uid, 2);
+            for (const auto& m : dmsgs) {
+                if (!is_incoming_bot_msg(m) || m.value("id", 0) <= pre_morning_don_dm) continue;
+                std::string txt = m.value("message", std::string{});
+                if (contains_str(txt, "Голосование завершено") || contains_str(txt, "линчевал")) {
                     morning_arrived = true;
                     break;
                 }
