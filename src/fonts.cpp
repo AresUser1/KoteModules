@@ -27,7 +27,7 @@
 namespace {
 
 constexpr const char* MODULE_NAME    = "fonts";
-constexpr const char* MODULE_VERSION = "1.2.1";
+constexpr const char* MODULE_VERSION = "1.2.2";
 constexpr size_t FONTS_PER_PAGE      = 10;
 
 struct SavedEntity {
@@ -628,7 +628,7 @@ static std::vector<SavedEntity> read_msg_entities(koto_ctx* ctx, const koto_api*
     for (int i = 0; i < n; ++i) {
         int type = 0, off = 0, len = 0;
         long long docid = 0;
-        char url[512] = {0};
+        char url[1024] = {0};
         if (!api->msg_entity(ctx, i, &type, &off, &len, &docid, url, sizeof(url))) continue;
         if (type == KOTO_ENT_NONE || len <= 0) continue;
         ents.push_back(SavedEntity{type, off, len, docid, url});
@@ -643,7 +643,7 @@ static std::vector<SavedEntity> read_reply_entities(koto_ctx* ctx, const koto_ap
     for (int i = 0; i < n; ++i) {
         int type = 0, off = 0, len = 0;
         long long docid = 0;
-        char url[512] = {0};
+        char url[1024] = {0};
         if (!api->reply_entity(ctx, i, &type, &off, &len, &docid, url, sizeof(url))) continue;
         if (type == KOTO_ENT_NONE || len <= 0) continue;
         ents.push_back(SavedEntity{type, off, len, docid, url});
@@ -1102,16 +1102,18 @@ static int on_watch(koto_ctx* ctx, const koto_api* api) {
     std::string style = get_autofont(ctx, api);
     if (style.empty()) return 0;
 
-    // Не трогаем пересланные сообщения, сообщения от инлайн-ботов и сервисные сообщения:
-    // Telegram запрещает их редактировать, из-за чего раньше шёл фоллбэк-дубль в чат.
+    // Не трогаем пересланные сообщения, сообщения от инлайн-ботов, сервисные и уже отредактированные сообщения:
+    // Telegram запрещает редактировать пересланные, из-за чего раньше c_edit делал фоллбэк-дубль в чат.
     if (api->host_call_json) {
-        char buf[4096];
-        int n = api->host_call_json(ctx, "koto.msg_meta.v1", "{}", buf, sizeof(buf));
+        std::vector<char> buf(32768, 0);
+        int n = api->host_call_json(ctx, "koto.msg_meta.v1", "{}", buf.data(), static_cast<int>(buf.size()) - 1);
         if (n > 0) {
-            std::string meta(buf, static_cast<size_t>(std::min<int>(n, sizeof(buf) - 1)));
+            std::string meta(buf.data(), static_cast<size_t>(std::min<int>(n, static_cast<int>(buf.size()) - 1)));
             if (meta.find("\"fwd_from\"") != std::string::npos ||
                 meta.find("\"via_bot_id\"") != std::string::npos ||
-                meta.find("\"is_service\":true") != std::string::npos) {
+                meta.find("\"is_service\":true") != std::string::npos ||
+                meta.find("\"is_edit\":true") != std::string::npos ||
+                meta.find("\"has_rich_message\":true") != std::string::npos) {
                 return 0;
             }
         }
