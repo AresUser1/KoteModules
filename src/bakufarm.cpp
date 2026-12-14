@@ -48,7 +48,7 @@ namespace {
 using json = nlohmann::json;
 
 constexpr const char* MODULE_NAME    = "bakufarm";
-constexpr const char* MODULE_VERSION = "1.4.4";
+constexpr const char* MODULE_VERSION = "1.5.0";
 
 constexpr const char* BOT_BAKU_1 = "MafiaBakuBlackBot";
 constexpr const char* BOT_BAKU_2 = "MafiaBakuBlack1Bot";
@@ -684,7 +684,7 @@ static std::string build_status_text(const FarmState& st) {
         } else {
             oss << "⚠️ ";
         }
-        oss << a.name;
+        oss << html_escape_str(a.name);
         if (a.is_main) oss << " [основа]";
         if (a.is_admin) oss << " 👑";
         oss << " — ";
@@ -1237,11 +1237,21 @@ static void cmd_bakufarm(koto_ctx* ctx, const koto_api* api) {
         }
 
         // Ждём НОВЫЕ сообщения с ролями («Твоя роль - ...») через лёгкий telegram.history.v1!
+        // Ждём до 75с (на случай если /start@Bot не сработал и бот авто-стартанёт через 60с).
+        // Если через 6с ролей нет и есть админ — пробуем также просто /start без @Bot!
         long long don_uid = 0;
         std::unordered_set<long long> got_role;
-        int role_wait_sec = (admin_uid != 0) ? 25 : 90;
+        int role_wait_sec = 75;
+        bool tried_plain_start = false;
         for (int t = 0; t < role_wait_sec && !g_stop_flag.load(); ++t) {
             sleep_interruptible(1000);
+            if (t == 6 && got_role.empty() && admin_uid != 0 && !tried_plain_start) {
+                tried_plain_start = true;
+                std::string serr2;
+                bool sok2 = send_text_as(ctx, api, admin_uid, chat_id, "/start", &serr2);
+                add_trace("R" + std::to_string(round_num) + " /start(plain) ok=" + std::to_string(sok2));
+                edit_progress(ctx, api, chat_id, status_msg_id);
+            }
             for (size_t idx : squad) {
                 long long uid = accounts[idx].uid;
                 if (got_role.count(uid)) continue;
@@ -1249,6 +1259,20 @@ static void cmd_bakufarm(koto_ctx* ctx, const koto_api* api) {
                 auto dm = get_dm_text_history(ctx, api, uid, accounts[idx].bot_uid, 5, &dm_err);
                 if (!dm_err.empty() && t == 2) {
                     add_trace("dm_err " + accounts[idx].name + ": " + dm_err);
+                }
+                if (t == 10 && idx == squad[0]) {
+                    int lm = latest_msg_id(dm);
+                    std::string sample;
+                    for (const auto& m : dm) {
+                        if (m.is_object() && m.value("id", 0) == lm) {
+                            sample = m.value("text", "");
+                            if (sample.size() > 30) sample = sample.substr(0, 30);
+                            break;
+                        }
+                    }
+                    add_trace("peek " + accounts[idx].name + " pre=" + std::to_string(pre_start_dm_id[uid]) +
+                              " lm=" + std::to_string(lm) + " [" + sample + "]");
+                    edit_progress(ctx, api, chat_id, status_msg_id);
                 }
                 for (const auto& m : dm) {
                     if (!m.is_object() || m.value("out", false)) continue;
