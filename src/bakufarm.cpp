@@ -33,7 +33,7 @@ namespace {
 using json = nlohmann::json;
 
 constexpr const char* MODULE_NAME    = "bakufarm";
-constexpr const char* MODULE_VERSION = "2.0.1";
+constexpr const char* MODULE_VERSION = "2.0.2";
 constexpr const char* TIMER_ID       = "bf_tick";
 
 constexpr const char* BOT_BAKU_1     = "MafiaBakuBlackBot";
@@ -54,6 +54,7 @@ enum class Phase {
     ROUND_WAIT_ROLES,
     ROUND_WAIT_MORNING,
     ROUND_LEAVE,
+    ROUND_LEAVE_2,
     ROUND_WAIT_OVER
 };
 
@@ -113,6 +114,8 @@ struct FarmFSM {
     int pre_morning_chat_id = 0;
     int pre_morning_don_dm = 0;
     int pre_leave_chat_id = 0;
+    long long second_leave_uid = 0;
+    bool final_recheck_done = false;
     long long step_started_ts = 0;
     int step_ticks = 0;
 };
@@ -937,11 +940,27 @@ static void fsm_step(koto_ctx* ctx, const koto_api* api) {
                 else helpers.push_back(i);
             }
             if (needy.empty()) {
-                g_fsm.running = false;
-                g_fsm.phase = Phase::IDLE;
-                g_fsm.status_line = "Все аккаунты достигли цели! 🎉";
-                keep_running = false;
+                if (g_fsm.rounds_done > 0 && !g_fsm.final_recheck_done) {
+                    // Перепроверяем реальные балансы через /profile перед финишем!
+                    g_fsm.final_recheck_done = true;
+                    g_fsm.prep_pass = 0;
+                    for (auto& a : g_fsm.accounts) {
+                        if (a.in_chat && a.bot_uid > 0) a.bot_ready = false;
+                    }
+                    g_fsm.phase = Phase::PREP_PROF_SEND;
+                    g_fsm.status_line = "Сверка реальных балансов (/profile)...";
+                    add_trace_locked("recheck real /profile balances");
+                    next_delay_ms = 1500;
+                    // Выходим из ROUND_GAME без запуска /game
+                    squad.clear();
+                } else {
+                    g_fsm.running = false;
+                    g_fsm.phase = Phase::IDLE;
+                    g_fsm.status_line = "Все аккаунты достигли цели! 🎉";
+                    keep_running = false;
+                }
             } else {
+                g_fsm.final_recheck_done = false;
                 std::sort(needy.begin(), needy.end(), [&](size_t a, size_t b) {
                     return g_fsm.accounts[a].dollars < g_fsm.accounts[b].dollars;
                 });
@@ -971,7 +990,7 @@ static void fsm_step(koto_ctx* ctx, const koto_api* api) {
                 }
             }
         }
-        if (keep_running) {
+        if (keep_running && !squad.empty()) {
             int pre_cid = latest_msg_id(get_chat_text_history(ctx, api, chat_id, 5));
             std::unordered_map<long long, int> pre_dm;
             for (size_t idx : squad) {
@@ -1286,16 +1305,28 @@ static void fsm_step(koto_ctx* ctx, const koto_api* api) {
 
         if (don_needs && peaceful_needy == 0) {
             std::string lerr;
-            int ok_cnt = 0;
-            size_t need_leave = std::min<size_t>(2, peaceful.size());
-            for (size_t pi = 0; pi < need_leave; ++pi) {
-                long long puid = 0;
-                { std::lock_guard<std::mutex> lk(g_mtx); puid = g_fsm.accounts[peaceful[pi]].uid; }
-                if (send_text_as(ctx, api, puid, main_uid, chat_id, "/leave@" + bot_user, &lerr)) ok_cnt++;
+            long long p1_uid = 0, p2_uid = 0;
+            {
+                std::lock_guard<std::mutex> lk(g_mtx);
+                if (peaceful.size() >= 1) p1_uid = g_fsm.accounts[peaceful[0]].uid;
+                if (peaceful.size() >= 2) p2_uid = g_fsm.accounts[peaceful[1]].uid;
             }
+            bool ok1 = (p1_uid != 0) && send_text_as(ctx, api, p1_uid, main_uid, chat_id, "/leave@" + bot_user, &lerr);
             std::lock_guard<std::mutex> lk(g_mtx);
-            add_trace_locked("leave peaceful=" + std::to_string(ok_cnt) + "/2" + (lerr.empty() ? "" : " " + lerr));
-            if (ok_cnt >= 2) g_fsm.accounts[don_idx].dollars += 10;
+            add_trace_locked("leave peaceful#1 ok=" + std::to_string(ok1) + (lerr.empty() ? "" : " " + lerr));
+            g_fsm.pre_leave_chat_id = pre_leave;
+            g_fsm.second_leave_uid = p2_uid;
+            if (p2_uid != 0) {
+                // Второй мирный шлёт /leave через 3.5с, чтобы бот не отклонил по кд 3с!
+                g_fsm.phase = Phase::ROUND_LEAVE_2;
+                g_fsm.status_line = "Раунд #" + std::to_string(rnum) + ": ждём 3.5с для второго /leave...";
+                next_delay_ms = g_fsm.cmd_delay_ms;
+            } else {
+                g_fsm.step_started_ts = now_sec();
+                g_fsm.phase = Phase::ROUND_WAIT_OVER;
+                g_fsm.status_line = "Раунд #" + std::to_string(rnum) + ": ждём «Игра окончена!»...";
+                next_delay_ms = 2000;
+            }
         } else {
             std::string lerr;
             bool lok = send_text_as(ctx, api, don_uid, main_uid, chat_id, "/leave@" + bot_user, &lerr);
@@ -1304,11 +1335,30 @@ static void fsm_step(koto_ctx* ctx, const koto_api* api) {
             if (lok) {
                 for (size_t pidx : peaceful) g_fsm.accounts[pidx].dollars += 10;
             }
+            g_fsm.pre_leave_chat_id = pre_leave;
+            g_fsm.step_started_ts = now_sec();
+            g_fsm.phase = Phase::ROUND_WAIT_OVER;
+            g_fsm.status_line = "Раунд #" + std::to_string(rnum) + ": ждём «Игра окончена!»...";
+            next_delay_ms = 2000;
         }
-
+    } else if (cur_phase == Phase::ROUND_LEAVE_2) {
+        long long chat_id = 0, main_uid = 0, p2_uid = 0;
+        size_t don_idx = 0;
+        std::string bot_user;
+        int rnum = 0;
         {
             std::lock_guard<std::mutex> lk(g_mtx);
-            g_fsm.pre_leave_chat_id = pre_leave;
+            chat_id = g_fsm.chat_id; main_uid = g_fsm.main_uid;
+            p2_uid = g_fsm.second_leave_uid; don_idx = g_fsm.don_idx;
+            bot_user = g_fsm.bot_username; rnum = g_fsm.round_num;
+        }
+        std::string lerr;
+        bool ok2 = (p2_uid != 0) && send_text_as(ctx, api, p2_uid, main_uid, chat_id, "/leave@" + bot_user, &lerr);
+        {
+            std::lock_guard<std::mutex> lk(g_mtx);
+            add_trace_locked("leave peaceful#2 ok=" + std::to_string(ok2) + (lerr.empty() ? "" : " " + lerr));
+            if (ok2) g_fsm.accounts[don_idx].dollars += 10;
+            g_fsm.second_leave_uid = 0;
             g_fsm.step_started_ts = now_sec();
             g_fsm.phase = Phase::ROUND_WAIT_OVER;
             g_fsm.status_line = "Раунд #" + std::to_string(rnum) + ": ждём «Игра окончена!»...";
@@ -1329,7 +1379,7 @@ static void fsm_step(koto_ctx* ctx, const koto_api* api) {
                 over = true; break;
             }
         }
-        if (over || (now_sec() - started_ts) >= 10) {
+        if (over || (now_sec() - started_ts) >= 25) {
             std::lock_guard<std::mutex> lk(g_mtx);
             g_fsm.rounds_done++;
             add_trace_locked("R" + std::to_string(g_fsm.round_num) + " done! (over=" + std::to_string(over) + ")");
