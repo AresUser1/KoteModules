@@ -5476,7 +5476,7 @@
       "display_name": "Информация и анализ (WhoIs)",
       "author": "Kote",
       "description": "[ru] Подробная информация о пользователях (профиль, ID, bio, dc, premium) и глубокий анализ чатов (участники, админы, боты). [en] Detailed user profile inspector, avatar history, and DC.",
-      "version": "1.2.1",
+      "version": "1.2.2",
       "kind": "so",
       "abi": "arm64-v8a, armeabi-v7a",
       "commands": [
@@ -5496,28 +5496,28 @@
           "usage": "[chat_id|@username]"
         }
       ],
-      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@8276d67/dist/android-arm64-v8a/whois.so",
+      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@833c683/dist/android-arm64-v8a/whois.so",
       "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/whois.cpp",
       "license": "MIT",
       "min_host_version": 26,
-      "size": 763872,
-      "sha256": "3f6c2b201189a1915a5b119fdefcb9c17bfcaed77f5c219574db54e7d901eff9",
-      "size_arm64": 763872,
-      "sha256_arm64": "3f6c2b201189a1915a5b119fdefcb9c17bfcaed77f5c219574db54e7d901eff9",
-      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@8276d67/dist/android-arm64-v8a/whois.so",
-      "size_arm32": 370776,
-      "sha256_arm32": "09fcd45b8023d4d60cbd713c289aef771f74a34a5f099e74d045f7b2f01bdb0d",
-      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/whois.so",
+      "size": 763856,
+      "sha256": "bcd71414bf11511b47a10d50a89ad56e16f9f6d86b0f208f14c783a1b51baa44",
+      "size_arm64": 763856,
+      "sha256_arm64": "bcd71414bf11511b47a10d50a89ad56e16f9f6d86b0f208f14c783a1b51baa44",
+      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@833c683/dist/android-arm64-v8a/whois.so",
+      "size_arm32": 576036,
+      "sha256_arm32": "173c457cd9e9845aeb756e65968bd7b633d66dbf17379e4c8ce83e96d031c916",
+      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@833c683/dist/android-armeabi-v7a/whois.so",
       "architectures": {
         "arm64-v8a": {
-          "sha256": "3f6c2b201189a1915a5b119fdefcb9c17bfcaed77f5c219574db54e7d901eff9",
-          "size": 763872,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@8276d67/dist/android-arm64-v8a/whois.so"
+          "sha256": "bcd71414bf11511b47a10d50a89ad56e16f9f6d86b0f208f14c783a1b51baa44",
+          "size": 763856,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@833c683/dist/android-arm64-v8a/whois.so"
         },
         "armeabi-v7a": {
-          "sha256": "09fcd45b8023d4d60cbd713c289aef771f74a34a5f099e74d045f7b2f01bdb0d",
-          "size": 370776,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/whois.so"
+          "sha256": "173c457cd9e9845aeb756e65968bd7b633d66dbf17379e4c8ce83e96d031c916",
+          "size": 576036,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@833c683/dist/android-armeabi-v7a/whois.so"
         }
       },
       "verified": true
