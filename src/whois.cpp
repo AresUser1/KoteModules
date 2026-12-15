@@ -256,7 +256,9 @@ static void cmd_whois(koto_ctx* ctx, const koto_api* api) {
     if (!username.empty()) {
         profile_link = "https://t.me/" + username;
     } else {
-        profile_link = "tg://user?id=" + std::to_string(target_uid);
+        // Используем https://t.me/@id<uid> вместо tg://user?id=<uid>,
+        // чтобы при отсутствии access_hash в кэше (например в Избранном) Telegram не возвращал CHANNEL_INVALID
+        profile_link = "https://t.me/@id" + std::to_string(target_uid);
     }
     api->c_url(ctx, en ? "Open profile" : "Открыть профиль", profile_link.c_str());
 
@@ -483,7 +485,7 @@ const koto_module MODULE = {
     KOTO_MODULE_ABI,
     "whois",
     "[ru] Подробная информация о пользователях и глубокий анализ чатов (C++ ABI 3). [en] Detailed user info and deep chat analysis (C++ ABI 3).",
-    "1.2.1",
+    "1.2.2",
     26,
     0,
     COMMANDS,
