@@ -25,7 +25,7 @@
 #include <mutex>
 
 static const char* MODULE_NAME = "mafia_multitool";
-static const char* MODULE_VERSION = "1.4.5";
+static const char* MODULE_VERSION = "1.4.6";
 
 static const char* COMBAT_BOT = "CombatMafiaSOBot";
 static const char* TRUE_BOT   = "TrueMafiaBlackBot";
@@ -352,14 +352,26 @@ static bool is_same_player(const std::string& name1, const std::string& name2) {
     auto t1 = extract_core_tokens(name1);
     auto t2 = extract_core_tokens(name2);
     if (t1.empty() || t2.empty()) return false;
-    for (const auto& w1 : t1) {
-        for (const auto& w2 : t2) {
-            if (w1 == w2) return true;
-            if (w1.size() >= 4 && w2.find(w1) != std::string::npos) return true;
-            if (w2.size() >= 4 && w1.find(w2) != std::string::npos) return true;
+
+    auto token_matches = [](const std::string& a, const std::string& b) -> bool {
+        if (a == b) return true;
+        if (a.size() >= 4 && b.find(a) != std::string::npos) return true;
+        if (b.size() >= 4 && a.find(b) != std::string::npos) return true;
+        return false;
+    };
+
+    // Все токены более короткого имени должны найти совпадение в более длинном!
+    // Иначе два соклановца «❄️ AT | Kitty 🥶» и «❄️ AT | Запятанка 🥶» совпадут по клантегу «at»!
+    const auto& shorter = (t1.size() <= t2.size()) ? t1 : t2;
+    const auto& longer  = (t1.size() <= t2.size()) ? t2 : t1;
+    for (const auto& ws : shorter) {
+        bool found = false;
+        for (const auto& wl : longer) {
+            if (token_matches(ws, wl)) { found = true; break; }
         }
+        if (!found) return false;
     }
-    return false;
+    return true;
 }
 
 static std::string normalize_nick(std::string nick) {
@@ -1414,7 +1426,7 @@ static void cmd_mbvesh(koto_ctx* ctx, const koto_api* api) {
     std::string target_uid_str = (target_uid > 0) ? std::to_string(target_uid) : "";
 
     api->c_reset(ctx);
-    api->c_text(ctx, ("🗳 [MultiTool v1.3.11] Baku: голос за " + target_raw + " (" + std::to_string(accounts.size()) + " акк.)...").c_str());
+    api->c_text(ctx, ("🗳 [MultiTool v1.4.6] Baku: голос за " + target_raw + " (" + std::to_string(accounts.size()) + " акк.)...").c_str());
     api->c_edit(ctx, 0);
 
     long long bot_id = safe_resolve_bot(ctx, api, BAKU_BOT);
@@ -1441,6 +1453,11 @@ static void cmd_mbvesh(koto_ctx* ctx, const koto_api* api) {
         for (const auto& m : msgs) {
             if (m.buttons.empty()) continue;
 
+            int best_prio = 0;
+            std::string best_data;
+            std::string best_text;
+            std::string t_norm = normalize_baku_btn(target_raw);
+
             for (const auto& btn : m.buttons) {
                 // Защита: нельзя голосовать за самого себя
                 if (!btn.data.empty() && btn.data.find(std::to_string(acc.uid)) != std::string::npos) {
@@ -1450,46 +1467,52 @@ static void cmd_mbvesh(koto_ctx* ctx, const koto_api* api) {
                     continue;
                 }
 
-                bool match = false;
+                int prio = 0;
 
                 // 1. Точное совпадение по целевому UID в callback (a:game_id:target_uid:vote:1)
                 if (!target_uid_str.empty() && btn.data.find(target_uid_str) != std::string::npos) {
-                    match = true;
+                    prio = 1000;
                 }
 
-                // 2. Совпадение по имени игрока (is_same_player нормализует шрифты, значки 🔴/🔵/🌝/🌚 и клантеги)
-                if (!match && is_same_player(target_raw, btn.text)) {
-                    match = true;
+                // 2. Точное совпадение нормализованного текста кнопки
+                std::string btn_norm = normalize_baku_btn(btn.text);
+                if (prio == 0 && !t_norm.empty() && btn_norm == t_norm) {
+                    prio = 500;
                 }
 
-                // 3. Совпадение по тексту кнопки
-                if (!match) {
-                    std::string btn_norm = normalize_baku_btn(btn.text);
-                    std::string t_norm = normalize_baku_btn(target_raw);
-                    if (!t_norm.empty() && btn_norm.find(t_norm) != std::string::npos) {
-                        match = true;
-                    }
+                // 3. Строгое совпадение по имени игрока (ВСЕ токены цели должны совпасть, не только клантег!)
+                if (prio == 0 && is_same_player(target_raw, btn.text)) {
+                    prio = 300;
                 }
 
-                // 4. Если аргумент — номер позиции в списке (напр. "4" или "4.")
-                if (!match && isdigit((unsigned char)target_raw[0]) && target_raw.size() <= 2) {
+                // 4. Полное вхождение нормализованной цели как подстроки
+                if (prio == 0 && !t_norm.empty() && btn_norm.find(t_norm) != std::string::npos) {
+                    prio = 200;
+                }
+
+                // 5. Если аргумент — номер позиции в списке (напр. "4" или "4.")
+                if (prio == 0 && isdigit((unsigned char)target_raw[0]) && target_raw.size() <= 2) {
                     std::string pfx1 = target_raw + ".";
                     std::string pfx2 = target_raw + " ";
                     if (btn.text.rfind(pfx1, 0) == 0 || btn.text.rfind(pfx2, 0) == 0 ||
                         btn.text.find(" " + pfx1) != std::string::npos) {
-                        match = true;
+                        prio = 100;
                     }
                 }
 
-                if (match) {
-                    target_msg_id = m.id;
-                    target_btn_data = btn.data;
-                    if (matched_target_name.empty()) matched_target_name = btn.text;
-                    break;
+                if (prio > best_prio) {
+                    best_prio = prio;
+                    best_data = btn.data;
+                    best_text = btn.text;
                 }
             }
 
-            if (target_msg_id != 0) break;
+            if (best_prio > 0) {
+                target_msg_id = m.id;
+                target_btn_data = best_data;
+                if (matched_target_name.empty()) matched_target_name = best_text;
+                break;
+            }
         }
 
         if (target_msg_id != 0 && !target_btn_data.empty()) {
@@ -1499,7 +1522,7 @@ static void cmd_mbvesh(koto_ctx* ctx, const koto_api* api) {
     }
 
     api->c_reset(ctx);
-    std::string res_msg = "✅ [MultiTool v1.3.11] Baku vesh: проголосовало " + std::to_string(voted_count) + " акк.";
+    std::string res_msg = "✅ [MultiTool v1.4.6] Baku vesh: проголосовало " + std::to_string(voted_count) + " акк.";
     if (!matched_target_name.empty()) {
         res_msg += "\n🎯 Цель: " + matched_target_name;
     }
@@ -1742,7 +1765,7 @@ static void cmd_mrole(koto_ctx* ctx, const koto_api* api) {
 
     auto accounts = get_active_accounts(ctx, api, s);
     api->c_reset(ctx);
-    std::string scan_msg = "🕵️ [MultiTool v1.3.11] Сканирую роли из ЛС @" + target_bot_username + "...";
+    std::string scan_msg = "🕵️ [MultiTool v1.4.6] Сканирую роли из ЛС @" + target_bot_username + "...";
     api->c_text(ctx, scan_msg.c_str());
     api->c_edit(ctx, 0);
 
@@ -1808,7 +1831,7 @@ static void cmd_mrole(koto_ctx* ctx, const koto_api* api) {
 
     api->c_reset(ctx);
     if (forwarded_count > 0) {
-        std::string res_text = "✅ [MultiTool v1.3.11] Роли пересланы с " + std::to_string(forwarded_count) + " акк. (из @" + target_bot_username + ")";
+        std::string res_text = "✅ [MultiTool v1.4.6] Роли пересланы с " + std::to_string(forwarded_count) + " акк. (из @" + target_bot_username + ")";
         if (dest_chat != cur_chat) {
             res_text += "\n📍 Отправлены в лог-чат: " + get_chat_title(ctx, api, dest_chat);
         }
@@ -2338,7 +2361,7 @@ static void cmd_movesh(koto_ctx* ctx, const koto_api* api) {
     });
 
     api->c_reset(ctx);
-    std::string res_msg = "✅ [MultiTool v1.3.11] Mafioso vesh: проголосовало " + std::to_string(count) + " акк.";
+    std::string res_msg = "✅ [MultiTool v1.4.6] Mafioso vesh: проголосовало " + std::to_string(count) + " акк.";
     if (!matched_target_name.empty()) {
         res_msg += "\n🎯 Цель: " + matched_target_name;
     }
