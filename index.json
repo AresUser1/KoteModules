@@ -546,7 +546,7 @@
       "display_name": "BakuFarm (Автофарм Mafia Baku 1 & 2)",
       "author": "Kote",
       "description": "[ru] BakuFarm v2.0.1 — полностью асинхронный автофарм Mafia Baku Black 1 & 2 (фикс основы, быстрый /profile без /start при активном диалоге, уведомление о завершении). [en] Fully async non-blocking Mafia Baku Black 1 & 2 twin auto-farm.",
-      "version": "2.0.1",
+      "version": "2.0.2",
       "kind": "so",
       "abi": "arm64-v8a, armeabi-v7a",
       "commands": [
@@ -576,28 +576,28 @@
           "usage": "[1|2]"
         }
       ],
-      "size": 1853760,
-      "sha256": "44db52a902dd4e970a357ad0e6798e961c6ed655cc10e259305efa512810991e",
-      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@8276d67/dist/android-arm64-v8a/bakufarm.so",
+      "size": 1855440,
+      "sha256": "93709b0bfca4c3b31e09efafdfe87a9ef2726414e6b2f3d739941c3f04305244",
+      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@9479666/dist/android-arm64-v8a/bakufarm.so",
       "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/bakufarm.cpp",
       "license": "MIT",
       "min_host_version": 122,
-      "size_arm64": 1853760,
-      "sha256_arm64": "44db52a902dd4e970a357ad0e6798e961c6ed655cc10e259305efa512810991e",
-      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@8276d67/dist/android-arm64-v8a/bakufarm.so",
-      "size_arm32": 448656,
-      "sha256_arm32": "96ed015cf37fe6b91c19b80cd5c74fcaa175cd4c9ca950cd442888b80910a722",
-      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@c0ab1af/dist/android-armeabi-v7a/bakufarm.so",
+      "size_arm64": 1855440,
+      "sha256_arm64": "93709b0bfca4c3b31e09efafdfe87a9ef2726414e6b2f3d739941c3f04305244",
+      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@9479666/dist/android-arm64-v8a/bakufarm.so",
+      "size_arm32": 1391864,
+      "sha256_arm32": "7d905e9e2c3754687b3af5e03f38fa541c00c5f8bfddfadc41c5978a1ee2d90a",
+      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@9479666/dist/android-armeabi-v7a/bakufarm.so",
       "architectures": {
         "arm64-v8a": {
-          "sha256": "44db52a902dd4e970a357ad0e6798e961c6ed655cc10e259305efa512810991e",
-          "size": 1853760,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@8276d67/dist/android-arm64-v8a/bakufarm.so"
+          "sha256": "93709b0bfca4c3b31e09efafdfe87a9ef2726414e6b2f3d739941c3f04305244",
+          "size": 1855440,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@9479666/dist/android-arm64-v8a/bakufarm.so"
         },
         "armeabi-v7a": {
-          "sha256": "96ed015cf37fe6b91c19b80cd5c74fcaa175cd4c9ca950cd442888b80910a722",
-          "size": 448656,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@c0ab1af/dist/android-armeabi-v7a/bakufarm.so"
+          "sha256": "7d905e9e2c3754687b3af5e03f38fa541c00c5f8bfddfadc41c5978a1ee2d90a",
+          "size": 1391864,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@9479666/dist/android-armeabi-v7a/bakufarm.so"
         }
       },
       "verified": true
@@ -5826,6 +5826,59 @@
           "sha256": "b96f80408aceb61870be790fa1e704620a780e1673389bcd1bd8fd1e8bf15b79",
           "size": 401912,
           "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@035257f/dist/android-armeabi-v7a/irisrel.so"
+        }
+      }
+    },
+    {
+      "id": "twinonline",
+      "name": "twinonline",
+      "display_name": "TwinOnline",
+      "author": "Kote",
+      "description": "[ru] TwinOnline v1.0.0 — асинхронный «вечный онлайн» для твинков и основы (account.updateStatus каждые 4 мин), а при отключении автоматически переводит в «был(а) недавно» (account.setPrivacy DisallowAll + offline=true). [en] Async always-online for twins with 'last seen recently' privacy switch on off.",
+      "version": "1.0.0",
+      "commands": [
+        {
+          "name": "tonline",
+          "doc": "[ru] Вечный онлайн твинков + перевод в «был(а) недавно» при выключении [en] Always-online for twins with 'last seen recently' on off",
+          "usage": "[on|off|recent] [twins|all|1,2]"
+        },
+        {
+          "name": "twonline",
+          "doc": "[ru] Алиас для .tonline [en] Alias for .tonline",
+          "usage": "[on|off|recent] [twins|all|1,2]"
+        },
+        {
+          "name": "stoptonline",
+          "doc": "[ru] Выключить вечный онлайн и перевести в «был(а) недавно» [en] Stop TwinOnline and switch to last seen recently",
+          "usage": ""
+        }
+      ],
+      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/twinonline.cpp",
+      "source": "https://github.com/AresUser1/KoteModules/blob/main/src/twinonline.cpp",
+      "license": "MIT",
+      "min_host_version": 122,
+      "kind": "so",
+      "abi": "arm64-v8a, armeabi-v7a",
+      "verified": true,
+      "size": 1699928,
+      "sha256": "88b54f28469bcfa40960e350632ed0db8f23f13c3192cf4976629b99f9916bae",
+      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@9479666/dist/android-arm64-v8a/twinonline.so",
+      "size_arm64": 1699928,
+      "sha256_arm64": "88b54f28469bcfa40960e350632ed0db8f23f13c3192cf4976629b99f9916bae",
+      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@9479666/dist/android-arm64-v8a/twinonline.so",
+      "size_arm32": 1250900,
+      "sha256_arm32": "10bec1c202f9e06fb5035c1c784c778804c370ad411e216fdc4fafa6e40303c5",
+      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@9479666/dist/android-armeabi-v7a/twinonline.so",
+      "architectures": {
+        "arm64-v8a": {
+          "sha256": "88b54f28469bcfa40960e350632ed0db8f23f13c3192cf4976629b99f9916bae",
+          "size": 1699928,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@9479666/dist/android-arm64-v8a/twinonline.so"
+        },
+        "armeabi-v7a": {
+          "sha256": "10bec1c202f9e06fb5035c1c784c778804c370ad411e216fdc4fafa6e40303c5",
+          "size": 1250900,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@9479666/dist/android-armeabi-v7a/twinonline.so"
         }
       }
     }
