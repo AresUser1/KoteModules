@@ -2669,7 +2669,7 @@
       "display_name": "Мафия Мульти-Тул (Mafia MultiTool)",
       "author": "Kote",
       "description": "[ru] Боевой комбайн для мафиозных ботов (CombatMafia, TrueMafia, Baku, Koto, Mafioso): интерактивная панель настроек (.msettings) с выбором активного бота и тумблерами, мульти-аккаунты (твинки, UID-заморозка .mfreeze), очеловеченный разброс кликов (.mhuman), авто-голосование Combat (.mcombat, .mlast, .mprelast, .mvesh), скан ролей (.mrole), регистрация (.mreg), линч (.mlike, .mdis), аналитика не проголосовавших (.mbaku, .mkgraf). [en] Mafia game assistant for CombatMafia, TrueMafia, Baku, Koto, and Mafioso with interactive .msettings panel, twin freeze, human click jitter, Combat auto-vote, and analytics.",
-      "version": "1.4.5",
+      "version": "1.4.6",
       "kind": "so",
       "abi": "arm64-v8a, armeabi-v7a",
       "commands": [
@@ -2814,28 +2814,28 @@
           "usage": "[on|off]"
         }
       ],
-      "size": 1625504,
-      "sha256": "a810b568a430f81088b77b23ef2b21728b88f03194a4495888b82b96ed293fe3",
-      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@8276d67/dist/android-arm64-v8a/mafia_multitool.so",
+      "size": 1626152,
+      "sha256": "4a9a09faaf92b084e520ed748270dfa16c328746e7c7ffccd9888d041eba253d",
+      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@2c2c0ca/dist/android-arm64-v8a/mafia_multitool.so",
       "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/mafia_multitool.cpp",
       "license": "MIT",
       "min_host_version": 28,
-      "size_arm64": 1625504,
-      "sha256_arm64": "a810b568a430f81088b77b23ef2b21728b88f03194a4495888b82b96ed293fe3",
-      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@8276d67/dist/android-arm64-v8a/mafia_multitool.so",
-      "size_arm32": 797604,
-      "sha256_arm32": "3dc149908bc440187f3a6087713ffc925c0050946ff5bee1d6c58436e3b07a77",
-      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/mafia_multitool.so",
+      "size_arm64": 1626152,
+      "sha256_arm64": "4a9a09faaf92b084e520ed748270dfa16c328746e7c7ffccd9888d041eba253d",
+      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@2c2c0ca/dist/android-arm64-v8a/mafia_multitool.so",
+      "size_arm32": 1204696,
+      "sha256_arm32": "8da2fcc9a9bc51400e73b1729cb827a124ccb8bc07eae156c0614fba874ebc4d",
+      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@2c2c0ca/dist/android-armeabi-v7a/mafia_multitool.so",
       "architectures": {
         "arm64-v8a": {
-          "sha256": "a810b568a430f81088b77b23ef2b21728b88f03194a4495888b82b96ed293fe3",
-          "size": 1625504,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@8276d67/dist/android-arm64-v8a/mafia_multitool.so"
+          "sha256": "4a9a09faaf92b084e520ed748270dfa16c328746e7c7ffccd9888d041eba253d",
+          "size": 1626152,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@2c2c0ca/dist/android-arm64-v8a/mafia_multitool.so"
         },
         "armeabi-v7a": {
-          "sha256": "3dc149908bc440187f3a6087713ffc925c0050946ff5bee1d6c58436e3b07a77",
-          "size": 797604,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/mafia_multitool.so"
+          "sha256": "8da2fcc9a9bc51400e73b1729cb827a124ccb8bc07eae156c0614fba874ebc4d",
+          "size": 1204696,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@2c2c0ca/dist/android-armeabi-v7a/mafia_multitool.so"
         }
       },
       "verified": true
