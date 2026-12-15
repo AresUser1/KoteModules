@@ -39,8 +39,12 @@ build_single() {
     fi
 
     echo "[BUILD] $name ($arch)..."
+    local extra_flags=(-Wl,-z,nodelete -Wl,-z,max-page-size=16384)
+    if [[ "$standard" == c++* ]]; then
+        extra_flags+=(-static-libstdc++)
+    fi
     "$compiler" -O2 -fPIC -shared -pthread -Wall -Wextra "-std=$standard" \
-        -Wl,-z,nodelete -I"$sdk/include" "$src" -o "$binary"
+        "${extra_flags[@]}" -I"$sdk/include" "$src" -o "$binary" -llog
     echo "  -> Готово: $binary"
 }
 

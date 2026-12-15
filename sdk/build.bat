@@ -120,9 +120,9 @@ set "NAME=%~n1"
 
 echo   [BUILD] %~nx1 (%CURR_ARCH%)...
 if /i "%EXT%"==".c" (
-    "%COMP_CC%" -O2 -fPIC -shared -pthread -Wall -Wextra -std=c11 -Wl,-z,nodelete -I"%INCLUDE_DIR%" "%SRC_FILE%" -o "%CURR_OUT%\%NAME%.so"
+    "%COMP_CC%" -O2 -fPIC -shared -pthread -Wall -Wextra -std=c11 -Wl,-z,nodelete -Wl,-z,max-page-size=16384 -I"%INCLUDE_DIR%" "%SRC_FILE%" -o "%CURR_OUT%\%NAME%.so" -llog
 ) else (
-    "%COMP_CXX%" -O2 -fPIC -shared -pthread -Wall -Wextra -std=c++20 -Wl,-z,nodelete -I"%INCLUDE_DIR%" "%SRC_FILE%" -o "%CURR_OUT%\%NAME%.so"
+    "%COMP_CXX%" -O2 -fPIC -shared -pthread -Wall -Wextra -std=c++20 -static-libstdc++ -Wl,-z,nodelete -Wl,-z,max-page-size=16384 -I"%INCLUDE_DIR%" "%SRC_FILE%" -o "%CURR_OUT%\%NAME%.so" -llog
 )
 if %errorlevel% equ 0 (
     echo     Готово: %CURR_OUT%\%NAME%.so
