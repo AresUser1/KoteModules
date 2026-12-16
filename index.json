@@ -1,7 +1,7 @@
 {
   "name": "KoteModules Official Repository",
   "version": "2.0.0",
-  "updated": "2026-12-10",
+  "updated": "2026-12-16",
   "modules": [
     {
       "id": "administration",
@@ -759,6 +759,58 @@
       "verified": true
     },
     {
+      "id": "botcleaner",
+      "name": "botcleaner",
+      "display_name": "BotCleaner",
+      "author": "@pixelazer_modules / Ported by Kote",
+      "description": "[ru] Автоудаление сообщений от гостевых и инлайн-ботов в группах. [en] Deletes messages from guest and inline bots in groups.",
+      "version": "1.0.0",
+      "kind": "so",
+      "abi": "arm64-v8a, armeabi-v7a",
+      "commands": [
+        {
+          "name": "guestbotcleaner",
+          "doc": "[ru] Вкл/выкл удаление сообщений гостевых ботов [en] Toggle guest bot deletion",
+          "usage": ""
+        },
+        {
+          "name": "inlinebotcleaner",
+          "doc": "[ru] Вкл/выкл удаление сообщений инлайн-ботов [en] Toggle inline bot deletion",
+          "usage": ""
+        },
+        {
+          "name": "botcleaner",
+          "doc": "[ru] Статус и настройки (chat / wl) [en] Status and settings",
+          "usage": "[chat|wl <id>]"
+        }
+      ],
+      "size": 864024,
+      "sha256": "9c136c845e8fbe76c3785011f16b5b3338c32c7b42ac4591209e44c302576a72",
+      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@a2e4670/dist/android-arm64-v8a/botcleaner.so",
+      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/botcleaner.cpp",
+      "license": "MIT",
+      "min_host_version": 121,
+      "size_arm64": 864024,
+      "sha256_arm64": "9c136c845e8fbe76c3785011f16b5b3338c32c7b42ac4591209e44c302576a72",
+      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@a2e4670/dist/android-arm64-v8a/botcleaner.so",
+      "size_arm32": 638988,
+      "sha256_arm32": "474f025f30b5a1345c0ea55b997f3b6fede7b8f32c147febf4ea02021573b20d",
+      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@a2e4670/dist/android-armeabi-v7a/botcleaner.so",
+      "architectures": {
+        "arm64-v8a": {
+          "sha256": "9c136c845e8fbe76c3785011f16b5b3338c32c7b42ac4591209e44c302576a72",
+          "size": 864024,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@a2e4670/dist/android-arm64-v8a/botcleaner.so"
+        },
+        "armeabi-v7a": {
+          "sha256": "474f025f30b5a1345c0ea55b997f3b6fede7b8f32c147febf4ea02021573b20d",
+          "size": 638988,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@a2e4670/dist/android-armeabi-v7a/botcleaner.so"
+        }
+      },
+      "verified": true
+    },
+    {
       "id": "calculator",
       "name": "calculator",
       "display_name": "Калькулятор (Calc)",
@@ -1039,6 +1091,48 @@
           "sha256": "9630606dfeb965cc905fbda6ec2c5912d06eb45be6c7f345200e15ed1deb136d",
           "size": 32188,
           "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/chess.so"
+        }
+      },
+      "verified": true
+    },
+    {
+      "id": "colorpick",
+      "name": "colorpick",
+      "display_name": "ColorPick",
+      "author": "@pixelazer_modules / Ported by Kote",
+      "description": "[ru] Извлечение 3 доминирующих цветов из картинки с PNG-плашками и Rich-кнопками копирования. [en] Extract top 3 dominant colors with swatch PNGs and Rich copy buttons.",
+      "version": "1.0.0",
+      "kind": "so",
+      "abi": "arm64-v8a, armeabi-v7a",
+      "commands": [
+        {
+          "name": "colorpick",
+          "doc": "[ru] 3 главных цвета картинки или #HEX / R,G,B [en] Top 3 colors or #HEX / R,G,B",
+          "usage": "[#HEX | R,G,B]"
+        }
+      ],
+      "size": 1829136,
+      "sha256": "b00fd114b2ca14ebf42c501f921d0bcff75cf2070d88c7d67bfb3679dd896830",
+      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@a2e4670/dist/android-arm64-v8a/colorpick.so",
+      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/colorpick.cpp",
+      "license": "MIT",
+      "min_host_version": 121,
+      "size_arm64": 1829136,
+      "sha256_arm64": "b00fd114b2ca14ebf42c501f921d0bcff75cf2070d88c7d67bfb3679dd896830",
+      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@a2e4670/dist/android-arm64-v8a/colorpick.so",
+      "size_arm32": 1370388,
+      "sha256_arm32": "9e8522de45b93eac8b0a2d2f247d89b3e31b204866808ce0677c93fbf40b7f56",
+      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@a2e4670/dist/android-armeabi-v7a/colorpick.so",
+      "architectures": {
+        "arm64-v8a": {
+          "sha256": "b00fd114b2ca14ebf42c501f921d0bcff75cf2070d88c7d67bfb3679dd896830",
+          "size": 1829136,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@a2e4670/dist/android-arm64-v8a/colorpick.so"
+        },
+        "armeabi-v7a": {
+          "sha256": "9e8522de45b93eac8b0a2d2f247d89b3e31b204866808ce0677c93fbf40b7f56",
+          "size": 1370388,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@a2e4670/dist/android-armeabi-v7a/colorpick.so"
         }
       },
       "verified": true
@@ -2395,6 +2489,61 @@
         }
       },
       "verified": true
+    },
+    {
+      "id": "irisrel",
+      "name": "irisrel",
+      "version": "1.2.2",
+      "author": "Kote",
+      "category": "automation",
+      "min_host_version": 122,
+      "description": "[ru] IrisRel v1.2.1 — асинхронный авто-трекер отношений в Iris (@iris_cm_bot + клон @iris_moon_bot). Отдельный КД на каждого партнёра, спит до ближайшего, при пробуждении сам подтягивает новые отношения через «мои отн» без сброса чужих КД. [en] Async Iris relationship auto-actions tracker with per-partner cooldowns and auto-sync.",
+      "commands": [
+        {
+          "name": "irrel",
+          "doc": "[ru] Авто-трекер и выполнение бесплатных действий отношений в Iris [en] Async Iris relationship auto-actions tracker",
+          "usage": "[add all | add @id | del | now | on | off]"
+        },
+        {
+          "name": "irisrel",
+          "doc": "[ru] Алиас для .irrel [en] Alias for .irrel",
+          "usage": "[add all | add @id | del | now | on | off]"
+        },
+        {
+          "name": "stopirrel",
+          "doc": "[ru] Остановить фоновый трекер IrisRel [en] Stop IrisRel background tracker",
+          "usage": ""
+        }
+      ],
+      "sha256": "4caf011ddb7403c15d7c0f84e26559f2f7dfe42ac8dede7a80d1202d38cee983",
+      "source_url": "https://github.com/AresUser1/KoteModules/blob/main/src/irisrel.cpp",
+      "display_name": "IrisRel",
+      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/irisrel.cpp",
+      "source": "https://github.com/AresUser1/KoteModules/blob/main/src/irisrel.cpp",
+      "license": "MIT",
+      "kind": "so",
+      "abi": "arm64-v8a, armeabi-v7a",
+      "verified": true,
+      "size": 1801568,
+      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@8276d67/dist/android-arm64-v8a/irisrel.so",
+      "size_arm64": 1801568,
+      "sha256_arm64": "4caf011ddb7403c15d7c0f84e26559f2f7dfe42ac8dede7a80d1202d38cee983",
+      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@8276d67/dist/android-arm64-v8a/irisrel.so",
+      "size_arm32": 401912,
+      "sha256_arm32": "b96f80408aceb61870be790fa1e704620a780e1673389bcd1bd8fd1e8bf15b79",
+      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@035257f/dist/android-armeabi-v7a/irisrel.so",
+      "architectures": {
+        "arm64-v8a": {
+          "sha256": "4caf011ddb7403c15d7c0f84e26559f2f7dfe42ac8dede7a80d1202d38cee983",
+          "size": 1801568,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@8276d67/dist/android-arm64-v8a/irisrel.so"
+        },
+        "armeabi-v7a": {
+          "sha256": "b96f80408aceb61870be790fa1e704620a780e1673389bcd1bd8fd1e8bf15b79",
+          "size": 401912,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@035257f/dist/android-armeabi-v7a/irisrel.so"
+        }
+      }
     },
     {
       "id": "kodel",
@@ -3942,6 +4091,48 @@
       "verified": true
     },
     {
+      "id": "photometa",
+      "name": "photometa",
+      "display_name": "PhotoMeta",
+      "author": "@pixelazer_modules / Ported by Kote",
+      "description": "[ru] Извлечение полных метаданных фото и файлов (EXIF, GPS, PNG-чанки, XMP) с Rich-таблицами. [en] Extract full EXIF, GPS, PNG/XMP metadata from photos and images.",
+      "version": "1.0.0",
+      "kind": "so",
+      "abi": "arm64-v8a, armeabi-v7a",
+      "commands": [
+        {
+          "name": "photometa",
+          "doc": "[ru] Извлечь метаданные фото/файла (ответ) [en] Extract image metadata (reply)",
+          "usage": "[-j]"
+        }
+      ],
+      "size": 1633384,
+      "sha256": "b9cf99a86d0d7ad75efec4e607cc04300ccae1e8e230e4ba6fe2db8a833a0f24",
+      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@a2e4670/dist/android-arm64-v8a/photometa.so",
+      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/photometa.cpp",
+      "license": "MIT",
+      "min_host_version": 121,
+      "size_arm64": 1633384,
+      "sha256_arm64": "b9cf99a86d0d7ad75efec4e607cc04300ccae1e8e230e4ba6fe2db8a833a0f24",
+      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@a2e4670/dist/android-arm64-v8a/photometa.so",
+      "size_arm32": 1189420,
+      "sha256_arm32": "c853be77325ed1b1830f519d2098bf7a07f2507c2e7fe1c7cc4b90ce56a52b78",
+      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@a2e4670/dist/android-armeabi-v7a/photometa.so",
+      "architectures": {
+        "arm64-v8a": {
+          "sha256": "b9cf99a86d0d7ad75efec4e607cc04300ccae1e8e230e4ba6fe2db8a833a0f24",
+          "size": 1633384,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@a2e4670/dist/android-arm64-v8a/photometa.so"
+        },
+        "armeabi-v7a": {
+          "sha256": "c853be77325ed1b1830f519d2098bf7a07f2507c2e7fe1c7cc4b90ce56a52b78",
+          "size": 1189420,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@a2e4670/dist/android-armeabi-v7a/photometa.so"
+        }
+      },
+      "verified": true
+    },
+    {
       "id": "picme",
       "name": "picme",
       "display_name": "PicMe",
@@ -4537,6 +4728,103 @@
       "verified": true
     },
     {
+      "id": "schedule",
+      "name": "schedule",
+      "display_name": "Schedule",
+      "author": "@pixelazer_modules / Ported by Kote",
+      "description": "[ru] Расписание уроков/пар с настройкой звонков и импортом SchoolTools JSON. [en] School/college schedule manager with SchoolTools JSON import.",
+      "version": "1.0.0",
+      "kind": "so",
+      "abi": "arm64-v8a, armeabi-v7a",
+      "commands": [
+        {
+          "name": "sched",
+          "doc": "[ru] Показать расписание [en] Show schedule",
+          "usage": "[today|tomorrow|week|mon..sun]"
+        },
+        {
+          "name": "today",
+          "doc": "[ru] Расписание на сегодня [en] Today schedule",
+          "usage": ""
+        },
+        {
+          "name": "tomorrow",
+          "doc": "[ru] Расписание на завтра [en] Tomorrow schedule",
+          "usage": ""
+        },
+        {
+          "name": "week",
+          "doc": "[ru] Расписание на всю неделю [en] Weekly schedule",
+          "usage": ""
+        },
+        {
+          "name": "schedadd",
+          "doc": "[ru] Добавить урок [en] Add lesson",
+          "usage": "<day> <subject> [| note]"
+        },
+        {
+          "name": "scheddel",
+          "doc": "[ru] Удалить урок [en] Remove lesson",
+          "usage": "<day> <number>"
+        },
+        {
+          "name": "schededit",
+          "doc": "[ru] Изменить урок [en] Edit lesson",
+          "usage": "<day> <num> <field> <value>"
+        },
+        {
+          "name": "schedmove",
+          "doc": "[ru] Переместить урок [en] Move lesson",
+          "usage": "<day> <from> <to>"
+        },
+        {
+          "name": "schedday",
+          "doc": "[ru] Настроить день [en] Configure day",
+          "usage": "<day> <off|on|clear|start|dur|break> [val]"
+        },
+        {
+          "name": "schedtime",
+          "doc": "[ru] Глобальные настройки звонков [en] Global bell settings",
+          "usage": "[start HH:MM | dur MIN | break MIN]"
+        },
+        {
+          "name": "schedimport",
+          "doc": "[ru] Импорт SchoolTools JSON [en] Import SchoolTools JSON preset",
+          "usage": "[url]"
+        },
+        {
+          "name": "schedclear",
+          "doc": "[ru] Очистить расписание [en] Clear saved schedule",
+          "usage": ""
+        }
+      ],
+      "size": 1671488,
+      "sha256": "4191280eb8f0a63e211ae5124a6fb5a392848e0ae689a23b80748d6ca54a235e",
+      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@a2e4670/dist/android-arm64-v8a/schedule.so",
+      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/schedule.cpp",
+      "license": "MIT",
+      "min_host_version": 121,
+      "size_arm64": 1671488,
+      "sha256_arm64": "4191280eb8f0a63e211ae5124a6fb5a392848e0ae689a23b80748d6ca54a235e",
+      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@a2e4670/dist/android-arm64-v8a/schedule.so",
+      "size_arm32": 1218068,
+      "sha256_arm32": "eb6256d0917bae756b9e83a6164357272ff38df0ad9fa68203cf8806fa440589",
+      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@a2e4670/dist/android-armeabi-v7a/schedule.so",
+      "architectures": {
+        "arm64-v8a": {
+          "sha256": "4191280eb8f0a63e211ae5124a6fb5a392848e0ae689a23b80748d6ca54a235e",
+          "size": 1671488,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@a2e4670/dist/android-arm64-v8a/schedule.so"
+        },
+        "armeabi-v7a": {
+          "sha256": "eb6256d0917bae756b9e83a6164357272ff38df0ad9fa68203cf8806fa440589",
+          "size": 1218068,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@a2e4670/dist/android-armeabi-v7a/schedule.so"
+        }
+      },
+      "verified": true
+    },
+    {
       "id": "scrapper",
       "name": "scrapper",
       "display_name": "Сбор участников (Scrapper)",
@@ -4788,6 +5076,53 @@
           "sha256": "7514fc4aa883130a7296584659c85dd1ac0201ec97f16147385269631491a67c",
           "size": 785424,
           "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/stags.so"
+        }
+      },
+      "verified": true
+    },
+    {
+      "id": "steamdeals",
+      "name": "steamdeals",
+      "display_name": "SteamDeals",
+      "author": "@pixelazer_modules / Ported by Kote",
+      "description": "[ru] Поиск игр и актуальных скидок Steam с региональными ценами и Rich-таблицами. [en] Search Steam games and track current Steam discounts with regional prices.",
+      "version": "1.0.0",
+      "kind": "so",
+      "abi": "arm64-v8a, armeabi-v7a",
+      "commands": [
+        {
+          "name": "steamdeals",
+          "doc": "[ru] Топ скидок Steam или поиск игры [en] Top Steam discounts or game search",
+          "usage": "[-d] [-c region] [query]"
+        },
+        {
+          "name": "steamcfg",
+          "doc": "[ru] Настройки региона и лимита [en] Region and limit settings",
+          "usage": "[region|max|discounts] [val]"
+        }
+      ],
+      "size": 1684336,
+      "sha256": "62c2de07482528b70dbf75f3ae164b2ac0db28394a0be74de59e7a97c6591c2c",
+      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@a2e4670/dist/android-arm64-v8a/steamdeals.so",
+      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/steamdeals.cpp",
+      "license": "MIT",
+      "min_host_version": 121,
+      "size_arm64": 1684336,
+      "sha256_arm64": "62c2de07482528b70dbf75f3ae164b2ac0db28394a0be74de59e7a97c6591c2c",
+      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@a2e4670/dist/android-arm64-v8a/steamdeals.so",
+      "size_arm32": 1233072,
+      "sha256_arm32": "e6af214dbd7e46add1f6e30cb7084d7382024f6acec6b6cb76f21e208b87feaa",
+      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@a2e4670/dist/android-armeabi-v7a/steamdeals.so",
+      "architectures": {
+        "arm64-v8a": {
+          "sha256": "62c2de07482528b70dbf75f3ae164b2ac0db28394a0be74de59e7a97c6591c2c",
+          "size": 1684336,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@a2e4670/dist/android-arm64-v8a/steamdeals.so"
+        },
+        "armeabi-v7a": {
+          "sha256": "e6af214dbd7e46add1f6e30cb7084d7382024f6acec6b6cb76f21e208b87feaa",
+          "size": 1233072,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@a2e4670/dist/android-armeabi-v7a/steamdeals.so"
         }
       },
       "verified": true
@@ -5092,6 +5427,59 @@
         }
       },
       "verified": true
+    },
+    {
+      "id": "twinonline",
+      "name": "twinonline",
+      "display_name": "TwinOnline",
+      "author": "Kote",
+      "description": "[ru] TwinOnline v1.0.0 — асинхронный «вечный онлайн» для твинков и основы (account.updateStatus каждые 4 мин), а при отключении автоматически переводит в «был(а) недавно» (account.setPrivacy DisallowAll + offline=true). [en] Async always-online for twins with 'last seen recently' privacy switch on off.",
+      "version": "1.0.0",
+      "commands": [
+        {
+          "name": "tonline",
+          "doc": "[ru] Вечный онлайн твинков + перевод в «был(а) недавно» при выключении [en] Always-online for twins with 'last seen recently' on off",
+          "usage": "[on|off|recent] [twins|all|1,2]"
+        },
+        {
+          "name": "twonline",
+          "doc": "[ru] Алиас для .tonline [en] Alias for .tonline",
+          "usage": "[on|off|recent] [twins|all|1,2]"
+        },
+        {
+          "name": "stoptonline",
+          "doc": "[ru] Выключить вечный онлайн и перевести в «был(а) недавно» [en] Stop TwinOnline and switch to last seen recently",
+          "usage": ""
+        }
+      ],
+      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/twinonline.cpp",
+      "source": "https://github.com/AresUser1/KoteModules/blob/main/src/twinonline.cpp",
+      "license": "MIT",
+      "min_host_version": 122,
+      "kind": "so",
+      "abi": "arm64-v8a, armeabi-v7a",
+      "verified": true,
+      "size": 1699928,
+      "sha256": "88b54f28469bcfa40960e350632ed0db8f23f13c3192cf4976629b99f9916bae",
+      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@9479666/dist/android-arm64-v8a/twinonline.so",
+      "size_arm64": 1699928,
+      "sha256_arm64": "88b54f28469bcfa40960e350632ed0db8f23f13c3192cf4976629b99f9916bae",
+      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@9479666/dist/android-arm64-v8a/twinonline.so",
+      "size_arm32": 1250900,
+      "sha256_arm32": "10bec1c202f9e06fb5035c1c784c778804c370ad411e216fdc4fafa6e40303c5",
+      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@9479666/dist/android-armeabi-v7a/twinonline.so",
+      "architectures": {
+        "arm64-v8a": {
+          "sha256": "88b54f28469bcfa40960e350632ed0db8f23f13c3192cf4976629b99f9916bae",
+          "size": 1699928,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@9479666/dist/android-arm64-v8a/twinonline.so"
+        },
+        "armeabi-v7a": {
+          "sha256": "10bec1c202f9e06fb5035c1c784c778804c370ad411e216fdc4fafa6e40303c5",
+          "size": 1250900,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@9479666/dist/android-armeabi-v7a/twinonline.so"
+        }
+      }
     },
     {
       "id": "twinreact",
@@ -5773,114 +6161,6 @@
         }
       },
       "verified": true
-    },
-    {
-      "id": "irisrel",
-      "name": "irisrel",
-      "version": "1.2.2",
-      "author": "Kote",
-      "category": "automation",
-      "min_host_version": 122,
-      "description": "[ru] IrisRel v1.2.1 — асинхронный авто-трекер отношений в Iris (@iris_cm_bot + клон @iris_moon_bot). Отдельный КД на каждого партнёра, спит до ближайшего, при пробуждении сам подтягивает новые отношения через «мои отн» без сброса чужих КД. [en] Async Iris relationship auto-actions tracker with per-partner cooldowns and auto-sync.",
-      "commands": [
-        {
-          "name": "irrel",
-          "doc": "[ru] Авто-трекер и выполнение бесплатных действий отношений в Iris [en] Async Iris relationship auto-actions tracker",
-          "usage": "[add all | add @id | del | now | on | off]"
-        },
-        {
-          "name": "irisrel",
-          "doc": "[ru] Алиас для .irrel [en] Alias for .irrel",
-          "usage": "[add all | add @id | del | now | on | off]"
-        },
-        {
-          "name": "stopirrel",
-          "doc": "[ru] Остановить фоновый трекер IrisRel [en] Stop IrisRel background tracker",
-          "usage": ""
-        }
-      ],
-      "sha256": "4caf011ddb7403c15d7c0f84e26559f2f7dfe42ac8dede7a80d1202d38cee983",
-      "source_url": "https://github.com/AresUser1/KoteModules/blob/main/src/irisrel.cpp",
-      "display_name": "IrisRel",
-      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/irisrel.cpp",
-      "source": "https://github.com/AresUser1/KoteModules/blob/main/src/irisrel.cpp",
-      "license": "MIT",
-      "kind": "so",
-      "abi": "arm64-v8a, armeabi-v7a",
-      "verified": true,
-      "size": 1801568,
-      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@8276d67/dist/android-arm64-v8a/irisrel.so",
-      "size_arm64": 1801568,
-      "sha256_arm64": "4caf011ddb7403c15d7c0f84e26559f2f7dfe42ac8dede7a80d1202d38cee983",
-      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@8276d67/dist/android-arm64-v8a/irisrel.so",
-      "size_arm32": 401912,
-      "sha256_arm32": "b96f80408aceb61870be790fa1e704620a780e1673389bcd1bd8fd1e8bf15b79",
-      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@035257f/dist/android-armeabi-v7a/irisrel.so",
-      "architectures": {
-        "arm64-v8a": {
-          "sha256": "4caf011ddb7403c15d7c0f84e26559f2f7dfe42ac8dede7a80d1202d38cee983",
-          "size": 1801568,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@8276d67/dist/android-arm64-v8a/irisrel.so"
-        },
-        "armeabi-v7a": {
-          "sha256": "b96f80408aceb61870be790fa1e704620a780e1673389bcd1bd8fd1e8bf15b79",
-          "size": 401912,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@035257f/dist/android-armeabi-v7a/irisrel.so"
-        }
-      }
-    },
-    {
-      "id": "twinonline",
-      "name": "twinonline",
-      "display_name": "TwinOnline",
-      "author": "Kote",
-      "description": "[ru] TwinOnline v1.0.0 — асинхронный «вечный онлайн» для твинков и основы (account.updateStatus каждые 4 мин), а при отключении автоматически переводит в «был(а) недавно» (account.setPrivacy DisallowAll + offline=true). [en] Async always-online for twins with 'last seen recently' privacy switch on off.",
-      "version": "1.0.0",
-      "commands": [
-        {
-          "name": "tonline",
-          "doc": "[ru] Вечный онлайн твинков + перевод в «был(а) недавно» при выключении [en] Always-online for twins with 'last seen recently' on off",
-          "usage": "[on|off|recent] [twins|all|1,2]"
-        },
-        {
-          "name": "twonline",
-          "doc": "[ru] Алиас для .tonline [en] Alias for .tonline",
-          "usage": "[on|off|recent] [twins|all|1,2]"
-        },
-        {
-          "name": "stoptonline",
-          "doc": "[ru] Выключить вечный онлайн и перевести в «был(а) недавно» [en] Stop TwinOnline and switch to last seen recently",
-          "usage": ""
-        }
-      ],
-      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/twinonline.cpp",
-      "source": "https://github.com/AresUser1/KoteModules/blob/main/src/twinonline.cpp",
-      "license": "MIT",
-      "min_host_version": 122,
-      "kind": "so",
-      "abi": "arm64-v8a, armeabi-v7a",
-      "verified": true,
-      "size": 1699928,
-      "sha256": "88b54f28469bcfa40960e350632ed0db8f23f13c3192cf4976629b99f9916bae",
-      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@9479666/dist/android-arm64-v8a/twinonline.so",
-      "size_arm64": 1699928,
-      "sha256_arm64": "88b54f28469bcfa40960e350632ed0db8f23f13c3192cf4976629b99f9916bae",
-      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@9479666/dist/android-arm64-v8a/twinonline.so",
-      "size_arm32": 1250900,
-      "sha256_arm32": "10bec1c202f9e06fb5035c1c784c778804c370ad411e216fdc4fafa6e40303c5",
-      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@9479666/dist/android-armeabi-v7a/twinonline.so",
-      "architectures": {
-        "arm64-v8a": {
-          "sha256": "88b54f28469bcfa40960e350632ed0db8f23f13c3192cf4976629b99f9916bae",
-          "size": 1699928,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@9479666/dist/android-arm64-v8a/twinonline.so"
-        },
-        "armeabi-v7a": {
-          "sha256": "10bec1c202f9e06fb5035c1c784c778804c370ad411e216fdc4fafa6e40303c5",
-          "size": 1250900,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@9479666/dist/android-armeabi-v7a/twinonline.so"
-        }
-      }
     }
   ]
 }
