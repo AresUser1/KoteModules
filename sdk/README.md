@@ -1,15 +1,41 @@
-# Kote Module SDK 0.4.14 (Host versionCode 122)
+# Kote Module SDK 0.4.15 (Host versionCode 124)
 
 Официальный набор инструментов для разработки нативных (C/C++) и Lua-модулей юзербота KoteLoader / Kotogram.
 
-* **Целевая версия хоста:** `versionCode 122` (Kotogram / KoteLoader v0.4.25+)
-* **Архитектуры:** `arm64-v8a` (64-бит) и `armeabi-v7a` (32-бит)
-* **Минимальный Android:** API 26+ (Android 8.0+)
+* **Целевая версия хоста:** `versionCode 124` (Kotogram / KoteLoader v0.4.27+)
+* **Архитектуры:** `arm64-v8a` (64-бит, **16 KB page-size ready**) и `armeabi-v7a` (32-бит)
+* **Минимальный Android:** API 26+ (Android 8.0+), полная совместимость с **Android 15 / 16 / 17+ (16 KB страницы памяти)**
 * **Стандарты:** C11 / C++20, Module ABI 3
 * **Мультиязычность:** Полная поддержка русского и английского языков (RU / EN)
 * **Руководство по 32-битным модулям:** [GUIDE_32BIT.md](GUIDE_32BIT.md)
-* **Руководство по сервисам хоста (122+):** [HOST_SERVICES.md](HOST_SERVICES.md)
-* **Руководство по Lua-модулям (v0.4.25):** [LUA_GUIDE.md](LUA_GUIDE.md)
+* **Руководство по сервисам хоста (124+):** [HOST_SERVICES.md](HOST_SERVICES.md)
+* **Руководство по Lua-модулям (v0.4.27):** [LUA_GUIDE.md](LUA_GUIDE.md)
+
+---
+
+## 🚀 Что нового в SDK 0.4.15 (Host 124 / Android 15–17+ 16 KB / Layer 237)
+
+1. 📱 **Обязательная совместимость с Android 15 / 16 / 17+ (16 KB memory page size):**
+   - Начиная с Android 15+ (и особенно Android 16/17 на современных устройствах), система требует выравнивания всех ELF `LOAD`-сегментов `.so`-библиотек на **16 КБ (`0x4000`)** и отсутствия динамической зависимости от `libc++_shared.so` (ядро APK собрано со статическим `c++_static`).
+   - Все скрипты сборки в SDK (`build.bat`, `build.sh`, `CMakeLists.txt`) обновлены и автоматически передают:
+     ```bash
+     -static-libstdc++ -Wl,-z,nodelete -Wl,-z,max-page-size=16384
+     ```
+   - **Проверка своего `.so` перед публикацией (NDK `llvm-readelf`):**
+     ```bash
+     llvm-readelf -lW my_module.so   # Все LOAD-сегменты должны иметь Align 0x4000
+     llvm-readelf -dW my_module.so   # НЕ должно быть NEEDED: libc++_shared.so
+     ```
+   - Модули, собранные с `0x4000` и `-static-libstdc++`, **полностью обратно совместимы** со старыми 4 KB Android-устройствами (Android 8–14).
+
+2. 🧬 **100% покрытие MTProto Layer 237 (`koto_tl_builders.hpp`) и улучшенный `telegram.tl.invoke.v1`:**
+   - В `sdk/include/koto_tl_builders.hpp` добавлены компактные C++20 JSON-билдеры (`koto::tl::peer`, `channel`, `user`, `reaction_*`, `privacy_*`, `emoji_status*`, `stars_amount`, `saved_gift_*`, `inline_btn_*`, `koto::tl::rpc::*`) для вызова любого из **913 RPC-методов по 29 пространствам имён** Layer 237 в 1 строку.
+   - В хост-сервисе `telegram.tl.invoke.v1` добавлены рекурсивный авто-резолв `_resolve_peer` / `_resolve_channel` / `_resolve_user` на любой глубине (включая массивы `peers`/`id`/`users`), поддержка `"me"`/`"self"`, `"random_id": "auto"` и автоматическое кэширование `users`/`chats` (`cache_entities`) из любого TL-ответа.
+   - В `capabilities` добавлены поля `tl_layer` (`237`), `tl_rpc_count` (`913`) и `tl_namespaces` (`29`).
+
+3. ⚡ **Асинхронность пулов и изолированный кэш твинков:**
+   - Увеличены пулы потоков ядра (`command_workers=16`, `module_workers=24`, `read_queue=512`), команды статуса (`*stat`/`*status`) и остановки (`*stop`/`*cancel`) выполняются без блокировки.
+   - Каждый твинк использует полностью изолированный кэш `access_hash` с автопрогревом диалогов (`folder=0,1`) при подключении.
 
 ---
 

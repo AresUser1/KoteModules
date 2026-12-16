@@ -1,10 +1,10 @@
 # 🐾 KoteModules — Официальный репозиторий модулей Kotogram
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Platform-Android%20arm64--v8a%20%7C%20armeabi--v7a%20(32--bit)-brightgreen?style=for-the-badge&logo=android" alt="Platform" />
+  <img src="https://img.shields.io/badge/Platform-Android%20arm64--v8a%20(16KB)%20%7C%20armeabi--v7a-brightgreen?style=for-the-badge&logo=android" alt="Platform" />
   <img src="https://img.shields.io/badge/ABI-Native%20ABI%203-blue?style=for-the-badge" alt="ABI" />
-  <img src="https://img.shields.io/badge/Kotogram-v0.4.22%2B%20(Host%20119)-orange?style=for-the-badge" alt="Kotogram Version" />
-  <img src="https://img.shields.io/badge/SDK-v0.4.12-7F52FF?style=for-the-badge" alt="SDK Version" />
+  <img src="https://img.shields.io/badge/Kotogram-v0.4.27%2B%20(Host%20124)-orange?style=for-the-badge" alt="Kotogram Version" />
+  <img src="https://img.shields.io/badge/SDK-v0.4.15-7F52FF?style=for-the-badge" alt="SDK Version" />
   <img src="https://img.shields.io/badge/License-MIT-purple?style=for-the-badge" alt="License" />
 </p>
 
