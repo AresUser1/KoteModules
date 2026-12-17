@@ -5348,40 +5348,65 @@
       "id": "top",
       "name": "top",
       "display_name": "Top",
-      "author": "Kote",
-      "description": "[ru] Модуль для просмотра топа активности пользователей по количеству сообщений в чате (график + статистика). [en] Chat leaderboard by message count with graphical chart.",
-      "version": "1.2.0",
+      "author": "@Scp079Modules / Ported by Kote",
+      "description": "[ru] Топ активности в чате с инлайн-настройками (.topcfg/.chatcfg), периодами времени (12h..1y), фильтрами, режимами имён, блоклистом и графиком. [en] Chat top list with inline config, filters, time range, blocklist, and name display modes.",
+      "version": "2.0.0",
       "kind": "so",
       "abi": "arm64-v8a, armeabi-v7a",
       "commands": [
         {
           "name": "top",
-          "doc": "[ru] Посмотреть топ пользователей по количеству сообщений в чате (график + статистика) [en] View top chat members by message count with graphical chart",
-          "usage": "[число]"
+          "doc": "[ru] Топ активности в чате (без аргументов = всё время) [en] View top in chat",
+          "usage": "[12h|1d|7d|2w|1m|1y]"
+        },
+        {
+          "name": "chatcfg",
+          "doc": "[ru] Инлайн-настройки Top для текущего чата [en] Inline settings for current chat",
+          "usage": ""
+        },
+        {
+          "name": "topcfg",
+          "doc": "[ru] Глобальные инлайн-настройки Top [en] Global inline settings",
+          "usage": ""
+        },
+        {
+          "name": "blockuser",
+          "doc": "[ru] Добавить пользователя в блоклист Top [en] Add user to top blocklist",
+          "usage": "[reply|id|@user]"
+        },
+        {
+          "name": "unblockuser",
+          "doc": "[ru] Убрать пользователя из блоклиста Top [en] Remove user from top blocklist",
+          "usage": "[reply|id|@user]"
+        },
+        {
+          "name": "blocklist",
+          "doc": "[ru] Показать заблокированные ID [en] Show blocked user IDs",
+          "usage": ""
         }
       ],
-      "size": 1657880,
-      "sha256": "3443f8c8e5546749fe5e513376a159cec03179c1c5a8b2f29fd65c8dce14df35",
-      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@8276d67/dist/android-arm64-v8a/top.so",
+      "size": 1701352,
+      "sha256": "15169c38c95fc1aefe6cc93cf96595b2618cceecfaee09bb638c30eae205c676",
+      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@b39d22e/dist/android-arm64-v8a/top.so",
       "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/top.cpp",
       "license": "MIT",
       "min_host_version": 60,
-      "size_arm64": 1657880,
-      "sha256_arm64": "3443f8c8e5546749fe5e513376a159cec03179c1c5a8b2f29fd65c8dce14df35",
-      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@8276d67/dist/android-arm64-v8a/top.so",
-      "size_arm32": 794772,
-      "sha256_arm32": "2785732edcb15404fb7f06af9d14469674633a9700a76017d91d765bb289ace8",
-      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/top.so",
+      "size_arm64": 1701352,
+      "sha256_arm64": "15169c38c95fc1aefe6cc93cf96595b2618cceecfaee09bb638c30eae205c676",
+      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@b39d22e/dist/android-arm64-v8a/top.so",
+      "size_arm32": 1259644,
+      "sha256_arm32": "ca05890313b98f26a9e742b6eec132194dc29a90b3d2b0eaa5c8dbb56d0951fb",
+      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@b39d22e/dist/android-armeabi-v7a/top.so",
       "architectures": {
         "arm64-v8a": {
-          "sha256": "3443f8c8e5546749fe5e513376a159cec03179c1c5a8b2f29fd65c8dce14df35",
-          "size": 1657880,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@8276d67/dist/android-arm64-v8a/top.so"
+          "sha256": "15169c38c95fc1aefe6cc93cf96595b2618cceecfaee09bb638c30eae205c676",
+          "size": 1701352,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@b39d22e/dist/android-arm64-v8a/top.so"
         },
         "armeabi-v7a": {
-          "sha256": "2785732edcb15404fb7f06af9d14469674633a9700a76017d91d765bb289ace8",
-          "size": 794772,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/top.so"
+          "sha256": "ca05890313b98f26a9e742b6eec132194dc29a90b3d2b0eaa5c8dbb56d0951fb",
+          "size": 1259644,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@b39d22e/dist/android-armeabi-v7a/top.so"
         }
       },
       "verified": true
