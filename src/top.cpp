@@ -18,6 +18,8 @@
 #include <cstdint>
 #include <cstring>
 #include <cmath>
+#include <ctime>
+#include <set>
 #include <zlib.h>
 
 // ── Кастомные премиум-эмодзи из оригинального модуля ───────────────────────────
@@ -461,6 +463,355 @@ static std::string trim(const std::string& s) {
     return s.substr(first, last - first + 1);
 }
 
+// ── Настройки v2.0.0 (глобальные, per-chat и блоклист) ────────────────────────
+
+struct TopConfig {
+    int top_limit = 20;
+    bool show_chart = true;
+    bool hide_bots = false;
+    bool hide_deleted = true;
+    std::string name_mode = "link";   // link | username | plain | id
+    std::string msg_filter = "all";   // all | text | media
+};
+
+static std::string cfg_key_for_chat(long long cid) {
+    return "top_cfg_chat_" + std::to_string(cid);
+}
+
+static TopConfig parse_top_cfg(const std::string& raw, const TopConfig& base) {
+    TopConfig c = base;
+    if (raw.empty()) return c;
+    auto j = nlohmann::json::parse(raw, nullptr, false);
+    if (!j.is_object()) return c;
+    c.top_limit    = std::clamp(j.value("top_limit", c.top_limit), 5, 50);
+    c.show_chart   = j.value("show_chart", c.show_chart);
+    c.hide_bots    = j.value("hide_bots", c.hide_bots);
+    c.hide_deleted = j.value("hide_deleted", c.hide_deleted);
+    c.name_mode    = j.value("name_mode", c.name_mode);
+    c.msg_filter   = j.value("msg_filter", c.msg_filter);
+    return c;
+}
+
+static std::string dump_top_cfg(const TopConfig& c) {
+    nlohmann::json j = {
+        {"top_limit", c.top_limit},
+        {"show_chart", c.show_chart},
+        {"hide_bots", c.hide_bots},
+        {"hide_deleted", c.hide_deleted},
+        {"name_mode", c.name_mode},
+        {"msg_filter", c.msg_filter},
+    };
+    return j.dump();
+}
+
+static TopConfig load_global_cfg(koto_ctx* ctx, const koto_api* api) {
+    TopConfig def;
+    if (api->cfg_get) {
+        char cbuf[64] = {0};
+        if (api->cfg_get(ctx, "TOP_LIMIT", cbuf, sizeof(cbuf) - 1) > 0 && cbuf[0]) {
+            int tl = std::atoi(cbuf);
+            if (tl >= 5 && tl <= 50) def.top_limit = tl;
+        }
+    }
+    if (!api->db_get) return def;
+    char buf[2048] = {0};
+    int n = api->db_get(ctx, "top_cfg_global", buf, sizeof(buf) - 1);
+    if (n > 0) return parse_top_cfg(std::string(buf, (size_t)n), def);
+    return def;
+}
+
+static bool has_chat_cfg(koto_ctx* ctx, const koto_api* api, long long cid) {
+    if (!api->db_get) return false;
+    char buf[16] = {0};
+    return api->db_get(ctx, cfg_key_for_chat(cid).c_str(), buf, sizeof(buf) - 1) > 0;
+}
+
+static TopConfig load_effective_cfg(koto_ctx* ctx, const koto_api* api, long long cid) {
+    TopConfig g = load_global_cfg(ctx, api);
+    if (!api->db_get || cid == 0) return g;
+    char buf[2048] = {0};
+    int n = api->db_get(ctx, cfg_key_for_chat(cid).c_str(), buf, sizeof(buf) - 1);
+    if (n > 0) return parse_top_cfg(std::string(buf, (size_t)n), g);
+    return g;
+}
+
+static void save_cfg(koto_ctx* ctx, const koto_api* api, bool is_chat, long long cid, const TopConfig& c) {
+    if (!api->db_set) return;
+    std::string k = is_chat ? cfg_key_for_chat(cid) : std::string("top_cfg_global");
+    std::string d = dump_top_cfg(c);
+    api->db_set(ctx, k.c_str(), d.c_str());
+}
+
+static std::set<long long> load_blocklist(koto_ctx* ctx, const koto_api* api) {
+    std::set<long long> bl;
+    if (!api->db_get) return bl;
+    char buf[8192] = {0};
+    int n = api->db_get(ctx, "top_blocklist", buf, sizeof(buf) - 1);
+    if (n <= 0) return bl;
+    auto j = nlohmann::json::parse(buf, buf + n, nullptr, false);
+    if (j.is_array()) {
+        for (const auto& v : j) {
+            if (v.is_number_integer()) bl.insert(v.get<long long>());
+        }
+    }
+    return bl;
+}
+
+static void save_blocklist(koto_ctx* ctx, const koto_api* api, const std::set<long long>& bl) {
+    if (!api->db_set) return;
+    nlohmann::json arr = nlohmann::json::array();
+    for (long long uid : bl) arr.push_back(uid);
+    std::string d = arr.dump();
+    api->db_set(ctx, "top_blocklist", d.c_str());
+}
+
+static bool parse_time_range(const std::string& tok, long long& sec_out, std::string& label_out) {
+    if (tok.size() < 2) return false;
+    char unit = (char)std::tolower((unsigned char)tok.back());
+    std::string num_s = tok.substr(0, tok.size() - 1);
+    for (char c : num_s) {
+        if (!std::isdigit((unsigned char)c)) return false;
+    }
+    long long n = std::atoll(num_s.c_str());
+    if (n <= 0 || n > 10000) return false;
+    long long mult = 0;
+    if (unit == 'h') mult = 3600LL;
+    else if (unit == 'd') mult = 86400LL;
+    else if (unit == 'w') mult = 7LL * 86400LL;
+    else if (unit == 'm') mult = 30LL * 86400LL;
+    else if (unit == 'y') mult = 365LL * 86400LL;
+    else return false;
+    sec_out = n * mult;
+    label_out = num_s + std::string(1, unit);
+    return true;
+}
+
+static bool is_bot_username(const std::string& u) {
+    if (u.size() < 3) return false;
+    std::string low = u;
+    std::transform(low.begin(), low.end(), low.begin(), [](unsigned char c) { return (char)std::tolower(c); });
+    return low.size() >= 3 && low.compare(low.size() - 3, 3, "bot") == 0;
+}
+
+static bool is_deleted_name(const std::string& name) {
+    if (name.empty()) return true;
+    std::string low = name;
+    std::transform(low.begin(), low.end(), low.begin(), [](unsigned char c) { return (char)std::tolower(c); });
+    return low == "deleted account" || low == "удалённый аккаунт" || low == "удаленный аккаунт";
+}
+
+static std::string name_mode_label(const std::string& m, bool en) {
+    if (m == "username") return "@username";
+    if (m == "plain") return en ? "Plain name" : "Просто имя";
+    if (m == "id") return en ? "Name + ID" : "Имя + ID";
+    return en ? "Clickable link" : "Ссылка-имя";
+}
+
+static std::string filter_label(const std::string& f, bool en) {
+    if (f == "text") return en ? "Text only" : "Только текст";
+    if (f == "media") return en ? "Media only" : "Только медиа";
+    return en ? "All messages" : "Все сообщения";
+}
+
+static void render_cfg_menu(koto_ctx* ctx, const koto_api* api, bool is_chat, long long target_cid) {
+    bool en = koto_is_lang_en(ctx, api) != 0;
+    TopConfig cfg = is_chat ? load_effective_cfg(ctx, api, target_cid) : load_global_cfg(ctx, api);
+    bool custom_chat = is_chat && has_chat_cfg(ctx, api, target_cid);
+
+    api->c_reset(ctx);
+    api->c_fmt(ctx, is_chat
+        ? (en ? "⚙️ Top Settings (Current Chat)\n\n" : "⚙️ Настройки Top (текущий чат)\n\n")
+        : (en ? "⚙️ Top Settings (Global)\n\n" : "⚙️ Настройки Top (глобальные)\n\n"), KOTO_ENT_BOLD);
+
+    if (is_chat) {
+        api->c_text(ctx, en ? "Mode: " : "Режим: ");
+        api->c_fmt(ctx, custom_chat ? (en ? "Custom for chat\n" : "Индивидуальные\n")
+                                    : (en ? "Inherited from global\n" : "Из глобальных\n"), KOTO_ENT_CODE);
+    }
+    api->c_text(ctx, en ? "• Top limit: " : "• Топ пользователей: ");
+    api->c_fmt(ctx, (std::to_string(cfg.top_limit) + "\n").c_str(), KOTO_ENT_CODE);
+    api->c_text(ctx, en ? "• Chart PNG: " : "• График PNG: ");
+    api->c_fmt(ctx, (cfg.show_chart ? "ON\n" : "OFF\n"), KOTO_ENT_CODE);
+    api->c_text(ctx, en ? "• Name display: " : "• Отображение имён: ");
+    api->c_fmt(ctx, (name_mode_label(cfg.name_mode, en) + "\n").c_str(), KOTO_ENT_CODE);
+    api->c_text(ctx, en ? "• Hide bots: " : "• Скрывать ботов: ");
+    api->c_fmt(ctx, (cfg.hide_bots ? "ON\n" : "OFF\n"), KOTO_ENT_CODE);
+    api->c_text(ctx, en ? "• Hide deleted: " : "• Скрывать удалённых: ");
+    api->c_fmt(ctx, (cfg.hide_deleted ? "ON\n" : "OFF\n"), KOTO_ENT_CODE);
+    api->c_text(ctx, en ? "• Message filter: " : "• Фильтр сообщений: ");
+    api->c_fmt(ctx, (filter_label(cfg.msg_filter, en) + "\n").c_str(), KOTO_ENT_CODE);
+
+    std::string pfx = is_chat ? ("topcfg:c:" + std::to_string(target_cid) + ":") : "topcfg:g:0:";
+    if (api->c_button) {
+        api->c_button(ctx, ((en ? "Limit: " : "Топ: ") + std::to_string(cfg.top_limit)).c_str(), (pfx + "limit").c_str(), 1);
+        api->c_button(ctx, (std::string(en ? "Chart: " : "График: ") + (cfg.show_chart ? "✅" : "❌")).c_str(), (pfx + "chart").c_str(), 0);
+        api->c_button(ctx, ((en ? "Names: " : "Имена: ") + name_mode_label(cfg.name_mode, en)).c_str(), (pfx + "name").c_str(), 1);
+        api->c_button(ctx, (std::string(en ? "Hide bots: " : "Без ботов: ") + (cfg.hide_bots ? "✅" : "❌")).c_str(), (pfx + "bots").c_str(), 1);
+        api->c_button(ctx, (std::string(en ? "Hide del: " : "Без удал.: ") + (cfg.hide_deleted ? "✅" : "❌")).c_str(), (pfx + "del").c_str(), 0);
+        api->c_button(ctx, ((en ? "Filter: " : "Фильтр: ") + filter_label(cfg.msg_filter, en)).c_str(), (pfx + "filter").c_str(), 1);
+        if (is_chat && custom_chat) {
+            api->c_button(ctx, en ? "♻️ Reset to global" : "♻️ Сбросить на глобальные", (pfx + "reset").c_str(), 1);
+        }
+        api->c_button(ctx, en ? "✖️ Close" : "✖️ Закрыть", (pfx + "close").c_str(), 1);
+    }
+}
+
+static void cmd_topcfg(koto_ctx* ctx, const koto_api* api) {
+    if (!api->check_permission(ctx, KOTO_LEVEL_OWNER)) return;
+    render_cfg_menu(ctx, api, false, 0);
+    send_result(ctx, api);
+}
+
+static void cmd_chatcfg(koto_ctx* ctx, const koto_api* api) {
+    if (!api->check_permission(ctx, KOTO_LEVEL_OWNER)) return;
+    long long cid = api->chat_id ? api->chat_id(ctx) : 0;
+    render_cfg_menu(ctx, api, true, cid);
+    send_result(ctx, api);
+}
+
+static void on_callback(koto_ctx* ctx, const koto_api* api) {
+    if (!api->cb_data) return;
+    if (!api->check_permission(ctx, KOTO_LEVEL_OWNER)) {
+        if (api->cb_answer) api->cb_answer(ctx, "Owner only", 1);
+        return;
+    }
+    std::string data = api->cb_data(ctx) ? api->cb_data(ctx) : "";
+    if (data.rfind("topcfg:", 0) != 0) return;
+
+    // format: topcfg:<g|c>:<cid>:<action>
+    std::vector<std::string> parts;
+    std::stringstream ss(data);
+    std::string tok;
+    while (std::getline(ss, tok, ':')) parts.push_back(tok);
+    if (parts.size() < 4) return;
+
+    bool is_chat = (parts[1] == "c");
+    long long target_cid = std::atoll(parts[2].c_str());
+    const std::string& act = parts[3];
+
+    if (act == "close") {
+        if (api->cb_answer) api->cb_answer(ctx, "OK", 0);
+        if (api->delete_msg) api->delete_msg(ctx);
+        return;
+    }
+    if (act == "reset" && is_chat) {
+        if (api->db_del) api->db_del(ctx, cfg_key_for_chat(target_cid).c_str());
+        if (api->cb_answer) api->cb_answer(ctx, "♻️ Reset", 0);
+        render_cfg_menu(ctx, api, true, target_cid);
+        if (api->c_edit) api->c_edit(ctx, 0);
+        return;
+    }
+
+    TopConfig cfg = is_chat ? load_effective_cfg(ctx, api, target_cid) : load_global_cfg(ctx, api);
+    if (act == "limit") {
+        static const int limits[] = {5, 10, 15, 20, 30, 50};
+        int next = 10;
+        for (size_t i = 0; i < 6; ++i) {
+            if (cfg.top_limit == limits[i]) { next = limits[(i + 1) % 6]; break; }
+        }
+        cfg.top_limit = next;
+    } else if (act == "chart") {
+        cfg.show_chart = !cfg.show_chart;
+    } else if (act == "bots") {
+        cfg.hide_bots = !cfg.hide_bots;
+    } else if (act == "del") {
+        cfg.hide_deleted = !cfg.hide_deleted;
+    } else if (act == "name") {
+        if (cfg.name_mode == "link") cfg.name_mode = "username";
+        else if (cfg.name_mode == "username") cfg.name_mode = "plain";
+        else if (cfg.name_mode == "plain") cfg.name_mode = "id";
+        else cfg.name_mode = "link";
+    } else if (act == "filter") {
+        if (cfg.msg_filter == "all") cfg.msg_filter = "text";
+        else if (cfg.msg_filter == "text") cfg.msg_filter = "media";
+        else cfg.msg_filter = "all";
+    }
+
+    save_cfg(ctx, api, is_chat, target_cid, cfg);
+    if (api->cb_answer) api->cb_answer(ctx, "✅ Saved", 0);
+    render_cfg_menu(ctx, api, is_chat, target_cid);
+    if (api->c_edit) api->c_edit(ctx, 0);
+}
+
+static long long resolve_target_uid(koto_ctx* ctx, const koto_api* api) {
+    const char* raw = api->cmd_args ? api->cmd_args(ctx) : nullptr;
+    std::string arg = raw ? trim(raw) : "";
+    if (!arg.empty()) {
+        if (arg[0] == '@') arg = arg.substr(1);
+        bool all_dig = !arg.empty();
+        for (char c : arg) if (!std::isdigit((unsigned char)c)) { all_dig = false; break; }
+        if (all_dig) return std::atoll(arg.c_str());
+        if (api->resolve) return api->resolve(ctx, arg.c_str());
+    }
+    if (api->reply_sender_id) {
+        long long rsid = api->reply_sender_id(ctx);
+        if (rsid > 0) return rsid;
+    }
+    return 0;
+}
+
+static void cmd_blockuser(koto_ctx* ctx, const koto_api* api) {
+    if (!api->check_permission(ctx, KOTO_LEVEL_OWNER)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
+    long long uid = resolve_target_uid(ctx, api);
+    api->c_reset(ctx);
+    if (uid <= 0) {
+        api->c_fmt(ctx, en ? "❌ Specify user ID, @username, or reply to a message."
+                           : "❌ Укажи ID, @username или ответь на сообщение пользователя.", KOTO_ENT_BOLD);
+        send_result(ctx, api);
+        return;
+    }
+    auto bl = load_blocklist(ctx, api);
+    bl.insert(uid);
+    save_blocklist(ctx, api, bl);
+    api->c_text(ctx, en ? "🚫 Added to Top blocklist: " : "🚫 Добавлен в блоклист Top: ");
+    api->c_fmt(ctx, std::to_string(uid).c_str(), KOTO_ENT_CODE);
+    send_result(ctx, api);
+}
+
+static void cmd_unblockuser(koto_ctx* ctx, const koto_api* api) {
+    if (!api->check_permission(ctx, KOTO_LEVEL_OWNER)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
+    long long uid = resolve_target_uid(ctx, api);
+    api->c_reset(ctx);
+    if (uid <= 0) {
+        api->c_fmt(ctx, en ? "❌ Specify user ID, @username, or reply to a message."
+                           : "❌ Укажи ID, @username или ответь на сообщение пользователя.", KOTO_ENT_BOLD);
+        send_result(ctx, api);
+        return;
+    }
+    auto bl = load_blocklist(ctx, api);
+    bool removed = bl.erase(uid) > 0;
+    save_blocklist(ctx, api, bl);
+    api->c_text(ctx, removed
+        ? (en ? "✅ Removed from Top blocklist: " : "✅ Удалён из блоклиста Top: ")
+        : (en ? "ℹ️ Not in Top blocklist: " : "ℹ️ Нет в блоклисте Top: "));
+    api->c_fmt(ctx, std::to_string(uid).c_str(), KOTO_ENT_CODE);
+    send_result(ctx, api);
+}
+
+static void cmd_blocklist(koto_ctx* ctx, const koto_api* api) {
+    if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
+    auto bl = load_blocklist(ctx, api);
+    api->c_reset(ctx);
+    if (bl.empty()) {
+        api->c_fmt(ctx, en ? "📋 Top blocklist is empty." : "📋 Блоклист Top пуст.", KOTO_ENT_BOLD);
+        send_result(ctx, api);
+        return;
+    }
+    api->c_fmt(ctx, (std::string(en ? "🚫 Top Blocklist (" : "🚫 Блоклист Top (") +
+                     std::to_string(bl.size()) + "):\n\n").c_str(), KOTO_ENT_BOLD);
+    for (long long uid : bl) {
+        std::string nm = koto_utils::get_user_name(api, ctx, uid);
+        api->c_text(ctx, "• ");
+        api->c_fmt(ctx, std::to_string(uid).c_str(), KOTO_ENT_CODE);
+        if (!nm.empty()) api->c_text(ctx, (" — " + nm).c_str());
+        api->c_text(ctx, "\n");
+    }
+    send_result(ctx, api);
+}
+
 // ── Обработчик команды .top ───────────────────────────────────────────────────
 
 static void cmd_top(koto_ctx* ctx, const koto_api* api) {
@@ -479,10 +830,11 @@ static void cmd_top(koto_ctx* ctx, const koto_api* api) {
     int ctype = api->chat_type(ctx);
     long long me = api->get_me ? api->get_me(ctx) : 0;
 
-    // Читаем настройки из .cfg (SCAN_LIMIT=0 -> вся история чата, до 200000 сообщ.)
+    // Читаем эффективные настройки (per-chat -> global -> .cfg)
     constexpr int HARD_MAX_SCAN = 200000;
     int cfg_scan_limit = 0; // 0 = вся история
-    int cfg_top_limit = 20;
+    TopConfig eff = load_effective_cfg(ctx, api, cid);
+    std::set<long long> blocklist = load_blocklist(ctx, api);
     if (api->cfg_get) {
         char cbuf[64] = {0};
         if (api->cfg_get(ctx, "SCAN_LIMIT", cbuf, sizeof(cbuf) - 1) > 0 && cbuf[0]) {
@@ -490,18 +842,15 @@ static void cmd_top(koto_ctx* ctx, const koto_api* api) {
             if (cfg_scan_limit < 0) cfg_scan_limit = 0;
             if (cfg_scan_limit > HARD_MAX_SCAN) cfg_scan_limit = HARD_MAX_SCAN;
         }
-        cbuf[0] = '\0';
-        if (api->cfg_get(ctx, "TOP_LIMIT", cbuf, sizeof(cbuf) - 1) > 0 && cbuf[0]) {
-            int tl = std::atoi(cbuf);
-            if (tl >= 1 && tl <= 50) cfg_top_limit = tl;
-        }
     }
 
     int max_scan_messages = (cfg_scan_limit > 0) ? cfg_scan_limit : HARD_MAX_SCAN;
     bool scan_all_mode = (cfg_scan_limit == 0);
-    int top_n = cfg_top_limit;
+    int top_n = eff.top_limit;
+    long long cutoff_ts = 0;
+    std::string period_label;
 
-    // Считываем аргументы пользователя: .top [all|все] [top_n (1..50)] [scan_limit (>50)]
+    // Считываем аргументы: .top [12h|1d|7d|2w|1m|1y] [all] [top_n (1..50)] [scan_limit (>50)]
     const char* raw_args = api->cmd_args(ctx);
     std::string args = raw_args ? trim(raw_args) : "";
     if (!args.empty()) {
@@ -510,7 +859,12 @@ static void cmd_top(koto_ctx* ctx, const koto_api* api) {
         while (iss >> tok) {
             std::string low = tok;
             std::transform(low.begin(), low.end(), low.begin(), [](unsigned char c) { return (char)std::tolower(c); });
-            if (low == "all" || low == "все" || low == "всё" || low == "0") {
+            long long dur_sec = 0;
+            std::string plabel;
+            if (parse_time_range(low, dur_sec, plabel)) {
+                cutoff_ts = (long long)std::time(nullptr) - dur_sec;
+                period_label = plabel;
+            } else if (low == "all" || low == "все" || low == "всё" || low == "0") {
                 max_scan_messages = HARD_MAX_SCAN;
                 scan_all_mode = true;
             } else {
@@ -524,6 +878,15 @@ static void cmd_top(koto_ctx* ctx, const koto_api* api) {
             }
         }
     }
+
+    auto item_matches_filter = [&](const nlohmann::json& item) -> bool {
+        if (eff.msg_filter == "all") return true;
+        bool has_media = item.value("has_media", false) ||
+                         (item.contains("media") && !item["media"].is_null());
+        if (eff.msg_filter == "media") return has_media;
+        if (eff.msg_filter == "text") return !has_media && !item.value("text", "").empty();
+        return true;
+    };
 
     // ── 1. Режим ЛИЧНОГО ЧАТА (Private) ───────────────────────────────────────
     if (ctype == KOTO_CHAT_PRIVATE || (cid > 0 && ctype == KOTO_CHAT_UNKNOWN)) {
@@ -549,21 +912,28 @@ static void cmd_top(koto_ctx* ctx, const koto_api* api) {
                 int in_chunk = 0;
                 long long min_id = 0;
 
+                bool reached_cutoff = false;
                 for (const auto& item : arr) {
                     if (!item.is_object()) continue;
                     long long mid = item.value("id", 0LL);
                     long long sid = item.value("sender_id", 0LL);
+                    long long mdate = item.value("date", 0LL);
                     bool is_out = item.value("out", false);
+                    if (cutoff_ts > 0 && mdate > 0 && mdate < cutoff_ts) {
+                        reached_cutoff = true;
+                        break;
+                    }
                     if (mid > 0) {
                         if (min_id == 0 || mid < min_id) min_id = mid;
                         in_chunk++;
+                        if (!item_matches_filter(item)) continue;
                         total_scanned++;
                         if (is_out || (me > 0 && sid == me)) my_count++;
                         else their_count++;
                     }
                 }
 
-                if (in_chunk == 0 || min_id == 0 || min_id == offset_id || in_chunk < batch) break;
+                if (reached_cutoff || in_chunk == 0 || min_id == 0 || min_id == offset_id || in_chunk < batch) break;
                 offset_id = (int)min_id;
                 if (total_scanned >= max_scan_messages) {
                     hit_limit = true;
@@ -668,21 +1038,28 @@ static void cmd_top(koto_ctx* ctx, const koto_api* api) {
             int in_chunk = 0;
             long long min_id = 0;
 
+            bool reached_cutoff = false;
             for (const auto& item : arr) {
                 if (!item.is_object()) continue;
                 long long mid = item.value("id", 0LL);
                 long long sid = item.value("sender_id", 0LL);
+                long long mdate = item.value("date", 0LL);
+                if (cutoff_ts > 0 && mdate > 0 && mdate < cutoff_ts) {
+                    reached_cutoff = true;
+                    break;
+                }
                 if (mid > 0) {
                     if (min_id == 0 || mid < min_id) min_id = mid;
                     in_chunk++;
+                    if (!item_matches_filter(item)) continue;
                     total_scanned++;
-                    if (sid > 0) {
+                    if (sid > 0 && !blocklist.count(sid)) {
                         message_counts[sid]++;
                     }
                 }
             }
 
-            if (in_chunk == 0 || min_id == 0 || min_id == offset_id || in_chunk < batch) break;
+            if (reached_cutoff || in_chunk == 0 || min_id == 0 || min_id == offset_id || in_chunk < batch) break;
             offset_id = (int)min_id;
             if (total_scanned >= max_scan_messages) {
                 hit_limit = true;
@@ -713,27 +1090,33 @@ static void cmd_top(koto_ctx* ctx, const koto_api* api) {
     });
 
     std::vector<UserStat> stats;
-    int limit_count = std::min((int)sorted_counts.size(), top_n);
-    for (int i = 0; i < limit_count; ++i) {
+    for (size_t i = 0; i < sorted_counts.size() && (int)stats.size() < top_n; ++i) {
         long long uid = sorted_counts[i].first;
         int count = sorted_counts[i].second;
 
         std::string fname = koto_utils::get_user_first_name(api, ctx, uid);
         if (fname.empty()) fname = koto_utils::get_user_name(api, ctx, uid);
+        std::string uname = koto_utils::get_user_username(api, ctx, uid);
+
+        if (eff.hide_deleted && is_deleted_name(fname)) continue;
+        if (eff.hide_bots && is_bot_username(uname)) continue;
         if (fname.empty()) fname = "ID " + std::to_string(uid);
 
-        std::string uname = koto_utils::get_user_username(api, ctx, uid);
         stats.push_back({uid, count, fname, uname});
     }
 
-    // Генерация PNG диаграммы
-    auto png = render_top_chart(stats, chat_title, total_scanned);
+    // Генерация PNG диаграммы (если включено в настройках)
+    std::string chart_hdr = chat_title + (period_label.empty() ? "" : (" (" + period_label + ")"));
+    std::vector<uint8_t> png;
+    if (eff.show_chart && !stats.empty()) {
+        png = render_top_chart(stats, chart_hdr, total_scanned);
+    }
 
     // Составление текстового сообщения
     api->c_reset(ctx);
     api->c_emoji(ctx, "💬", EMOJI_CHAT);
     api->c_fmt(ctx, en ? " Top users in " : " Топ пользователей в ", KOTO_ENT_BOLD);
-    api->c_fmt(ctx, chat_title.c_str(), KOTO_ENT_BOLD);
+    api->c_fmt(ctx, chart_hdr.c_str(), KOTO_ENT_BOLD);
     api->c_text(ctx, ":\n\n");
 
     for (size_t i = 0; i < stats.size(); ++i) {
@@ -749,9 +1132,16 @@ static void cmd_top(koto_ctx* ctx, const koto_api* api) {
 
         api->c_fmt(ctx, (std::to_string(i + 1) + ". ").c_str(), KOTO_ENT_BOLD);
 
-        if (!st.username.empty()) {
+        if (eff.name_mode == "username" && !st.username.empty()) {
             std::string user_tag = "@" + st.username;
             api->c_fmt(ctx, user_tag.c_str(), KOTO_ENT_BOLD);
+        } else if (eff.name_mode == "plain") {
+            api->c_fmt(ctx, st.name.c_str(), KOTO_ENT_BOLD);
+        } else if (eff.name_mode == "id") {
+            api->c_fmt(ctx, st.name.c_str(), KOTO_ENT_BOLD);
+            api->c_text(ctx, " (");
+            api->c_fmt(ctx, std::to_string(st.user_id).c_str(), KOTO_ENT_CODE);
+            api->c_text(ctx, ")");
         } else {
             std::string url = "tg://user?id=" + std::to_string(st.user_id);
             api->c_url(ctx, st.name.c_str(), url.c_str());
@@ -785,8 +1175,43 @@ static const koto_command COMMANDS[] = {
         "top",
         &cmd_top,
         KOTO_LEVEL_TRUSTED,
-        "[ru] Посмотреть топ пользователей по количеству сообщений в чате (график + статистика). [en] View top users by message count in chat (chart + stats).",
-        "[all | top_n | scan_limit]"
+        "[ru] Посмотреть топ активности в чате с периодом, фильтрами и графиком. [en] View chat top list with time range, filters, and chart.",
+        "[12h|1d|7d|2w|1m|1y | all | top_n]"
+    },
+    {
+        "chatcfg",
+        &cmd_chatcfg,
+        KOTO_LEVEL_OWNER,
+        "[ru] Инлайн-меню настроек Top для текущего чата. [en] Open inline settings menu for current chat.",
+        nullptr
+    },
+    {
+        "topcfg",
+        &cmd_topcfg,
+        KOTO_LEVEL_OWNER,
+        "[ru] Глобальное инлайн-меню настроек Top. [en] Open global inline settings menu.",
+        nullptr
+    },
+    {
+        "blockuser",
+        &cmd_blockuser,
+        KOTO_LEVEL_OWNER,
+        "[ru] Добавить пользователя в блоклист Top. [en] Add user to top blocklist.",
+        "[reply|id|@username]"
+    },
+    {
+        "unblockuser",
+        &cmd_unblockuser,
+        KOTO_LEVEL_OWNER,
+        "[ru] Удалить пользователя из блоклиста Top. [en] Remove user from top blocklist.",
+        "[reply|id|@username]"
+    },
+    {
+        "blocklist",
+        &cmd_blocklist,
+        KOTO_LEVEL_TRUSTED,
+        "[ru] Показать заблокированные ID в Top. [en] Show blocked user IDs.",
+        nullptr
     }
 };
 
@@ -814,20 +1239,20 @@ static const koto_setting_field SETTINGS[] = {
 static const koto_module MODULE = {
     KOTO_MODULE_ABI,
     "top",
-    "[ru] Модуль для просмотра топа активности пользователей по количеству сообщений в чате (график + статистика). [en] Module to view top active users by message count in chat (chart + stats).",
-    "1.2.0",
+    "[ru] Топ активности в чате с инлайн-настройками (.topcfg/.chatcfg), фильтрами, периодами времени, блоклистом и графиком (by @Scp079Modules). [en] View top list in chat with inline config, filters, time range, blocklist, and chart.",
+    "2.0.0",
     60,
     0,
     COMMANDS,
     sizeof(COMMANDS) / sizeof(COMMANDS[0]),
     nullptr, // on_watch
     0,
-    nullptr, // on_callback
+    &on_callback,
     SETTINGS,
     sizeof(SETTINGS) / sizeof(SETTINGS[0]),
-    "https://raw.githubusercontent.com/AresUser1/KoteModules/main/modules/top.so"
+    "https://raw.githubusercontent.com/AresUser1/KoteModules/main/dist/android-arm64-v8a/top.so"
 };
 
-extern "C" const koto_module* koto_module_register(void) {
+extern "C" __attribute__((visibility("default"))) const koto_module* koto_module_register(void) {
     return &MODULE;
 }
