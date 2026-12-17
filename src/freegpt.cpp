@@ -16,7 +16,7 @@
 
 namespace {
 
-constexpr const char* VERSION = "1.0.1";
+constexpr const char* VERSION = "1.1.0";
 
 static std::string trim(const std::string& s) {
     size_t start = s.find_first_not_of(" \t\n\r");
@@ -70,16 +70,16 @@ void cmd_gf(koto_ctx* ctx, const koto_api* api) {
     if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
     else api->c_reply(ctx, 0);
 
-    // Модель и опциональный API-ключ из настроек (.cfg)
-    char model_buf[64] = {0};
-    std::string model = "openai-fast";
+    // Модель, опциональный API-ключ и кастомный endpoint из настроек (.cfg)
+    char model_buf[96] = {0};
+    std::string model = "gpt-oss:20b";
     if (api->cfg_get && api->cfg_get(ctx, "model", model_buf, sizeof(model_buf) - 1) > 0 && model_buf[0]) {
         model = trim(model_buf);
     } else if (api->setting_get && api->setting_get(ctx, "model", model_buf, sizeof(model_buf) - 1) > 0 && model_buf[0]) {
         model = trim(model_buf);
     }
-    if (model == "openai" || model == "gpt-4o" || model.empty()) {
-        model = "openai-fast"; // актуальная бесплатная модель Pollinations
+    if (model == "openai" || model == "gpt-4o" || model == "openai-fast" || model.empty()) {
+        model = "gpt-oss:20b";
     }
 
     char key_buf[256] = {0};
@@ -88,75 +88,122 @@ void cmd_gf(koto_ctx* ctx, const koto_api* api) {
         api_key = trim(key_buf);
     }
 
-    // URL для Pollinations AI API (без сломанного ?model=openai)
-    std::string enc = url_encode(query);
-    std::string url = "https://text.pollinations.ai/" + enc;
-    if (model != "openai-fast") {
-        url += "?model=" + url_encode(model);
+    char base_buf[256] = {0};
+    std::string base_url = "https://api.llm7.io/v1/chat/completions";
+    if (api->cfg_get && api->cfg_get(ctx, "base_url", base_buf, sizeof(base_buf) - 1) > 0 && base_buf[0]) {
+        base_url = trim(base_buf);
+    }
+
+    // Пробуем OpenAI-совместимый бесплатный API (api.llm7.io: gpt-oss:20b -> gemma4:31b -> mistral-Nemo-Instruct-2407)
+    std::vector<std::string> models_to_try = {model};
+    if (base_url.find("llm7.io") != std::string::npos) {
+        for (const char* fb : {"gpt-oss:20b", "gemma4:31b", "mistral-Nemo-Instruct-2407"}) {
+            if (model != fb) models_to_try.push_back(fb);
+        }
     }
 
     std::string answer;
-    int http_status = 0;
+    std::string used_model = model;
+    int last_status = 0;
+    std::string last_err;
     bool got_ok = false;
 
-    // Сначала пробуем через http.request.v1 (видим точный HTTP-код 402/400 и поддерживаем Bearer api_key)
-    nlohmann::json hreq = {
-        {"url", url},
-        {"method", "GET"},
-        {"timeout_ms", 30000},
-        {"headers", {{"User-Agent", "KoteLoader-FreeGPT/1.0.1"}}}
-    };
-    if (!api_key.empty()) {
-        hreq["headers"]["Authorization"] = "Bearer " + api_key;
-    }
-    std::string hraw = koto::services::http_request(ctx, api, hreq.dump());
-    if (!hraw.empty()) {
+    for (const auto& m : models_to_try) {
+        nlohmann::json payload = {
+            {"model", m},
+            {"messages", {{{"role", "user"}, {"content", query}}}}
+        };
+        nlohmann::json headers = {
+            {"Content-Type", "application/json"},
+            {"User-Agent", "KoteLoader-FreeGPT/1.1.0"}
+        };
+        if (!api_key.empty()) {
+            headers["Authorization"] = "Bearer " + api_key;
+        }
+        nlohmann::json hreq = {
+            {"url", base_url},
+            {"method", "POST"},
+            {"timeout_ms", 45000},
+            {"headers", headers},
+            {"body", payload.dump()}
+        };
+        std::string hraw = koto::services::http_request(ctx, api, hreq.dump());
+        if (hraw.empty()) continue;
         try {
             auto hr = nlohmann::json::parse(hraw);
-            http_status = hr.value("status", 0);
-            if (hr.value("ok", false) && http_status >= 200 && http_status < 300) {
-                answer = hr.value("body", "");
-                got_ok = !answer.empty();
-            } else if (http_status == 402 || http_status == 429) {
-                api->c_reset(ctx);
-                api->c_fmt(ctx, en
-                    ? "⏳ Free AI rate limit: 1 request per 45s. Wait a moment or set api_key in .cfg (enter.pollinations.ai)."
-                    : "⏳ Лимит бесплатного API: 1 запрос в 45 сек. Подожди немного или укажи api_key в .cfg (enter.pollinations.ai).",
-                    KOTO_ENT_BOLD);
-                if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
-                else api->c_reply(ctx, 0);
-                return;
-            } else if (http_status == 400) {
-                api->c_reset(ctx);
-                api->c_fmt(ctx, en
-                    ? "🚫 Pollinations rejected this prompt (HTTP 400). Try rephrasing your question."
-                    : "🚫 Pollinations отклонил запрос (HTTP 400). Попробуй перефразировать вопрос.",
-                    KOTO_ENT_BOLD);
-                if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
-                else api->c_reply(ctx, 0);
-                return;
+            last_status = hr.value("status", 0);
+            std::string body = hr.value("body", "");
+            if (hr.value("ok", false) && last_status >= 200 && last_status < 300) {
+                auto bj = nlohmann::json::parse(body);
+                if (bj.contains("choices") && bj["choices"].is_array() && !bj["choices"].empty()) {
+                    const auto& msg = bj["choices"][0]["message"];
+                    if (msg.is_object() && msg.contains("content") && msg["content"].is_string()) {
+                        answer = trim(msg["content"].get<std::string>());
+                        if (!answer.empty()) {
+                            used_model = m;
+                            got_ok = true;
+                            break;
+                        }
+                    }
+                }
+            } else {
+                try {
+                    auto ej = nlohmann::json::parse(body);
+                    if (ej.contains("error") && ej["error"].is_object()) {
+                        last_err = ej["error"].value("message", "");
+                    }
+                } catch (...) {}
+                // Если 429 (общий лимит по IP), нет смысла дёргать остальные модели на том же IP
+                if (last_status == 429 || last_status == 402) break;
             }
         } catch (...) {}
     }
 
-    // Фоллбэк на api->http_get для старых хостов
-    if (!got_ok && http_status == 0) {
-        std::vector<unsigned char> resp(65536, 0);
-        long long n = api->http_get ? api->http_get(ctx, url.c_str(), resp.data(), (int)resp.size() - 1) : -1;
-        if (n > 0) {
-            answer.assign(reinterpret_cast<char*>(resp.data()), (size_t)n);
-            got_ok = true;
+    // Фоллбэк на Pollinations GET (на случай если llm7 на 429/недоступен)
+    if (!got_ok) {
+        std::string enc = url_encode(query);
+        std::string purl = "https://text.pollinations.ai/" + enc;
+        nlohmann::json hreq = {
+            {"url", purl},
+            {"method", "GET"},
+            {"timeout_ms", 30000},
+            {"headers", {{"User-Agent", "KoteLoader-FreeGPT/1.1.0"}}}
+        };
+        std::string hraw = koto::services::http_request(ctx, api, hreq.dump());
+        if (!hraw.empty()) {
+            try {
+                auto hr = nlohmann::json::parse(hraw);
+                int st = hr.value("status", 0);
+                if (hr.value("ok", false) && st >= 200 && st < 300) {
+                    std::string body = trim(hr.value("body", ""));
+                    if (!body.empty() && body.find("<!DOCTYPE") == std::string::npos) {
+                        answer = body;
+                        used_model = "pollinations";
+                        got_ok = true;
+                    }
+                }
+            } catch (...) {}
         }
     }
 
     if (!got_ok || answer.empty()) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, en ? "🚫 Error getting response from AI. Please try again later."
-                           : "🚫 Ошибка получения ответа от нейросети. Попробуйте позже.", KOTO_ENT_BOLD);
+        if (last_status == 429 || last_status == 402) {
+            api->c_fmt(ctx, en
+                ? "⏳ Free AI rate limit reached. Wait ~30s and try again, or set api_key in .cfg."
+                : "⏳ Лимит бесплатного API. Подожди ~30 сек и повтори, либо укажи api_key в .cfg.",
+                KOTO_ENT_BOLD);
+        } else {
+            std::string err_msg = en
+                ? "🚫 Error getting response from AI (HTTP " + std::to_string(last_status) + "). Try again later."
+                : "🚫 Ошибка получения ответа от нейросети (HTTP " + std::to_string(last_status) + "). Попробуйте позже.";
+            api->c_fmt(ctx, err_msg.c_str(), KOTO_ENT_BOLD);
+        }
         if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
         else api->c_reply(ctx, 0);
         return;
     }
+    model = used_model;
 
     // Формируем результат
     api->c_reset(ctx);
@@ -252,14 +299,21 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
 static const koto_setting_field SETTINGS[] = {
     {
         "model",
-        "[ru] Текстовая модель (по умолчанию openai-fast) [en] Text model (default openai-fast)",
+        "[ru] Текстовая модель (gpt-oss:20b, gemma4:31b, mistral-Nemo-Instruct-2407) [en] Text model",
         KOTO_FIELD_STR,
-        "openai-fast",
+        "gpt-oss:20b",
+        nullptr
+    },
+    {
+        "base_url",
+        "[ru] OpenAI-совместимый URL (по умолчанию api.llm7.io) [en] OpenAI-compatible chat completions URL",
+        KOTO_FIELD_STR,
+        "https://api.llm7.io/v1/chat/completions",
         nullptr
     },
     {
         "api_key",
-        "[ru] Опциональный Pollinations API-ключ (без лимита 45с) [en] Optional Pollinations API key (no 45s limit)",
+        "[ru] Опциональный Bearer API-ключ (llm7/openrouter/groq) [en] Optional Bearer API key",
         KOTO_FIELD_STR,
         "",
         nullptr
