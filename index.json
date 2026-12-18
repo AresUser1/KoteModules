@@ -1,7 +1,7 @@
 {
   "name": "KoteModules Official Repository",
   "version": "2.0.0",
-  "updated": "2026-12-16",
+  "updated": "2026-12-18",
   "modules": [
     {
       "id": "administration",
@@ -1133,6 +1133,53 @@
           "sha256": "9e8522de45b93eac8b0a2d2f247d89b3e31b204866808ce0677c93fbf40b7f56",
           "size": 1370388,
           "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@a2e4670/dist/android-armeabi-v7a/colorpick.so"
+        }
+      },
+      "verified": true
+    },
+    {
+      "id": "compliments",
+      "name": "compliments",
+      "display_name": "Compliments",
+      "author": "@Scp079Modules / Ported by Kote",
+      "description": "[ru] Инлайн-комплименты для девушек с анимацией, защитой от флуда и управлением списком. [en] Inline compliments with animation, flood protection, and list manager.",
+      "version": "4.0.0",
+      "kind": "so",
+      "abi": "arm64-v8a, armeabi-v7a",
+      "commands": [
+        {
+          "name": "ilike",
+          "doc": "[ru] Отправить инлайн-комплимент [en] Send inline compliment",
+          "usage": "[all | @username | id | reply]"
+        },
+        {
+          "name": "cmp",
+          "doc": "[ru] Управление списком комплиментов [en] Manage compliments list",
+          "usage": "[set|add|del|list|export|reset]"
+        }
+      ],
+      "size": 1611912,
+      "sha256": "6c0d21f49bfc7d7503d4d2553e4859288c81df70be981ded56b2326a80164b08",
+      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@1bf41d7/dist/android-arm64-v8a/compliments.so",
+      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/compliments.cpp",
+      "license": "MIT",
+      "min_host_version": 121,
+      "size_arm64": 1611912,
+      "sha256_arm64": "6c0d21f49bfc7d7503d4d2553e4859288c81df70be981ded56b2326a80164b08",
+      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@1bf41d7/dist/android-arm64-v8a/compliments.so",
+      "size_arm32": 1171100,
+      "sha256_arm32": "dc1c65bb6eda4489baa1819891d87634516354b924d0d582dfa48beee9e3498c",
+      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@1bf41d7/dist/android-armeabi-v7a/compliments.so",
+      "architectures": {
+        "arm64-v8a": {
+          "sha256": "6c0d21f49bfc7d7503d4d2553e4859288c81df70be981ded56b2326a80164b08",
+          "size": 1611912,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@1bf41d7/dist/android-arm64-v8a/compliments.so"
+        },
+        "armeabi-v7a": {
+          "sha256": "dc1c65bb6eda4489baa1819891d87634516354b924d0d582dfa48beee9e3498c",
+          "size": 1171100,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@1bf41d7/dist/android-armeabi-v7a/compliments.so"
         }
       },
       "verified": true
@@ -4535,6 +4582,48 @@
       }
     },
     {
+      "id": "reactionstats",
+      "name": "reactionstats",
+      "display_name": "ReactionStats",
+      "author": "@Scp079Modules / Ported by Kote",
+      "description": "[ru] Статистика реакций в чате: топ эмодзи, получатели, реакторы, лучшие сообщения и PNG-карточка. [en] Chat reaction statistics with PNG summary card.",
+      "version": "1.4.0",
+      "kind": "so",
+      "abi": "arm64-v8a, armeabi-v7a",
+      "commands": [
+        {
+          "name": "rstats",
+          "doc": "[ru] Статистика реакций (24h/7d/30d/all, -l лимит, -t текст) [en] Reaction stats",
+          "usage": "[period] [-l limit] [-t]"
+        }
+      ],
+      "size": 1685304,
+      "sha256": "e1fe36019f49ff9a0c12a08b0e8d52ab4e27f98f80fa941af082f650dcf366ca",
+      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@1bf41d7/dist/android-arm64-v8a/reactionstats.so",
+      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/reactionstats.cpp",
+      "license": "MIT",
+      "min_host_version": 121,
+      "size_arm64": 1685304,
+      "sha256_arm64": "e1fe36019f49ff9a0c12a08b0e8d52ab4e27f98f80fa941af082f650dcf366ca",
+      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@1bf41d7/dist/android-arm64-v8a/reactionstats.so",
+      "size_arm32": 1242576,
+      "sha256_arm32": "d543ff6d8e94ab018616a9468fd7c32aa7cba9f810cfb6a44593cb91028f84d2",
+      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@1bf41d7/dist/android-armeabi-v7a/reactionstats.so",
+      "architectures": {
+        "arm64-v8a": {
+          "sha256": "e1fe36019f49ff9a0c12a08b0e8d52ab4e27f98f80fa941af082f650dcf366ca",
+          "size": 1685304,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@1bf41d7/dist/android-arm64-v8a/reactionstats.so"
+        },
+        "armeabi-v7a": {
+          "sha256": "d543ff6d8e94ab018616a9468fd7c32aa7cba9f810cfb6a44593cb91028f84d2",
+          "size": 1242576,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@1bf41d7/dist/android-armeabi-v7a/reactionstats.so"
+        }
+      },
+      "verified": true
+    },
+    {
       "id": "rp",
       "name": "rp",
       "display_name": "Role-Play (РП команды)",
@@ -5836,6 +5925,48 @@
           "sha256": "23fb2209b2e4f4a1fa8f61cd6e835f5574f820f52a2f7f8636cc4c8cd2b0e0e0",
           "size": 836900,
           "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/weather.so"
+        }
+      },
+      "verified": true
+    },
+    {
+      "id": "webshot",
+      "name": "webshot",
+      "display_name": "WebShot",
+      "author": "@Scp079Modules / Ported by Kote",
+      "description": "[ru] Делает скриншоты сайтов по ссылке или реплаю (-m мобильный, -f вся страница, -d документ). [en] Capture website screenshots by URL or reply.",
+      "version": "1.0.0",
+      "kind": "so",
+      "abi": "arm64-v8a, armeabi-v7a",
+      "commands": [
+        {
+          "name": "ws",
+          "doc": "[ru] Скриншот сайта (-m мобильный, -f вся страница, -d документ) [en] Website screenshot",
+          "usage": "[-m] [-f] [-d] <url | reply>"
+        }
+      ],
+      "size": 1515824,
+      "sha256": "d417415be3bcd7c3f6f20978a19c6bfa8a832f29c52af9cbdba7f6644873b39f",
+      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@1bf41d7/dist/android-arm64-v8a/webshot.so",
+      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/webshot.cpp",
+      "license": "MIT",
+      "min_host_version": 118,
+      "size_arm64": 1515824,
+      "sha256_arm64": "d417415be3bcd7c3f6f20978a19c6bfa8a832f29c52af9cbdba7f6644873b39f",
+      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@1bf41d7/dist/android-arm64-v8a/webshot.so",
+      "size_arm32": 1082800,
+      "sha256_arm32": "1347acdb07ee2b78a41c7dadb351fa75d20d5b7304a4f12de3743f243eb0f251",
+      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@1bf41d7/dist/android-armeabi-v7a/webshot.so",
+      "architectures": {
+        "arm64-v8a": {
+          "sha256": "d417415be3bcd7c3f6f20978a19c6bfa8a832f29c52af9cbdba7f6644873b39f",
+          "size": 1515824,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@1bf41d7/dist/android-arm64-v8a/webshot.so"
+        },
+        "armeabi-v7a": {
+          "sha256": "1347acdb07ee2b78a41c7dadb351fa75d20d5b7304a4f12de3743f243eb0f251",
+          "size": 1082800,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@1bf41d7/dist/android-armeabi-v7a/webshot.so"
         }
       },
       "verified": true
