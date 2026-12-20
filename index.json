@@ -1,8 +1,56 @@
 {
   "name": "KoteModules Official Repository",
   "version": "2.0.0",
-  "updated": "2026-12-18",
+  "updated": "2026-12-20",
   "modules": [
+    {
+      "id": "VoiceToText",
+      "name": "VoiceToText",
+      "display_name": "Voice to Text",
+      "author": "Kote",
+      "description": "[ru] Распознавание голосовых и видеосообщений в текст через Google STT (by kote). [en] Voice and video note speech-to-text transcriber (by kote).",
+      "version": "1.0.0",
+      "kind": "so",
+      "abi": "arm64-v8a, armeabi-v7a",
+      "commands": [
+        {
+          "name": "v2t",
+          "doc": "[ru] Расшифровать голосовое/видеосообщение в ответ [en] Transcribe voice/video note in reply",
+          "usage": ""
+        },
+        {
+          "name": "v2tauto",
+          "doc": "[ru] Переключить авто-расшифровку входящих [en] Toggle auto-transcribe",
+          "usage": ""
+        }
+      ],
+      "size": 1580880,
+      "sha256": "d41be89c95fc8808c4e5378fb5cded5cdfee6159fca3afe1ca245337938dd263",
+      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@8276d67/dist/android-arm64-v8a/VoiceToText.so",
+      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/voicetotext.cpp",
+      "license": "MIT",
+      "min_host_version": 26,
+      "size_arm64": 1580880,
+      "sha256_arm64": "d41be89c95fc8808c4e5378fb5cded5cdfee6159fca3afe1ca245337938dd263",
+      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@8276d67/dist/android-arm64-v8a/VoiceToText.so",
+      "size_arm32": 692976,
+      "sha256_arm32": "66f87a21b695a3f9cdb3a00253d4d30eec1fa9bc1e1373070204562b0b6398d5",
+      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/VoiceToText.so",
+      "source": "https://github.com/AresUser1/KoteModules/blob/main/src/voicetotext.cpp",
+      "architectures": {
+        "arm64-v8a": {
+          "sha256": "d41be89c95fc8808c4e5378fb5cded5cdfee6159fca3afe1ca245337938dd263",
+          "size": 1580880,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@8276d67/dist/android-arm64-v8a/VoiceToText.so"
+        },
+        "armeabi-v7a": {
+          "sha256": "66f87a21b695a3f9cdb3a00253d4d30eec1fa9bc1e1373070204562b0b6398d5",
+          "size": 692976,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/VoiceToText.so"
+        }
+      },
+      "verified": true
+    },
     {
       "id": "administration",
       "name": "administration",
@@ -982,6 +1030,83 @@
           "sha256": "ecd560af78d6dfcb0ff9440b238fb5417d532ee7aaf03c55fb187ca7f122247a",
           "size": 427884,
           "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/chatcopy.so"
+        }
+      },
+      "verified": true
+    },
+    {
+      "id": "chatguard",
+      "name": "chatguard",
+      "display_name": "ChatGuard",
+      "author": "Kote (port of @KaguraReMM)",
+      "description": "[ru] Защита чатов и ЛС от спама, ссылок, стикерпаков и запрещённых слов. [en] Protect groups and PMs from spam, links, stickerpacks, and banned words.",
+      "version": "1.0.0",
+      "kind": "so",
+      "abi": "arm64-v8a, armeabi-v7a",
+      "commands": [
+        {
+          "name": "asall",
+          "doc": "[ru] Включить защиту для всех групп и ЛС (off — выключить везде) [en] Enable guard everywhere (off to disable)",
+          "usage": "[off]"
+        },
+        {
+          "name": "astoggle",
+          "doc": "[ru] Включить или выключить защиту в этом чате [en] Toggle guard in current chat",
+          "usage": ""
+        },
+        {
+          "name": "asadd",
+          "doc": "[ru] Добавить запрещённое слово [en] Add banned word",
+          "usage": "<слово>"
+        },
+        {
+          "name": "asdel",
+          "doc": "[ru] Удалить запрещённое слово [en] Remove banned word",
+          "usage": "<слово>"
+        },
+        {
+          "name": "aslist",
+          "doc": "[ru] Список запрещённых слов и статус [en] List banned words and status",
+          "usage": ""
+        },
+        {
+          "name": "aspack",
+          "doc": "[ru] Забанить стикерпак (реплай на стикер или id) [en] Ban stickerpack (reply or id)",
+          "usage": "[id]"
+        },
+        {
+          "name": "aspackdel",
+          "doc": "[ru] Убрать стикерпак из бана (реплай или id) [en] Unban stickerpack (reply or id)",
+          "usage": "[id]"
+        },
+        {
+          "name": "aspacklist",
+          "doc": "[ru] Список забаненных ID стикерпаков [en] List banned stickerpack IDs",
+          "usage": ""
+        }
+      ],
+      "size": 884984,
+      "sha256": "a222d2cf4838bc5b91b6cd7ad20432e26a2a481b0e0355ce22fb8f8104c5ed56",
+      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/chatguard.so",
+      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/chatguard.cpp",
+      "license": "MIT",
+      "min_host_version": 121,
+      "size_arm64": 884984,
+      "sha256_arm64": "a222d2cf4838bc5b91b6cd7ad20432e26a2a481b0e0355ce22fb8f8104c5ed56",
+      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/chatguard.so",
+      "size_arm32": 656176,
+      "sha256_arm32": "9cf4d206984fb4acfcba3c9aab837c05eed90b84eb3d24370b1e145c72c21955",
+      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/chatguard.so",
+      "architectures": {
+        "arm64-v8a": {
+          "sha256": "a222d2cf4838bc5b91b6cd7ad20432e26a2a481b0e0355ce22fb8f8104c5ed56",
+          "size": 884984,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-arm64-v8a/chatguard.so"
+        },
+        "armeabi-v7a": {
+          "sha256": "9cf4d206984fb4acfcba3c9aab837c05eed90b84eb3d24370b1e145c72c21955",
+          "size": 656176,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/chatguard.so"
         }
       },
       "verified": true
@@ -5820,54 +5945,6 @@
           "sha256": "a512b110f79885487992c88a01ef2030ee9cc75a011d4ddb60f3f147a36c5d91",
           "size": 708700,
           "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/virustotalchecker.so"
-        }
-      },
-      "verified": true
-    },
-    {
-      "id": "VoiceToText",
-      "name": "VoiceToText",
-      "display_name": "Voice to Text",
-      "author": "Kote",
-      "description": "[ru] Распознавание голосовых и видеосообщений в текст через Google STT (by kote). [en] Voice and video note speech-to-text transcriber (by kote).",
-      "version": "1.0.0",
-      "kind": "so",
-      "abi": "arm64-v8a, armeabi-v7a",
-      "commands": [
-        {
-          "name": "v2t",
-          "doc": "[ru] Расшифровать голосовое/видеосообщение в ответ [en] Transcribe voice/video note in reply",
-          "usage": ""
-        },
-        {
-          "name": "v2tauto",
-          "doc": "[ru] Переключить авто-расшифровку входящих [en] Toggle auto-transcribe",
-          "usage": ""
-        }
-      ],
-      "size": 1580880,
-      "sha256": "d41be89c95fc8808c4e5378fb5cded5cdfee6159fca3afe1ca245337938dd263",
-      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@8276d67/dist/android-arm64-v8a/VoiceToText.so",
-      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/voicetotext.cpp",
-      "license": "MIT",
-      "min_host_version": 26,
-      "size_arm64": 1580880,
-      "sha256_arm64": "d41be89c95fc8808c4e5378fb5cded5cdfee6159fca3afe1ca245337938dd263",
-      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@8276d67/dist/android-arm64-v8a/VoiceToText.so",
-      "size_arm32": 692976,
-      "sha256_arm32": "66f87a21b695a3f9cdb3a00253d4d30eec1fa9bc1e1373070204562b0b6398d5",
-      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/VoiceToText.so",
-      "source": "https://github.com/AresUser1/KoteModules/blob/main/src/voicetotext.cpp",
-      "architectures": {
-        "arm64-v8a": {
-          "sha256": "d41be89c95fc8808c4e5378fb5cded5cdfee6159fca3afe1ca245337938dd263",
-          "size": 1580880,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@8276d67/dist/android-arm64-v8a/VoiceToText.so"
-        },
-        "armeabi-v7a": {
-          "sha256": "66f87a21b695a3f9cdb3a00253d4d30eec1fa9bc1e1373070204562b0b6398d5",
-          "size": 692976,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/VoiceToText.so"
         }
       },
       "verified": true
