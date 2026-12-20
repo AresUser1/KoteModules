@@ -422,7 +422,7 @@ static const koto_module MODULE = {
     KOTO_MODULE_ABI,
     "mat_analyzer",
     "[ru] Анализирует маты в чате за последние 10к сообщений (порт MatAnalyzer.py). C++ ABI 3. [en] Chat profanity analyzer. C++ ABI 3.",
-    "1.0.3",
+    "1.0.4",
     27,
     0,
     COMMANDS,
@@ -433,6 +433,6 @@ static const koto_module MODULE = {
     "https://raw.githubusercontent.com/AresUser1/KoteModules/main/modules/mat_analyzer.so"
 };
 
-extern "C" const koto_module* koto_module_register(void) {
+extern "C" __attribute__((visibility("default"))) const koto_module* koto_module_register(void) {
     return &MODULE;
 }
