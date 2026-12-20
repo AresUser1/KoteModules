@@ -1712,7 +1712,7 @@
       "display_name": "FreeGPT",
       "author": "Kote",
       "description": "[ru] Бесплатный ChatGPT (gpt-4o) и генерация изображений (Flux AI) БЕЗ API и БЕЗ ботов (by kote). [en] Free ChatGPT & Flux AI image generation without API keys or bots (by kote).",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "kind": "so",
       "abi": "arm64-v8a, armeabi-v7a",
       "commands": [
@@ -1727,8 +1727,8 @@
           "usage": "<промпт>"
         }
       ],
-      "size": 1617304,
-      "sha256": "b3aeed15aca898176b98a303302a8c6b2f55b1fa3b16410505c74492c2e2ee60",
+      "size": 1631808,
+      "sha256": "7c11644a4ef56b969131d5f41a136cddc02e6ce9a5640dc5394bcee3083b7c20",
       "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@10987c3/dist/android-arm64-v8a/freegpt.so",
       "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/freegpt.cpp",
       "license": "MIT",

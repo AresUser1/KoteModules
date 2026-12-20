@@ -16,7 +16,7 @@
 
 namespace {
 
-constexpr const char* VERSION = "1.1.0";
+constexpr const char* VERSION = "1.2.0";
 
 static std::string trim(const std::string& s) {
     size_t start = s.find_first_not_of(" \t\n\r");
@@ -72,14 +72,14 @@ void cmd_gf(koto_ctx* ctx, const koto_api* api) {
 
     // Модель, опциональный API-ключ и кастомный endpoint из настроек (.cfg)
     char model_buf[96] = {0};
-    std::string model = "gpt-oss:20b";
+    std::string model = "auto";
     if (api->cfg_get && api->cfg_get(ctx, "model", model_buf, sizeof(model_buf) - 1) > 0 && model_buf[0]) {
         model = trim(model_buf);
     } else if (api->setting_get && api->setting_get(ctx, "model", model_buf, sizeof(model_buf) - 1) > 0 && model_buf[0]) {
         model = trim(model_buf);
     }
     if (model == "openai" || model == "gpt-4o" || model == "openai-fast" || model.empty()) {
-        model = "gpt-oss:20b";
+        model = "auto";
     }
 
     char key_buf[256] = {0};
@@ -89,101 +89,129 @@ void cmd_gf(koto_ctx* ctx, const koto_api* api) {
     }
 
     char base_buf[256] = {0};
-    std::string base_url = "https://api.llm7.io/v1/chat/completions";
+    std::string base_url;
     if (api->cfg_get && api->cfg_get(ctx, "base_url", base_buf, sizeof(base_buf) - 1) > 0 && base_buf[0]) {
         base_url = trim(base_buf);
     }
-
-    // Пробуем OpenAI-совместимый бесплатный API (api.llm7.io: gpt-oss:20b -> gemma4:31b -> mistral-Nemo-Instruct-2407)
-    std::vector<std::string> models_to_try = {model};
-    if (base_url.find("llm7.io") != std::string::npos) {
-        for (const char* fb : {"gpt-oss:20b", "gemma4:31b", "mistral-Nemo-Instruct-2407"}) {
-            if (model != fb) models_to_try.push_back(fb);
-        }
-    }
+    // Если пользователь не задал кастомный endpoint/ключ — используем YQCloud (без ключа и лимитов) первым
+    bool has_custom_api = (!api_key.empty()) || (!base_url.empty() && base_url.find("llm7.io") == std::string::npos);
 
     std::string answer;
     std::string used_model = model;
     int last_status = 0;
-    std::string last_err;
     bool got_ok = false;
 
-    for (const auto& m : models_to_try) {
-        nlohmann::json payload = {
-            {"model", m},
-            {"messages", {{{"role", "user"}, {"content", query}}}}
-        };
-        nlohmann::json headers = {
-            {"Content-Type", "application/json"},
-            {"User-Agent", "KoteLoader-FreeGPT/1.1.0"}
-        };
-        if (!api_key.empty()) {
-            headers["Authorization"] = "Bearer " + api_key;
-        }
-        nlohmann::json hreq = {
-            {"url", base_url},
-            {"method", "POST"},
-            {"timeout_ms", 45000},
-            {"headers", headers},
-            {"body", payload.dump()}
-        };
-        std::string hraw = koto::services::http_request(ctx, api, hreq.dump());
-        if (hraw.empty()) continue;
-        try {
-            auto hr = nlohmann::json::parse(hraw);
-            last_status = hr.value("status", 0);
-            std::string body = hr.value("body", "");
-            if (hr.value("ok", false) && last_status >= 200 && last_status < 300) {
-                auto bj = nlohmann::json::parse(body);
-                if (bj.contains("choices") && bj["choices"].is_array() && !bj["choices"].empty()) {
-                    const auto& msg = bj["choices"][0]["message"];
-                    if (msg.is_object() && msg.contains("content") && msg["content"].is_string()) {
-                        answer = trim(msg["content"].get<std::string>());
-                        if (!answer.empty()) {
-                            used_model = m;
-                            got_ok = true;
-                            break;
-                        }
-                    }
-                }
-            } else {
-                try {
-                    auto ej = nlohmann::json::parse(body);
-                    if (ej.contains("error") && ej["error"].is_object()) {
-                        last_err = ej["error"].value("message", "");
-                    }
-                } catch (...) {}
-                // Если 429 (общий лимит по IP), нет смысла дёргать остальные модели на том же IP
-                if (last_status == 429 || last_status == 402) break;
+    auto try_openai_api = [&](const std::string& url, const std::vector<std::string>& models, const std::string& key) {
+        for (const auto& m : models) {
+            nlohmann::json payload = {
+                {"model", m},
+                {"messages", {{{"role", "user"}, {"content", query}}}}
+            };
+            nlohmann::json headers = {
+                {"Content-Type", "application/json"},
+                {"User-Agent", "KoteLoader-FreeGPT/1.2.0"}
+            };
+            if (!key.empty()) {
+                headers["Authorization"] = "Bearer " + key;
             }
-        } catch (...) {}
-    }
-
-    // Фоллбэк на Pollinations GET (на случай если llm7 на 429/недоступен)
-    if (!got_ok) {
-        std::string enc = url_encode(query);
-        std::string purl = "https://text.pollinations.ai/" + enc;
-        nlohmann::json hreq = {
-            {"url", purl},
-            {"method", "GET"},
-            {"timeout_ms", 30000},
-            {"headers", {{"User-Agent", "KoteLoader-FreeGPT/1.1.0"}}}
-        };
-        std::string hraw = koto::services::http_request(ctx, api, hreq.dump());
-        if (!hraw.empty()) {
+            nlohmann::json hreq = {
+                {"url", url},
+                {"method", "POST"},
+                {"timeout_ms", 45000},
+                {"headers", headers},
+                {"body", payload.dump()}
+            };
+            std::string hraw = koto::services::http_request(ctx, api, hreq.dump());
+            if (hraw.empty()) continue;
             try {
                 auto hr = nlohmann::json::parse(hraw);
-                int st = hr.value("status", 0);
-                if (hr.value("ok", false) && st >= 200 && st < 300) {
-                    std::string body = trim(hr.value("body", ""));
-                    if (!body.empty() && body.find("<!DOCTYPE") == std::string::npos) {
-                        answer = body;
-                        used_model = "pollinations";
-                        got_ok = true;
+                last_status = hr.value("status", 0);
+                std::string body = hr.value("body", "");
+                if (hr.value("ok", false) && last_status >= 200 && last_status < 300) {
+                    auto bj = nlohmann::json::parse(body);
+                    if (bj.contains("choices") && bj["choices"].is_array() && !bj["choices"].empty()) {
+                        const auto& msg = bj["choices"][0]["message"];
+                        if (msg.is_object() && msg.contains("content") && msg["content"].is_string()) {
+                            answer = trim(msg["content"].get<std::string>());
+                            if (!answer.empty()) {
+                                used_model = m;
+                                got_ok = true;
+                                return true;
+                            }
+                        }
                     }
+                } else {
+                    if (last_status == 429 || last_status == 402) return false;
                 }
             } catch (...) {}
         }
+        return false;
+    };
+
+    auto try_yqcloud = [&]() {
+        nlohmann::json payload = {
+            {"prompt", query},
+            {"userId", "#/chat/koteloader"},
+            {"network", true},
+            {"system", ""},
+            {"withoutContext", false},
+            {"stream", false}
+        };
+        nlohmann::json hreq = {
+            {"url", "https://api.binjie.fun/api/generateStream"},
+            {"method", "POST"},
+            {"timeout_ms", 45000},
+            {"headers", {
+                {"Content-Type", "application/json"},
+                {"Origin", "https://chat18.aichatos.xyz"},
+                {"Referer", "https://chat18.aichatos.xyz/"},
+                {"User-Agent", "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36"}
+            }},
+            {"body", payload.dump()}
+        };
+        std::string hraw = koto::services::http_request(ctx, api, hreq.dump());
+        if (hraw.empty()) return false;
+        try {
+            auto hr = nlohmann::json::parse(hraw);
+            last_status = hr.value("status", 0);
+            if (hr.value("ok", false) && last_status >= 200 && last_status < 300) {
+                std::string body = trim(hr.value("body", ""));
+                if (!body.empty() && body.find("<!DOCTYPE") == std::string::npos && body.find("<html") == std::string::npos) {
+                    answer = body;
+                    used_model = "yqcloud-gpt";
+                    got_ok = true;
+                    return true;
+                }
+            }
+        } catch (...) {}
+        return false;
+    };
+
+    // 1. Если задан свой api_key или кастомный base_url — сначала идём туда
+    if (has_custom_api) {
+        std::string url = base_url.empty() ? "https://api.llm7.io/v1/chat/completions" : base_url;
+        std::string m = (model == "auto") ? "gpt-oss:20b" : model;
+        try_openai_api(url, {m}, api_key);
+    }
+
+    // 2. Бесплатный keyless провайдер #1: YQCloud (без ключа, без 429)
+    if (!got_ok) {
+        try_yqcloud();
+    }
+
+    // 3. Фоллбэк #2: api.llm7.io (если YQCloud недоступен)
+    if (!got_ok) {
+        std::vector<std::string> llm7_models;
+        if (model != "auto") llm7_models.push_back(model);
+        for (const char* fb : {"gpt-oss:20b", "gemma4:31b", "mistral-Nemo-Instruct-2407"}) {
+            if (model != fb) llm7_models.push_back(fb);
+        }
+        try_openai_api("https://api.llm7.io/v1/chat/completions", llm7_models, api_key);
+    }
+
+    // 4. Фоллбэк #3: Pollinations POST /openai (openai-fast)
+    if (!got_ok) {
+        try_openai_api("https://text.pollinations.ai/openai", {"openai-fast"}, "");
     }
 
     if (!got_ok || answer.empty()) {
@@ -299,16 +327,16 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
 static const koto_setting_field SETTINGS[] = {
     {
         "model",
-        "[ru] Текстовая модель (gpt-oss:20b, gemma4:31b, mistral-Nemo-Instruct-2407) [en] Text model",
+        "[ru] Текстовая модель (auto = бесплатная без лимитов, или модель для своего API) [en] Text model (auto = free unlimited, or custom API model)",
         KOTO_FIELD_STR,
-        "gpt-oss:20b",
+        "auto",
         nullptr
     },
     {
         "base_url",
-        "[ru] OpenAI-совместимый URL (по умолчанию api.llm7.io) [en] OpenAI-compatible chat completions URL",
+        "[ru] Свой OpenAI-совместимый URL (пусто = авто YQCloud -> llm7 -> Pollinations) [en] Custom OpenAI-compatible URL (empty = auto)",
         KOTO_FIELD_STR,
-        "https://api.llm7.io/v1/chat/completions",
+        "",
         nullptr
     },
     {
