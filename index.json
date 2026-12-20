@@ -427,7 +427,7 @@
       "display_name": "Авто-ласт (AutoLast)",
       "author": "Kote",
       "description": "[ru] Продвинутый 'ласт' автоответчик для игр (готовы / го) с белыми списками и хардмодом. [en] Automatic mark-as-read for incoming dialogs and messages.",
-      "version": "1.8.0",
+      "version": "1.8.1",
       "kind": "so",
       "abi": "arm64-v8a, armeabi-v7a",
       "commands": [
@@ -467,28 +467,28 @@
           "usage": ""
         }
       ],
-      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@8276d67/dist/android-arm64-v8a/autolast.so",
+      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@9b9e601/dist/android-arm64-v8a/autolast.so",
       "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/autolast.cpp",
       "license": "MIT",
       "min_host_version": 26,
-      "size": 1412304,
-      "sha256": "a86783e89907c16222480ec181d09f86c70ae013d900bec3642f97e51d435d5a",
-      "size_arm64": 1412304,
-      "sha256_arm64": "a86783e89907c16222480ec181d09f86c70ae013d900bec3642f97e51d435d5a",
-      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@8276d67/dist/android-arm64-v8a/autolast.so",
-      "size_arm32": 623780,
-      "sha256_arm32": "a63313d86b4bfa65945976cfa3fb22b8beb3a379587783ca5b21e860f2e5b58a",
-      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/autolast.so",
+      "size": 1411264,
+      "sha256": "e0b0c3464b7ad6bbecab1a8a8dbf935889f0623674586da92e650bca3c756a2a",
+      "size_arm64": 1411264,
+      "sha256_arm64": "e0b0c3464b7ad6bbecab1a8a8dbf935889f0623674586da92e650bca3c756a2a",
+      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@9b9e601/dist/android-arm64-v8a/autolast.so",
+      "size_arm32": 994804,
+      "sha256_arm32": "40d3d1649d26922f06418d5e16ab185ba91ad1ae46f7a5f4821ace04df6d9b01",
+      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@9b9e601/dist/android-armeabi-v7a/autolast.so",
       "architectures": {
         "arm64-v8a": {
-          "sha256": "a86783e89907c16222480ec181d09f86c70ae013d900bec3642f97e51d435d5a",
-          "size": 1412304,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@8276d67/dist/android-arm64-v8a/autolast.so"
+          "sha256": "e0b0c3464b7ad6bbecab1a8a8dbf935889f0623674586da92e650bca3c756a2a",
+          "size": 1411264,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@9b9e601/dist/android-arm64-v8a/autolast.so"
         },
         "armeabi-v7a": {
-          "sha256": "a63313d86b4bfa65945976cfa3fb22b8beb3a379587783ca5b21e860f2e5b58a",
-          "size": 623780,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/autolast.so"
+          "sha256": "40d3d1649d26922f06418d5e16ab185ba91ad1ae46f7a5f4821ace04df6d9b01",
+          "size": 994804,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@9b9e601/dist/android-armeabi-v7a/autolast.so"
         }
       },
       "verified": true
