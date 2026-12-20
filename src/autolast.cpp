@@ -70,24 +70,37 @@ static void set_flag(const koto_api* api, koto_ctx* ctx, const char* key, bool v
     koto_utils::db_set_int64(api, ctx, key, val ? 1 : 0);
 }
 
-// Определение целевого ID (из аргументов, реплая или текущего чата)
-static long long resolve_target(koto_ctx* ctx, const koto_api* api) {
-    long long r_sender = api->reply_sender_id ? api->reply_sender_id(ctx) : 0;
-    if (r_sender > 0) return r_sender;
-
-    const char* raw = api->cmd_args(ctx);
+// Определение целевого chat_id (ТОЛЬКО из аргумента или текущего чата — НЕ reply_sender_id!)
+static long long resolve_chat_target(koto_ctx* ctx, const koto_api* api) {
+    const char* raw = api->cmd_args ? api->cmd_args(ctx) : nullptr;
     std::string arg = raw ? koto_utils::trim(raw) : "";
     if (!arg.empty()) {
         char* end = nullptr;
         long long val = strtoll(arg.c_str(), &end, 10);
-        if (*end == '\0') return val;
-
+        if (end && *end == '\0' && val != 0) return val;
         if (arg[0] == '@' && api->resolve) {
             long long res = api->resolve(ctx, arg.c_str() + 1);
             if (res != 0) return res;
         }
     }
     return api->chat_id(ctx);
+}
+
+static bool chat_id_matches(long long a, long long b) {
+    if (a == b) return true;
+    auto bare = [](long long id) -> long long {
+        if (id <= -1000000000000LL) return -id - 1000000000000LL;
+        return id < 0 ? -id : id;
+    };
+    return bare(a) == bare(b);
+}
+
+static bool chat_in_set(const std::set<long long>& s, long long cid) {
+    if (s.count(cid)) return true;
+    for (long long x : s) {
+        if (chat_id_matches(x, cid)) return true;
+    }
+    return false;
 }
 
 // ── Проверка триггеров "Готовы", "го" ─────────────────────────────────────────
@@ -172,7 +185,7 @@ static void cmd_addlastchat(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
     bool en = koto_is_lang_en(ctx, api) != 0;
 
-    long long target = resolve_target(ctx, api);
+    long long target = resolve_chat_target(ctx, api);
     if (target == 0) {
         api->c_reset(ctx);
         api->c_emoji(ctx, "⚠️", EMO_WARN);
@@ -182,7 +195,7 @@ static void cmd_addlastchat(koto_ctx* ctx, const koto_api* api) {
     }
 
     std::set<long long> chats = load_id_set(api, ctx, "last_chats");
-    if (chats.find(target) == chats.end()) {
+    if (!chat_in_set(chats, target)) {
         chats.insert(target);
         save_id_set(api, ctx, "last_chats", chats);
         api->c_reset(ctx);
@@ -202,10 +215,29 @@ static void cmd_rmlastchat(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
     bool en = koto_is_lang_en(ctx, api) != 0;
 
-    long long target = resolve_target(ctx, api);
+    const char* raw = api->cmd_args ? api->cmd_args(ctx) : nullptr;
+    std::string arg = raw ? utf8_lower(koto_utils::trim(raw)) : "";
+    if (arg == "all" || arg == "clear" || arg == "все" || arg == "всё") {
+        save_id_set(api, ctx, "last_chats", {});
+        api->c_reset(ctx);
+        api->c_emoji(ctx, "🗑", EMO_DEL);
+        api->c_fmt(ctx, en ? " All chats cleared from list." : " Список чатов полностью очищен.", KOTO_ENT_BOLD);
+        send_result(ctx, api);
+        return;
+    }
+
+    long long target = resolve_chat_target(ctx, api);
     std::set<long long> chats = load_id_set(api, ctx, "last_chats");
-    if (chats.find(target) != chats.end()) {
-        chats.erase(target);
+    bool removed = false;
+    for (auto it = chats.begin(); it != chats.end(); ) {
+        if (chat_id_matches(*it, target)) {
+            it = chats.erase(it);
+            removed = true;
+        } else {
+            ++it;
+        }
+    }
+    if (removed) {
         save_id_set(api, ctx, "last_chats", chats);
         api->c_reset(ctx);
         api->c_emoji(ctx, "🗑", EMO_DEL);
@@ -215,7 +247,8 @@ static void cmd_rmlastchat(koto_ctx* ctx, const koto_api* api) {
     } else {
         api->c_reset(ctx);
         api->c_emoji(ctx, "⚠️", EMO_WARN);
-        api->c_fmt(ctx, en ? " Chat is not in the list." : " Чата нет в списке.", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " Chat is not in the list. Use .listlast to see IDs or .rmlastchat all."
+                           : " Чата нет в списке. Посмотреть ID: .listlast или очистить всё: .rmlastchat all", KOTO_ENT_BOLD);
     }
     send_result(ctx, api);
 }
@@ -260,11 +293,23 @@ static void cmd_rmlastuser(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
     bool en = koto_is_lang_en(ctx, api) != 0;
 
+    const char* raw_a = api->cmd_args ? api->cmd_args(ctx) : nullptr;
+    std::string arg_l = raw_a ? utf8_lower(koto_utils::trim(raw_a)) : "";
+    if (arg_l == "all" || arg_l == "clear" || arg_l == "все" || arg_l == "всё") {
+        save_id_set(api, ctx, "last_users", {});
+        api->c_reset(ctx);
+        api->c_emoji(ctx, "🗑", EMO_DEL);
+        api->c_fmt(ctx, en ? " All users cleared from list." : " Список юзеров полностью очищен.", KOTO_ENT_BOLD);
+        send_result(ctx, api);
+        return;
+    }
+
     long long target = 0;
     if (api->reply_sender_id) target = api->reply_sender_id(ctx);
-    if (target == 0) {
-        const char* raw = api->cmd_args(ctx);
-        if (raw) target = strtoll(koto_utils::trim(raw).c_str(), nullptr, 10);
+    if (target == 0 && raw_a) {
+        std::string a = koto_utils::trim(raw_a);
+        if (!a.empty() && a[0] == '@' && api->resolve) target = api->resolve(ctx, a.c_str() + 1);
+        else target = strtoll(a.c_str(), nullptr, 10);
     }
 
     std::set<long long> users = load_id_set(api, ctx, "last_users");
@@ -326,13 +371,50 @@ static void cmd_listlast(koto_ctx* ctx, const koto_api* api) {
     api->c_fmt(ctx, en ? " Last Settings:\n\n" : " Настройки Last:\n\n", KOTO_ENT_BOLD);
 
     api->c_emoji(ctx, "✅", EMO_OK);
-    api->c_text(ctx, en ? " Chats: " : " Чаты: ");
-    api->c_fmt(ctx, (std::to_string(chats.size()) + "\n").c_str(), KOTO_ENT_CODE);
+    api->c_text(ctx, en ? " Chats (" : " Чаты (");
+    api->c_fmt(ctx, std::to_string(chats.size()).c_str(), KOTO_ENT_CODE);
+    api->c_text(ctx, "):\n");
+    if (chats.empty()) {
+        api->c_text(ctx, en ? "  — none\n" : "  — пусто\n");
+    } else {
+        int idx = 1;
+        for (long long c : chats) {
+            std::string title;
+            if (api->chat_full_json) {
+                std::string raw = koto_utils::get_chat_full_json(api, ctx, c);
+                size_t p = raw.find("\"title\":\"");
+                if (p != std::string::npos) {
+                    p += 9;
+                    size_t e = raw.find('"', p);
+                    if (e != std::string::npos && e > p) title = raw.substr(p, e - p);
+                }
+            }
+            api->c_text(ctx, ("  " + std::to_string(idx++) + ". ").c_str());
+            if (!title.empty()) api->c_text(ctx, (title + " (").c_str());
+            api->c_fmt(ctx, std::to_string(c).c_str(), KOTO_ENT_CODE);
+            api->c_text(ctx, title.empty() ? "\n" : ")\n");
+        }
+    }
 
+    api->c_text(ctx, "\n");
     api->c_emoji(ctx, "👤", EMO_USER);
-    api->c_text(ctx, en ? " Users: " : " Юзеры: ");
-    api->c_fmt(ctx, (std::to_string(users.size()) + "\n").c_str(), KOTO_ENT_CODE);
+    api->c_text(ctx, en ? " Users (" : " Юзеры (");
+    api->c_fmt(ctx, std::to_string(users.size()).c_str(), KOTO_ENT_CODE);
+    api->c_text(ctx, "):\n");
+    if (users.empty()) {
+        api->c_text(ctx, en ? "  — all\n" : "  — все\n");
+    } else {
+        int idx = 1;
+        for (long long u : users) {
+            std::string nm = koto_utils::get_user_name(api, ctx, u);
+            api->c_text(ctx, ("  " + std::to_string(idx++) + ". ").c_str());
+            if (!nm.empty()) api->c_text(ctx, (nm + " (").c_str());
+            api->c_fmt(ctx, std::to_string(u).c_str(), KOTO_ENT_CODE);
+            api->c_text(ctx, nm.empty() ? "\n" : ")\n");
+        }
+    }
 
+    api->c_text(ctx, "\n");
     api->c_emoji(ctx, "🛡", EMO_ADMIN);
     api->c_text(ctx, en ? " Admins only: " : " Только админы: ");
     api->c_text(ctx, admin_only ? "✅\n" : "❌\n");
@@ -340,6 +422,10 @@ static void cmd_listlast(koto_ctx* ctx, const koto_api* api) {
     api->c_emoji(ctx, "🔴", EMO_HARD);
     api->c_text(ctx, en ? " Hardmode: " : " Хардмод: ");
     api->c_text(ctx, hardmode ? "✅\n" : "❌\n");
+
+    api->c_text(ctx, en
+        ? "\nRemove: .rmlastchat <ID|all> | .rmlastuser <ID|all>"
+        : "\nУдалить: .rmlastchat <ID|all> | .rmlastuser <ID|all>");
 
     send_result(ctx, api);
 }
@@ -353,7 +439,7 @@ static int on_watch(koto_ctx* ctx, const koto_api* api) {
     if (chat_id == 0) return 0;
 
     std::set<long long> chats = load_id_set(api, ctx, "last_chats");
-    if (chats.find(chat_id) == chats.end()) return 0;
+    if (!chat_in_set(chats, chat_id)) return 0;
 
     long long sender_id = api->sender_id(ctx);
     std::set<long long> users = load_id_set(api, ctx, "last_users");
@@ -375,8 +461,15 @@ static int on_watch(koto_ctx* ctx, const koto_api* api) {
 
     if (triggered) {
         g_last_notify_time[chat_id] = now;
+        std::string reply_word = "ласт";
+        if (api->cfg_get) {
+            char rbuf[128] = {0};
+            if (api->cfg_get(ctx, "reply_text", rbuf, sizeof(rbuf) - 1) > 0 && rbuf[0]) {
+                reply_word = rbuf;
+            }
+        }
         api->c_reset(ctx);
-        api->c_text(ctx, "ласт");
+        api->c_text(ctx, reply_word.c_str());
         api->c_reply(ctx, 0);
     }
 
@@ -435,11 +528,21 @@ const koto_command COMMANDS[] = {
     }
 };
 
+static const koto_setting_field SETTINGS[] = {
+    {
+        "reply_text",
+        "[ru] Текст автоответа (по умолчанию: ласт) [en] Auto-reply text (default: ласт)",
+        KOTO_FIELD_STR,
+        "ласт",
+        nullptr
+    }
+};
+
 const koto_module MODULE = {
     KOTO_MODULE_ABI,
     "autolast",
     "[ru] Продвинутый 'ласт' автоответчик для игр (готовы / го) с хардмодом (C++ ABI 3). [en] Advanced 'last' auto-responder for games with hardmode (C++ ABI 3).",
-    "1.8.1",
+    "1.9.0",
     26,
     0,
     COMMANDS,
@@ -447,7 +550,8 @@ const koto_module MODULE = {
     &on_watch,
     KOTO_WATCH_INCOMING,
     nullptr,
-    nullptr, 0,
+    SETTINGS,
+    sizeof(SETTINGS) / sizeof(SETTINGS[0]),
     nullptr
 };
 
