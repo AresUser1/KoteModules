@@ -16,6 +16,8 @@
 #include <iomanip>
 #include <cmath>
 #include <cstdint>
+#include <thread>
+#include <chrono>
 
 using json = nlohmann::json;
 
@@ -175,7 +177,7 @@ static void cmd_mats(koto_ctx* ctx, const koto_api* api) {
     if (!args.empty()) {
         try {
             int parsed = std::stoi(args);
-            if (parsed >= 50 && parsed <= 20000) limit_total = parsed;
+            if (parsed >= 50 && parsed <= 100000) limit_total = parsed;
         } catch (...) {}
     }
 
@@ -197,18 +199,49 @@ static void cmd_mats(koto_ctx* ctx, const koto_api* api) {
     int fetched_total = 0;
     int next_progress = 1000;
     int offset_id = 0;
-    std::vector<char> buf(512 * 1024);
+    int cur_batch_cap = 100;
+    int empty_retries = 0;
+    int batches_done = 0;
+    std::vector<char> buf(1024 * 1024);
 
     while (fetched_total < limit_total) {
-        int batch_lim = std::min(100, limit_total - fetched_total);
+        int batch_lim = std::min(cur_batch_cap, limit_total - fetched_total);
         int n = api->get_history_json(ctx, cid, offset_id, batch_lim, 0,
                                       buf.data(), static_cast<int>(buf.size()) - 1);
-        if (n <= 0) break;
-        if (n >= static_cast<int>(buf.size())) n = static_cast<int>(buf.size()) - 1;
-        buf[n] = '\0';
+        json arr;
+        bool parsed_ok = false;
+        if (n > 0) {
+            if (n >= static_cast<int>(buf.size())) n = static_cast<int>(buf.size()) - 1;
+            buf[n] = '\0';
+            arr = json::parse(buf.data(), buf.data() + n, nullptr, false);
+            parsed_ok = arr.is_array();
+        }
 
-        json arr = json::parse(buf.data(), buf.data() + n, nullptr, false);
-        if (!arr.is_array() || arr.empty()) break;
+        // Если JSON обрезался из-за слишком больших сообщений — уменьшаем пачку и пробуем снова
+        if (!parsed_ok) {
+            if (cur_batch_cap > 20) {
+                cur_batch_cap = std::max(20, cur_batch_cap / 2);
+                continue;
+            }
+            if (++empty_retries <= 3) {
+                std::this_thread::sleep_for(std::chrono::seconds(empty_retries * 3));
+                continue;
+            }
+            break;
+        }
+
+        // Пустой ответ может быть при FLOOD_WAIT > 5с на старом хосте: делаем 3 ретрая с паузой
+        if (arr.empty()) {
+            if (++empty_retries <= 3) {
+                std::this_thread::sleep_for(std::chrono::seconds(empty_retries * 4));
+                continue;
+            }
+            break;
+        }
+
+        empty_retries = 0;
+        if (cur_batch_cap < 100) cur_batch_cap = 100;
+        batches_done++;
 
         int min_id = offset_id;
         for (const auto& m : arr) {
@@ -256,6 +289,9 @@ static void cmd_mats(koto_ctx* ctx, const koto_api* api) {
             break;
         }
         offset_id = min_id;
+
+        // Мягкая пауза между батчами, чтобы не ловить FLOOD_WAIT от Telegram на 3k сообщений
+        std::this_thread::sleep_for(std::chrono::milliseconds((batches_done % 10 == 0) ? 350 : 120));
 
         if (fetched_total >= next_progress && fetched_total < limit_total) {
             next_progress += 1000;
@@ -346,7 +382,7 @@ static const koto_module MODULE = {
     KOTO_MODULE_ABI,
     "mat_analyzer",
     "[ru] Анализирует маты в чате за последние 10к сообщений (порт MatAnalyzer.py). C++ ABI 3. [en] Chat profanity analyzer. C++ ABI 3.",
-    "1.0.1",
+    "1.0.2",
     27,
     0,
     COMMANDS,
