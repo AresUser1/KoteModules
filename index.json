@@ -3281,7 +3281,7 @@
       "display_name": "MatAnalyzer",
       "author": "Kote (port by Killu)",
       "description": "[ru] Анализирует маты в чате за последние 10к сообщений: топ слов, топ пользователей, ваш процент. [en] Chat profanity analyzer.",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "kind": "so",
       "abi": "arm64-v8a, armeabi-v7a",
       "commands": [
@@ -3291,28 +3291,28 @@
           "usage": "[лимит]"
         }
       ],
-      "size": 1659760,
-      "sha256": "85eb8060e127e060cb41a63a9ccd964b20a93a77133e31484903ca2bd748ec0b",
-      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@b5f6422/dist/android-arm64-v8a/mat_analyzer.so",
+      "size": 1659824,
+      "sha256": "3725bb7e6f5c4c3c15b3ade3794b2644ef20ab079d39a0bc26a67f4177850a5a",
+      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@284c269/dist/android-arm64-v8a/mat_analyzer.so",
       "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/mat_analyzer.cpp",
       "license": "MIT",
       "min_host_version": 27,
-      "size_arm64": 1659760,
-      "sha256_arm64": "85eb8060e127e060cb41a63a9ccd964b20a93a77133e31484903ca2bd748ec0b",
-      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@b5f6422/dist/android-arm64-v8a/mat_analyzer.so",
-      "size_arm32": 1222460,
-      "sha256_arm32": "043458579a21a16576aa6d07ff4e3863047d27f294f41ecff78483f1cd651c3d",
-      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@b5f6422/dist/android-armeabi-v7a/mat_analyzer.so",
+      "size_arm64": 1659824,
+      "sha256_arm64": "3725bb7e6f5c4c3c15b3ade3794b2644ef20ab079d39a0bc26a67f4177850a5a",
+      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@284c269/dist/android-arm64-v8a/mat_analyzer.so",
+      "size_arm32": 1222508,
+      "sha256_arm32": "0c60ce625127f0d49069073c59e7c53c9786deb1758234ba89879abd361553cf",
+      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@284c269/dist/android-armeabi-v7a/mat_analyzer.so",
       "architectures": {
         "arm64-v8a": {
-          "sha256": "85eb8060e127e060cb41a63a9ccd964b20a93a77133e31484903ca2bd748ec0b",
-          "size": 1659760,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@b5f6422/dist/android-arm64-v8a/mat_analyzer.so"
+          "sha256": "3725bb7e6f5c4c3c15b3ade3794b2644ef20ab079d39a0bc26a67f4177850a5a",
+          "size": 1659824,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@284c269/dist/android-arm64-v8a/mat_analyzer.so"
         },
         "armeabi-v7a": {
-          "sha256": "043458579a21a16576aa6d07ff4e3863047d27f294f41ecff78483f1cd651c3d",
-          "size": 1222460,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@b5f6422/dist/android-armeabi-v7a/mat_analyzer.so"
+          "sha256": "0c60ce625127f0d49069073c59e7c53c9786deb1758234ba89879abd361553cf",
+          "size": 1222508,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@284c269/dist/android-armeabi-v7a/mat_analyzer.so"
         }
       },
       "verified": true
