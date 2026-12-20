@@ -7,6 +7,7 @@
 //   .mats 2000      — проанализировать последние 2000 сообщений
 
 #include "module_abi.h"
+#include "koto_services.hpp"
 #include "nlohmann/json.hpp"
 #include <string>
 #include <vector>
@@ -200,46 +201,85 @@ static void cmd_mats(koto_ctx* ctx, const koto_api* api) {
     int next_progress = 1000;
     int offset_id = 0;
     int cur_batch_cap = 100;
-    int empty_retries = 0;
+    int retries = 0;
     int batches_done = 0;
+    bool use_service = (api->host_call_json != nullptr);
     std::vector<char> buf(1024 * 1024);
 
     while (fetched_total < limit_total) {
         int batch_lim = std::min(cur_batch_cap, limit_total - fetched_total);
-        int n = api->get_history_json(ctx, cid, offset_id, batch_lim, 0,
-                                      buf.data(), static_cast<int>(buf.size()) - 1);
         json arr;
         bool parsed_ok = false;
-        if (n > 0) {
-            if (n >= static_cast<int>(buf.size())) n = static_cast<int>(buf.size()) - 1;
-            buf[n] = '\0';
-            arr = json::parse(buf.data(), buf.data() + n, nullptr, false);
-            parsed_ok = arr.is_array();
+        bool hard_eof = false;
+        std::string last_err;
+
+        if (use_service) {
+            json req = {
+                {"chat_id", cid},
+                {"limit", batch_lim},
+                {"offset_id", offset_id},
+                {"add_offset", 0},
+                {"include_text", true}
+            };
+            std::string raw = koto::services::call(ctx, api, "telegram.messages.history.v1", req.dump());
+            if (!raw.empty()) {
+                json resp = json::parse(raw, nullptr, false);
+                if (resp.is_object()) {
+                    if (resp.value("ok", false) && resp.contains("messages") && resp["messages"].is_array()) {
+                        arr = std::move(resp["messages"]);
+                        parsed_ok = true;
+                        if (arr.empty()) hard_eof = true;
+                    } else {
+                        last_err = resp.value("error", "");
+                    }
+                }
+            }
+        } else {
+            int n = api->get_history_json(ctx, cid, offset_id, batch_lim, 0,
+                                          buf.data(), static_cast<int>(buf.size()) - 1);
+            if (n > 0) {
+                if (n >= static_cast<int>(buf.size())) n = static_cast<int>(buf.size()) - 1;
+                buf[n] = '\0';
+                arr = json::parse(buf.data(), buf.data() + n, nullptr, false);
+                parsed_ok = arr.is_array();
+            }
         }
 
-        // Если JSON обрезался из-за слишком больших сообщений — уменьшаем пачку и пробуем снова
-        if (!parsed_ok) {
-            if (cur_batch_cap > 20) {
-                cur_batch_cap = std::max(20, cur_batch_cap / 2);
+        if (hard_eof) break;
+
+        if (!parsed_ok || arr.empty()) {
+            // 1. Явный FLOOD_WAIT_N от Telegram — ждём ровно N+1 сек и продолжаем
+            int flood_sec = 0;
+            size_t fw = last_err.find("FLOOD_WAIT_");
+            if (fw != std::string::npos) {
+                flood_sec = std::atoi(last_err.c_str() + fw + 11);
+            }
+            if (flood_sec > 0 && retries < 6) {
+                retries++;
+                int wait_s = std::min(flood_sec + 1, 65);
+                api->c_reset(ctx);
+                api->c_emoji(ctx, "\xF0\x9F\x94\x8D", 5258274739041883702LL);
+                api->c_text(ctx, ((en ? " Flood wait " : " Пауза Telegram (FLOOD_WAIT ") +
+                                  std::to_string(wait_s) + (en ? "s... (" : "с)... (") +
+                                  std::to_string(fetched_total) + "/" + std::to_string(limit_total) + ")").c_str());
+                reply_or_edit(ctx, api);
+                std::this_thread::sleep_for(std::chrono::seconds(wait_s));
                 continue;
             }
-            if (++empty_retries <= 3) {
-                std::this_thread::sleep_for(std::chrono::seconds(empty_retries * 3));
+            // 2. Если JSON/Binder превысил размер — уменьшаем пачку и пробуем сразу
+            if (last_err.empty() && cur_batch_cap > 25) {
+                cur_batch_cap = std::max(25, cur_batch_cap / 2);
+                continue;
+            }
+            // 3. Таймаут или временный сбой — ждём и повторяем до 5 раз
+            if (++retries <= 5) {
+                std::this_thread::sleep_for(std::chrono::seconds(retries * 4));
                 continue;
             }
             break;
         }
 
-        // Пустой ответ может быть при FLOOD_WAIT > 5с на старом хосте: делаем 3 ретрая с паузой
-        if (arr.empty()) {
-            if (++empty_retries <= 3) {
-                std::this_thread::sleep_for(std::chrono::seconds(empty_retries * 4));
-                continue;
-            }
-            break;
-        }
-
-        empty_retries = 0;
+        retries = 0;
         if (cur_batch_cap < 100) cur_batch_cap = 100;
         batches_done++;
 
@@ -382,7 +422,7 @@ static const koto_module MODULE = {
     KOTO_MODULE_ABI,
     "mat_analyzer",
     "[ru] Анализирует маты в чате за последние 10к сообщений (порт MatAnalyzer.py). C++ ABI 3. [en] Chat profanity analyzer. C++ ABI 3.",
-    "1.0.2",
+    "1.0.3",
     27,
     0,
     COMMANDS,

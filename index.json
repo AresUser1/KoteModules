@@ -3281,7 +3281,7 @@
       "display_name": "MatAnalyzer",
       "author": "Kote (port by Killu)",
       "description": "[ru] Анализирует маты в чате за последние 10к сообщений: топ слов, топ пользователей, ваш процент. [en] Chat profanity analyzer.",
-      "version": "1.0.2",
+      "version": "1.0.3",
       "kind": "so",
       "abi": "arm64-v8a, armeabi-v7a",
       "commands": [
@@ -3291,27 +3291,27 @@
           "usage": "[лимит]"
         }
       ],
-      "size": 1574824,
-      "sha256": "6d26302d060db0112186c7e783d4a7a3ff21f4c991e269935f227d0299bdf72d",
+      "size": 1659760,
+      "sha256": "85eb8060e127e060cb41a63a9ccd964b20a93a77133e31484903ca2bd748ec0b",
       "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@8276d67/dist/android-arm64-v8a/mat_analyzer.so",
       "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/mat_analyzer.cpp",
       "license": "MIT",
       "min_host_version": 27,
-      "size_arm64": 1574824,
-      "sha256_arm64": "6d26302d060db0112186c7e783d4a7a3ff21f4c991e269935f227d0299bdf72d",
+      "size_arm64": 1659760,
+      "sha256_arm64": "85eb8060e127e060cb41a63a9ccd964b20a93a77133e31484903ca2bd748ec0b",
       "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@8276d67/dist/android-arm64-v8a/mat_analyzer.so",
-      "size_arm32": 1139852,
-      "sha256_arm32": "7c4b877f441a323c64930382706950c427547249e1df10fc29dbfc004acb98db",
+      "size_arm32": 1222460,
+      "sha256_arm32": "043458579a21a16576aa6d07ff4e3863047d27f294f41ecff78483f1cd651c3d",
       "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/mat_analyzer.so",
       "architectures": {
         "arm64-v8a": {
-          "sha256": "6d26302d060db0112186c7e783d4a7a3ff21f4c991e269935f227d0299bdf72d",
-          "size": 1574824,
+          "sha256": "85eb8060e127e060cb41a63a9ccd964b20a93a77133e31484903ca2bd748ec0b",
+          "size": 1659760,
           "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@8276d67/dist/android-arm64-v8a/mat_analyzer.so"
         },
         "armeabi-v7a": {
-          "sha256": "7c4b877f441a323c64930382706950c427547249e1df10fc29dbfc004acb98db",
-          "size": 1139852,
+          "sha256": "043458579a21a16576aa6d07ff4e3863047d27f294f41ecff78483f1cd651c3d",
+          "size": 1222460,
           "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@main/dist/android-armeabi-v7a/mat_analyzer.so"
         }
       },
