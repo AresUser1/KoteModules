@@ -92,18 +92,47 @@ static long long resolve_target(koto_ctx* ctx, const koto_api* api) {
 
 // ── Проверка триггеров "Готовы", "го" ─────────────────────────────────────────
 
+static std::string utf8_lower(const std::string& s) {
+    std::string out;
+    out.reserve(s.size());
+    for (size_t i = 0; i < s.size();) {
+        unsigned char c = static_cast<unsigned char>(s[i]);
+        if (c < 0x80) {
+            out.push_back(static_cast<char>(std::tolower(c)));
+            i++;
+        } else if (c == 0xD0 && i + 1 < s.size()) {
+            unsigned char c2 = static_cast<unsigned char>(s[i + 1]);
+            if (c2 >= 0x90 && c2 <= 0x9F) {        // А..П -> а..п
+                out.push_back(static_cast<char>(0xD0));
+                out.push_back(static_cast<char>(c2 + 0x20));
+            } else if (c2 >= 0xA0 && c2 <= 0xAF) { // Р..Я -> р..я
+                out.push_back(static_cast<char>(0xD1));
+                out.push_back(static_cast<char>(c2 - 0x20));
+            } else if (c2 == 0x81) {               // Ё -> ё
+                out.push_back(static_cast<char>(0xD1));
+                out.push_back(static_cast<char>(0x91));
+            } else {
+                out.push_back(static_cast<char>(c));
+                out.push_back(static_cast<char>(c2));
+            }
+            i += 2;
+        } else {
+            out.push_back(static_cast<char>(c));
+            i++;
+        }
+    }
+    return out;
+}
+
 static bool check_trigger(const std::string& text) {
     if (text.empty()) return false;
 
-    std::string msg;
-    for (char c : text) {
-        msg += static_cast<char>(tolower(static_cast<unsigned char>(c)));
-    }
+    std::string msg = utf8_lower(text);
 
     // 1. Очистка текста от всего кроме букв и цифр (UTF-8 сохраняем)
     std::string clean;
     for (size_t i = 0; i < msg.size();) {
-        unsigned char c = msg[i];
+        unsigned char c = static_cast<unsigned char>(msg[i]);
         if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')) {
             clean += static_cast<char>(c);
             i++;
@@ -410,7 +439,7 @@ const koto_module MODULE = {
     KOTO_MODULE_ABI,
     "autolast",
     "[ru] Продвинутый 'ласт' автоответчик для игр (готовы / го) с хардмодом (C++ ABI 3). [en] Advanced 'last' auto-responder for games with hardmode (C++ ABI 3).",
-    "1.8.0",
+    "1.8.1",
     26,
     0,
     COMMANDS,
@@ -424,6 +453,6 @@ const koto_module MODULE = {
 
 } // namespace
 
-extern "C" const koto_module* koto_module_register(void) {
+extern "C" __attribute__((visibility("default"))) const koto_module* koto_module_register(void) {
     return &MODULE;
 }
