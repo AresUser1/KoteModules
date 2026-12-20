@@ -25,7 +25,7 @@
 #include <mutex>
 
 static const char* MODULE_NAME = "mafia_multitool";
-static const char* MODULE_VERSION = "1.4.7";
+static const char* MODULE_VERSION = "1.4.8";
 
 static const char* COMBAT_BOT = "CombatMafiaSOBot";
 static const char* TRUE_BOT   = "TrueMafiaBlackBot";
@@ -1333,7 +1333,7 @@ static void cmd_mreg(koto_ctx* ctx, const koto_api* api) {
     } else {
         if (args.rfind("jointeam", 0) == 0 || args.rfind("join_", 0) == 0) {
             bot_username = KOTO_BOT;
-        } else if (args.find("combat") != std::string::npos || args.find("vsrandom") != std::string::npos) {
+        } else if (args.find("combat") != std::string::npos || args.find("vsrandom") != std::string::npos || args.find("vsteam") != std::string::npos) {
             bot_username = COMBAT_BOT;
         }
     }
@@ -2679,6 +2679,17 @@ static void cmd_mbaku(koto_ctx* ctx, const koto_api* api) {
 // WATCHER (COMBAT ARENA WATCHER)
 // ════════════════════════════════════════════════════════════════════════════
 
+static std::string detect_combat_color(const std::string& s) {
+    // 6 новых цветов Combat + 2 старых (⚫ матчит и ⚫, и ⚫️)
+    static const char* COLORS[] = {
+        "🔵", "🟢", "🔴", "🟣", "⚫", "🟡", "🌝", "🌚"
+    };
+    for (const char* c : COLORS) {
+        if (s.find(c) != std::string::npos) return std::string(c);
+    }
+    return "";
+}
+
 static int on_watch(koto_ctx* ctx, const koto_api* api) {
     const char* txt_ptr = api->msg_text(ctx);
     long long cur_chat = api->chat_id(ctx);
@@ -2738,9 +2749,7 @@ static int on_watch(koto_ctx* ctx, const koto_api* api) {
             std::string line;
             while (std::getline(ss, line)) {
                 line = trim(line);
-                std::string color;
-                if (line.find("🌝") != std::string::npos) color = "🌝";
-                else if (line.find("🌚") != std::string::npos) color = "🌚";
+                std::string color = detect_combat_color(line);
                 if (color.empty()) continue;
 
                 for (const auto& acc : accounts) {
@@ -2792,12 +2801,11 @@ static int on_watch(koto_ctx* ctx, const koto_api* api) {
         }
         if (accounts.empty()) return 0;
 
-        // Разделяем кнопки на желтые и черные
-        std::vector<const MsgButton*> yellow_btns; // кнопки с 🌝
-        std::vector<const MsgButton*> black_btns;  // кнопки с 🌚
+        // Определяем цвет команды каждой кнопки (поддержка всех 6 цветов + 🌝/🌚)
+        std::vector<std::string> btn_colors;
+        btn_colors.reserve(buttons.size());
         for (const auto& btn : buttons) {
-            if (btn.text.find("🌝") != std::string::npos) yellow_btns.push_back(&btn);
-            else if (btn.text.find("🌚") != std::string::npos) black_btns.push_back(&btn);
+            btn_colors.push_back(detect_combat_color(btn.text));
         }
 
         // Определяем команду каждого аккаунта (кнопки -> RAM-кэш -> БД fallback)
@@ -2805,11 +2813,11 @@ static int on_watch(koto_ctx* ctx, const koto_api* api) {
         for (const auto& acc : accounts) {
             std::string c;
             std::string uid_str = std::to_string(acc.uid);
-            for (const auto& btn : buttons) {
+            for (size_t i = 0; i < buttons.size(); ++i) {
+                const auto& btn = buttons[i];
                 if ((!btn.data.empty() && btn.data.find(uid_str) != std::string::npos) ||
                     is_same_player(acc.name, btn.text)) {
-                    if (btn.text.find("🌝") != std::string::npos) c = "🌝";
-                    else if (btn.text.find("🌚") != std::string::npos) c = "🌚";
+                    c = btn_colors[i];
                     break;
                 }
             }
@@ -2829,7 +2837,6 @@ static int on_watch(koto_ctx* ctx, const koto_api* api) {
                 int clen = api->db_get(ctx, "my_combat_color", cbuf, sizeof(cbuf));
                 if (clen > 0) c = std::string(cbuf, clen);
             }
-            if (c.empty()) c = "🌚"; // по умолчанию
             acc_colors[acc.uid] = c;
         }
 
@@ -2841,26 +2848,16 @@ static int on_watch(koto_ctx* ctx, const koto_api* api) {
         for (const auto& acc : accounts) {
             if (acc.uid <= 0) continue;
             std::string my_c = acc_colors[acc.uid];
-            // Жёлтые бьют по Чёрным, Чёрные бьют по Жёлтым!
-            const auto& candidate_pool = (my_c == "🌝") ? black_btns : yellow_btns;
-
-            // Фильтруем: исключаем себя (сам в себя голосовать нельзя!)
-            std::vector<const MsgButton*> valid_targets;
             std::string uid_str = std::to_string(acc.uid);
-            for (const auto* b : candidate_pool) {
-                if (!b->data.empty() && b->data.find(uid_str) != std::string::npos) continue;
-                if (is_same_player(acc.name, b->text)) continue;
-                valid_targets.push_back(b);
-            }
 
-            // Если в целевом пуле никого не осталось — берём любые кнопки кроме себя И кроме союзников по цвету!
-            if (valid_targets.empty()) {
-                for (const auto& btn : buttons) {
-                    if (!btn.data.empty() && btn.data.find(uid_str) != std::string::npos) continue;
-                    if (is_same_player(acc.name, btn.text)) continue;
-                    if (!my_c.empty() && btn.text.find(my_c) != std::string::npos) continue;
-                    valid_targets.push_back(&btn);
-                }
+            // Враги: все кнопки с другим цветом команды (для 2..6 команд), исключая себя и союзников своего цвета
+            std::vector<const MsgButton*> valid_targets;
+            for (size_t i = 0; i < buttons.size(); ++i) {
+                const auto& btn = buttons[i];
+                if (!btn.data.empty() && btn.data.find(uid_str) != std::string::npos) continue;
+                if (is_same_player(acc.name, btn.text)) continue;
+                if (!my_c.empty() && btn_colors[i] == my_c) continue;
+                valid_targets.push_back(&btn);
             }
 
             if (valid_targets.empty()) continue;
