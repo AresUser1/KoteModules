@@ -215,13 +215,13 @@ static void cmd_mats(koto_ctx* ctx, const koto_api* api) {
 
         if (use_service) {
             json req = {
-                {"chat_id", cid},
+                {"peer", "current"},
                 {"limit", batch_lim},
                 {"offset_id", offset_id},
                 {"add_offset", 0},
                 {"include_text", true}
             };
-            std::string raw = koto::services::call(ctx, api, "telegram.messages.history.v1", req.dump());
+            std::string raw = koto::services::call(ctx, api, "telegram.history.v1", req.dump());
             if (!raw.empty()) {
                 json resp = json::parse(raw, nullptr, false);
                 if (resp.is_object()) {
@@ -422,7 +422,7 @@ static const koto_module MODULE = {
     KOTO_MODULE_ABI,
     "mat_analyzer",
     "[ru] Анализирует маты в чате за последние 10к сообщений (порт MatAnalyzer.py). C++ ABI 3. [en] Chat profanity analyzer. C++ ABI 3.",
-    "1.0.4",
+    "1.0.5",
     27,
     0,
     COMMANDS,
