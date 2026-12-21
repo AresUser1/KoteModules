@@ -1,7 +1,7 @@
 {
   "name": "KoteModules Official Repository",
   "version": "2.0.0",
-  "updated": "2026-12-20",
+  "updated": "2026-12-21",
   "modules": [
     {
       "id": "VoiceToText",
@@ -1875,6 +1875,78 @@
           "sha256": "29e8546cb7a100748970f1d9be607da909bee99d63e1242e592ca21d22400a2f",
           "size": 1183472,
           "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@b5f6422/dist/android-armeabi-v7a/freegpt.so"
+        }
+      },
+      "verified": true
+    },
+    {
+      "id": "fucksnoschat",
+      "name": "fucksnoschat",
+      "display_name": "FuckSnosChat",
+      "author": "Kote",
+      "description": "[ru] Защита чатов от сноса (массовых банов/киков и бот-рейдов) с per-chat лимитами, защитой ботов владельца и .fucksunban (до 1000 событий). [en] Anti-nuke chat protection.",
+      "version": "5.0.0",
+      "kind": "so",
+      "abi": "arm64-v8a, armeabi-v7a",
+      "commands": [
+        {
+          "name": "fucks",
+          "doc": "[ru] Включить/выключить защиту чатов от сноса [en] Toggle anti-nuke",
+          "usage": "<on|off>"
+        },
+        {
+          "name": "fuckslimit",
+          "doc": "[ru] Лимит страйков (глобально или для chat_id) [en] Strike limit",
+          "usage": "<count> [chat_id]"
+        },
+        {
+          "name": "fucksdecay",
+          "doc": "[ru] Decay страйков в часах (глобально или для chat_id) [en] Decay hours",
+          "usage": "<hours> [chat_id]"
+        },
+        {
+          "name": "fuckschats",
+          "doc": "[ru] Список отслеживаемых чатов владельца [en] Monitored owner chats",
+          "usage": ""
+        },
+        {
+          "name": "fucksstats",
+          "doc": "[ru] История страйков per-chat [en] Strike history",
+          "usage": "[@user|id]"
+        },
+        {
+          "name": "fucksreset",
+          "doc": "[ru] Сбросить историю страйков [en] Reset strike history",
+          "usage": "[@user|id]"
+        },
+        {
+          "name": "fucksunban",
+          "doc": "[ru] Разбанить всех, кого забанил админ (до 1000 событий) [en] Unban all banned by admin",
+          "usage": "@admin [chat_id]"
+        }
+      ],
+      "size": 1747504,
+      "sha256": "e912b277b0cc6d0e1a0904b65cd5f23a94df5292980e3090fd189515605c0c19",
+      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@7256309/dist/android-arm64-v8a/fucksnoschat.so",
+      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/fucksnoschat.cpp",
+      "license": "MIT",
+      "min_host_version": 121,
+      "size_arm64": 1747504,
+      "sha256_arm64": "e912b277b0cc6d0e1a0904b65cd5f23a94df5292980e3090fd189515605c0c19",
+      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@7256309/dist/android-arm64-v8a/fucksnoschat.so",
+      "size_arm32": 1278908,
+      "sha256_arm32": "5812f571a9458ff40eefa0589de03a156d71e28bd91e981b54b152ee490d0ce8",
+      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@7256309/dist/android-armeabi-v7a/fucksnoschat.so",
+      "architectures": {
+        "arm64-v8a": {
+          "sha256": "e912b277b0cc6d0e1a0904b65cd5f23a94df5292980e3090fd189515605c0c19",
+          "size": 1747504,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@7256309/dist/android-arm64-v8a/fucksnoschat.so"
+        },
+        "armeabi-v7a": {
+          "sha256": "5812f571a9458ff40eefa0589de03a156d71e28bd91e981b54b152ee490d0ce8",
+          "size": 1278908,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@7256309/dist/android-armeabi-v7a/fucksnoschat.so"
         }
       },
       "verified": true
