@@ -1,15 +1,36 @@
-# Kote Module SDK 0.4.15 (Host versionCode 124)
+# Kote Module SDK 0.4.16 (Host versionCode 127)
 
 Официальный набор инструментов для разработки нативных (C/C++) и Lua-модулей юзербота KoteLoader / Kotogram.
 
-* **Целевая версия хоста:** `versionCode 124` (Kotogram / KoteLoader v0.4.27+)
+* **Целевая версия хоста:** `versionCode 127` (Kotogram / KoteLoader v0.4.30+)
 * **Архитектуры:** `arm64-v8a` (64-бит, **16 KB page-size ready**) и `armeabi-v7a` (32-бит)
 * **Минимальный Android:** API 26+ (Android 8.0+), полная совместимость с **Android 15 / 16 / 17+ (16 KB страницы памяти)**
 * **Стандарты:** C11 / C++20, Module ABI 3
 * **Мультиязычность:** Полная поддержка русского и английского языков (RU / EN)
 * **Руководство по 32-битным модулям:** [GUIDE_32BIT.md](GUIDE_32BIT.md)
-* **Руководство по сервисам хоста (124+):** [HOST_SERVICES.md](HOST_SERVICES.md)
-* **Руководство по Lua-модулям (v0.4.27):** [LUA_GUIDE.md](LUA_GUIDE.md)
+* **Руководство по сервисам хоста (127+):** [HOST_SERVICES.md](HOST_SERVICES.md)
+* **Руководство по Lua-модулям (v0.4.30):** [LUA_GUIDE.md](LUA_GUIDE.md)
+
+---
+
+## 🚀 Что нового в SDK 0.4.16 (Host 127 / KoteLoader v0.4.30)
+
+1. 📝 **Улучшенный `c_markdown` (подсветка кода и заголовки):**
+   - Внутри блоков кода ```` ```lang ... ``` ```` и инлайн-кода `` `...` `` парсер больше не трогает `\n`, `||`, `**`, `__`, `~~`.
+   - Язык после ```` ``` ```` (`cpp`, `python`, `js` и др.) автоматически передаётся в `messageEntityPre.language` (подсветка синтаксиса + кнопка копирования в Telegram).
+   - Заголовки `#` / `##` / `###` в начале строки преобразуются в `KOTO_ENT_BOLD`.
+
+2. 📚 **Большие истории чатов и подтопики форумов:**
+   - Таймаут `api->get_history_json` в хосте увеличен с `5с` до **`35с`** (автоматическое прохождение `FLOOD_WAIT`).
+   - Для сканирования 10 000+ сообщений рекомендуется хост-сервис **`telegram.history.v1`** (`{"peer":"current","limit":100,"offset_id":...,"include_text":true}`) — компактный JSON без переполнения Android Binder и явная передача ошибок `FLOOD_WAIT_N`.
+   - `read_mentions` и `read_history` в хосте теперь корректно работают с подтопиками форумов (`top_msg_id` / `messages.readDiscussion`).
+
+3. ⚡ **Экспорт символа и совместимость 16 KB:**
+   - При сборке с `-fvisibility=hidden` обязательно помечайте точку входа:
+     ```cpp
+     extern "C" __attribute__((visibility("default"))) const koto_module* koto_module_register(void);
+     ```
+   - Начиная с `v0.4.28+` в APK также включена 16 KB-выровненная `libc++_shared.so`, но для новых модулей по-прежнему рекомендуется `-static-libstdc++ -Wl,-z,max-page-size=16384`.
 
 ---
 
