@@ -1836,8 +1836,8 @@
       "name": "freegpt",
       "display_name": "FreeGPT",
       "author": "Kote",
-      "description": "[ru] Бесплатный ChatGPT (gpt-4o) и генерация изображений (Flux AI) БЕЗ API и БЕЗ ботов (by kote). [en] Free ChatGPT & Flux AI image generation without API keys or bots (by kote).",
-      "version": "1.2.0",
+      "description": "Бесплатный AI (YQCloud GPT / llm7.io / Pollinations) с поддержкой фото в реплае (OCR.space в бесплатном режиме, OpenAI Vision со своим API-ключом).",
+      "version": "1.3.0",
       "kind": "so",
       "abi": "arm64-v8a, armeabi-v7a",
       "commands": [
@@ -1852,29 +1852,29 @@
           "usage": "<промпт>"
         }
       ],
-      "size": 1631808,
-      "sha256": "7c11644a4ef56b969131d5f41a136cddc02e6ce9a5640dc5394bcee3083b7c20",
-      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@b5f6422/dist/android-arm64-v8a/freegpt.so",
+      "size": 1160704,
+      "sha256": "7b75a8719a975f34046d2a215aa6989362842ccacf6308628f5eb28efeba8d28",
+      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@92c2e13/dist/android-arm64-v8a/freegpt.so",
       "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/freegpt.cpp",
       "license": "MIT",
       "min_host_version": 26,
       "size_arm64": 1631808,
       "sha256_arm64": "7c11644a4ef56b969131d5f41a136cddc02e6ce9a5640dc5394bcee3083b7c20",
-      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@b5f6422/dist/android-arm64-v8a/freegpt.so",
+      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@92c2e13/dist/android-arm64-v8a/freegpt.so",
       "size_arm32": 1183472,
       "sha256_arm32": "29e8546cb7a100748970f1d9be607da909bee99d63e1242e592ca21d22400a2f",
-      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@b5f6422/dist/android-armeabi-v7a/freegpt.so",
+      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@92c2e13/dist/android-armeabi-v7a/freegpt.so",
       "source": "https://github.com/AresUser1/KoteModules/blob/main/src/freegpt.cpp",
       "architectures": {
         "arm64-v8a": {
-          "sha256": "7c11644a4ef56b969131d5f41a136cddc02e6ce9a5640dc5394bcee3083b7c20",
-          "size": 1631808,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@b5f6422/dist/android-arm64-v8a/freegpt.so"
+          "sha256": "7b75a8719a975f34046d2a215aa6989362842ccacf6308628f5eb28efeba8d28",
+          "size": 1160704,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@92c2e13/dist/android-arm64-v8a/freegpt.so"
         },
         "armeabi-v7a": {
-          "sha256": "29e8546cb7a100748970f1d9be607da909bee99d63e1242e592ca21d22400a2f",
-          "size": 1183472,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@b5f6422/dist/android-armeabi-v7a/freegpt.so"
+          "sha256": "27f3f09a231aa3ae413bfe62807deaf650841a3ac08fa107b77a8a8ac92c115e",
+          "size": 775752,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@92c2e13/dist/android-armeabi-v7a/freegpt.so"
         }
       },
       "verified": true
