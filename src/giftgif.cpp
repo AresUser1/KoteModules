@@ -80,7 +80,7 @@ namespace {
 namespace fs = std::filesystem;
 using json = nlohmann::ordered_json;
 
-static constexpr const char* MOD_VERSION = "1.0.3";
+static constexpr const char* MOD_VERSION = "1.0.4";
 
 // ── Премиум эмодзи ───────────────────────────────────────────────────────────
 static constexpr long long EMO_DIAMOND   = 5471952986970267163LL; // 💎
