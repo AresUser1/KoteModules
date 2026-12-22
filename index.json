@@ -1957,7 +1957,7 @@
       "display_name": "Google Gemini AI",
       "author": "Kote",
       "description": "[ru] Официальный Google Gemini API на C++/OpenSSL: прямые запросы, поддержка SOCKS5 / HTTP CONNECT / HTTPS-зеркал (.gproxy), Google Search grounding, мультимодальный reply (фото, аудио, PDF, код), память диалогов с кнопками «Очистить» / «Другой ответ», сохранённые промпты и статистика токенов. [en] Native Google Gemini API client over OpenSSL: SOCKS5/HTTP/HTTPS mirror proxy, Search grounding, multimodal reply, conversation memory with inline buttons, saved prompts, and token stats.",
-      "version": "2.1.0",
+      "version": "2.2.0",
       "kind": "so",
       "commands": [
         {
@@ -1987,8 +1987,8 @@
         },
         {
           "name": "gmodels",
-          "doc": "[ru] Список доступных моделей Gemini для ключа [en] List available Gemini models",
-          "usage": ""
+          "doc": "[ru] Список чат-моделей (.gmodels all — все, .gmodels check — проверить доступность на ключе) [en] List chat models (.gmodels all / check).",
+          "usage": "[all|check]"
         },
         {
           "name": "gsearch",
@@ -2034,25 +2034,25 @@
       "git_url": "https://github.com/AresUser1/KoteModules/tree/main/src/gemini",
       "license": "MIT",
       "min_host_version": 26,
-      "size": 5648280,
-      "sha256": "ab8dcba87a44817f0f260a3f2347c2bd76f8d9550734cfa8f164f95ab930389d",
-      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@b5f6422/dist/android-arm64-v8a/gemini.so",
-      "size_arm64": 5648280,
-      "sha256_arm64": "ab8dcba87a44817f0f260a3f2347c2bd76f8d9550734cfa8f164f95ab930389d",
-      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@b5f6422/dist/android-arm64-v8a/gemini.so",
-      "size_arm32": 3785544,
-      "sha256_arm32": "cc619022a0dbd3ff52c88e264eee1dc67e98468abf4c4929ff856ec1017b9359",
-      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@b5f6422/dist/android-armeabi-v7a/gemini.so",
+      "size": 5689304,
+      "sha256": "ae3f5c8c58f05076db7ed3c6b67bdfc67af3f62d501a40fea65448d9e0df4480",
+      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@5f9df5d/dist/android-arm64-v8a/gemini.so",
+      "size_arm64": 5689304,
+      "sha256_arm64": "ae3f5c8c58f05076db7ed3c6b67bdfc67af3f62d501a40fea65448d9e0df4480",
+      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@5f9df5d/dist/android-arm64-v8a/gemini.so",
+      "size_arm32": 3826536,
+      "sha256_arm32": "9006527b75794d331ce321a1c10c0d955057125c585ff38dd99adc45c2232cec",
+      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@5f9df5d/dist/android-armeabi-v7a/gemini.so",
       "architectures": {
         "arm64-v8a": {
-          "sha256": "ab8dcba87a44817f0f260a3f2347c2bd76f8d9550734cfa8f164f95ab930389d",
-          "size": 5648280,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@b5f6422/dist/android-arm64-v8a/gemini.so"
+          "sha256": "ae3f5c8c58f05076db7ed3c6b67bdfc67af3f62d501a40fea65448d9e0df4480",
+          "size": 5689304,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@5f9df5d/dist/android-arm64-v8a/gemini.so"
         },
         "armeabi-v7a": {
-          "sha256": "cc619022a0dbd3ff52c88e264eee1dc67e98468abf4c4929ff856ec1017b9359",
-          "size": 3785544,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@b5f6422/dist/android-armeabi-v7a/gemini.so"
+          "sha256": "9006527b75794d331ce321a1c10c0d955057125c585ff38dd99adc45c2232cec",
+          "size": 3826536,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@5f9df5d/dist/android-armeabi-v7a/gemini.so"
         }
       },
       "abi": "arm64-v8a, armeabi-v7a",
