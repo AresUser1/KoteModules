@@ -63,7 +63,7 @@ static int utf16_offset(const std::string& full_text, size_t byte_pos) {
     return utf16;
 }
 
-static std::string format_user_name(const json& u) {
+static std::string format_user_name(const json& u, bool en) {
     if (u.contains("first_name")) {
         std::string fn = u.value("first_name", "");
         std::string ln = u.value("last_name", "");
@@ -77,25 +77,41 @@ static std::string format_user_name(const json& u) {
     if (u.contains("username") && !u["username"].get<std::string>().empty()) {
         return "@" + u["username"].get<std::string>();
     }
-    return "User " + std::to_string(u.value("id", 0LL));
+    return (en ? "User " : "Пользователь ") + std::to_string(u.value("id", 0LL));
 }
 
 static std::map<std::string, TemplateItem> get_templates(koto_ctx* ctx, const koto_api* api) {
     std::map<std::string, TemplateItem> res;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     // Дефолтные шаблоны
-    res["данет"] = {
-        { {"Да", json::array()}, {"Нет", json::array()} },
-        true, false, false, true, false, false, false
-    };
-    res["оценка"] = {
-        { {"1", json::array()}, {"2", json::array()}, {"3", json::array()}, {"4", json::array()}, {"5", json::array()} },
-        true, false, false, true, false, false, false
-    };
-    res["время"] = {
-        { {"Сейчас", json::array()}, {"Через 5 мин", json::array()}, {"Через 15 мин", json::array()}, {"Позже", json::array()} },
-        true, false, false, true, false, false, false
-    };
+    if (en) {
+        res["yesno"] = {
+            { {"Yes", json::array()}, {"No", json::array()} },
+            true, false, false, true, false, false, false
+        };
+        res["rating"] = {
+            { {"1", json::array()}, {"2", json::array()}, {"3", json::array()}, {"4", json::array()}, {"5", json::array()} },
+            true, false, false, true, false, false, false
+        };
+        res["time"] = {
+            { {"Now", json::array()}, {"In 5 min", json::array()}, {"In 15 min", json::array()}, {"Later", json::array()} },
+            true, false, false, true, false, false, false
+        };
+    } else {
+        res["данет"] = {
+            { {"Да", json::array()}, {"Нет", json::array()} },
+            true, false, false, true, false, false, false
+        };
+        res["оценка"] = {
+            { {"1", json::array()}, {"2", json::array()}, {"3", json::array()}, {"4", json::array()}, {"5", json::array()} },
+            true, false, false, true, false, false, false
+        };
+        res["время"] = {
+            { {"Сейчас", json::array()}, {"Через 5 мин", json::array()}, {"Через 15 мин", json::array()}, {"Позже", json::array()} },
+            true, false, false, true, false, false, false
+        };
+    }
 
     std::vector<char> buf(65536, 0);
     int len = api->db_get(ctx, "templates_v3", buf.data(), (int)buf.size());
@@ -841,7 +857,7 @@ static void cmd_pollscan(koto_ctx* ctx, const koto_api* api) {
                     const auto& vlist = opt["voters"];
                     for (const auto& v : vlist) {
                         long long uid = v.value("id", 0LL);
-                        std::string uname = format_user_name(v);
+                        std::string uname = format_user_name(v, en);
                         int line_u16 = utf16_len_of(uname) + 8;
                         ensure_space(line_u16, 1, opt_title);
                         api->c_text(ctx, "    • ");
@@ -876,7 +892,7 @@ static void cmd_pollscan(koto_ctx* ctx, const koto_api* api) {
             } else {
                 for (const auto& v : nv) {
                     long long uid = v.value("id", 0LL);
-                    std::string uname = format_user_name(v);
+                    std::string uname = format_user_name(v, en);
                     int line_u16 = utf16_len_of(uname) + 8;
                     ensure_space(line_u16, 1, nv_title);
                     api->c_text(ctx, "    • ");
@@ -904,7 +920,7 @@ static void cmd_pollscan(koto_ctx* ctx, const koto_api* api) {
                 cur_ents += 2;
                 for (const auto& v : nic) {
                     long long uid = v.value("id", 0LL);
-                    std::string uname = format_user_name(v);
+                    std::string uname = format_user_name(v, en);
                     int line_u16 = utf16_len_of(uname) + 8;
                     ensure_space(line_u16, 1, nic_title);
                     api->c_text(ctx, "    • ");
@@ -1045,7 +1061,7 @@ static void cmd_polltag(koto_ctx* ctx, const koto_api* api) {
                 if (!un.empty()) {
                     api->c_text(ctx, ("@" + un).c_str());
                 } else {
-                    std::string name = format_user_name(u);
+                    std::string name = format_user_name(u, en);
                     api->c_url(ctx, name.c_str(), ("tg://user?id=" + std::to_string(uid)).c_str());
                 }
             }
@@ -1094,7 +1110,7 @@ static const koto_module MODULE = {
     KOTO_MODULE_ABI,
     "poll",
     "[ru] Мощный модуль для работы с опросами (C++ ABI 3). [en] Powerful module for managing polls (C++ ABI 3).",
-    "3.5.2",
+    "3.5.3",
     85,
     0,
     COMMANDS,
@@ -1108,6 +1124,6 @@ static const koto_module MODULE = {
 
 } // namespace
 
-extern "C" const koto_module* koto_module_register(void) {
+extern "C" __attribute__((visibility("default"))) const koto_module* koto_module_register(void) {
     return &MODULE;
 }

@@ -17,7 +17,7 @@
 namespace {
 using Json = nlohmann::json;
 using namespace pmbl;
-constexpr const char* version = "0.3.0";
+constexpr const char* version = "0.3.1";
 std::mutex mutex;
 
 struct Error : std::runtime_error { using std::runtime_error::runtime_error; };
@@ -146,7 +146,7 @@ std::string short_text(const std::string& text, size_t bytes = 2200) {
     return text.substr(0, end) + "…";
 }
 std::string name(koto_ctx* ctx, const koto_api* api, long long uid) {
-    auto result = read([&](char* out, int n) { return api->user_name(ctx, uid, out, n); });
+    auto result = read([&](char* out, int n) { return api->user_name(ctx, uid, out, n); }, 65536, koto_is_lang_en(ctx, api) != 0);
     return result.empty() ? std::to_string(uid) : short_text(result, 200);
 }
 void approve(koto_ctx* ctx, const koto_api* api, long long uid, const char* reason) {

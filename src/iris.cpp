@@ -26,7 +26,7 @@
 namespace {
 using json = nlohmann::json;
 
-constexpr const char* VERSION = "2.0.1";
+constexpr const char* VERSION = "2.0.2";
 constexpr const char* TIMER_ID = "iris_farm_tick";
 constexpr long long DEFAULT_INTERVAL_SEC = 4 * 3600 + 60; // 4 ч 1 мин
 
@@ -169,12 +169,14 @@ static void maybe_run_autofarm(koto_ctx* ctx, const koto_api* api) {
     if (now < st.next_farm_at) return;
     if (st.last_sent_at > 0 && now - st.last_sent_at < 120) return;
 
+    bool en = koto_is_lang_en(ctx, api) != 0;
     std::string fcmd = get_farm_cmd(ctx, api);
     long long interval = get_interval_sec(ctx, api);
 
     st.last_sent_at = now;
     st.next_farm_at = now + interval;
-    st.last_log = "[" + format_time_hms(static_cast<std::time_t>(now)) + "] Авто-отправка: " + fcmd;
+    st.last_log = "[" + format_time_hms(static_cast<std::time_t>(now)) +
+                  (en ? "] Auto-sent: " : "] Авто-отправка: ") + fcmd;
     save_state(ctx, api, st);
 
     send_farm_message(ctx, api, st.target_chat_id, fcmd);
@@ -224,20 +226,34 @@ static long long parse_earned_coins(const std::string& text) {
     return 0;
 }
 
+static std::string format_display_log(const std::string& log, bool en) {
+    if (en) {
+        if (log == "Нет записей") return "No entries";
+        std::string s = koto_utils::replace_all(log, "] Авто-отправка: ", "] Auto-sent: ");
+        return koto_utils::replace_all(s, "] Ручной запуск: ", "] Manual run: ");
+    } else {
+        if (log == "No entries") return "Нет записей";
+        std::string s = koto_utils::replace_all(log, "] Auto-sent: ", "] Авто-отправка: ");
+        return koto_utils::replace_all(s, "] Manual run: ", "] Ручной запуск: ");
+    }
+}
+
 static void render_panel(koto_ctx* ctx, const koto_api* api) {
     bool en = koto_is_lang_en(ctx, api) != 0;
     IrisState st = load_state(ctx, api);
     long long now = static_cast<long long>(std::time(nullptr));
 
-    std::string disp_time = (en && st.last_farm_time == "Не запускалась") ? "Never run" : st.last_farm_time;
-    std::string disp_log = (en && st.last_log == "Нет записей") ? "No entries" : st.last_log;
+    std::string disp_time = st.last_farm_time;
+    if (en && disp_time == "Не запускалась") disp_time = "Never run";
+    else if (!en && disp_time == "Never run") disp_time = "Не запускалась";
+    std::string disp_log = format_display_log(st.last_log, en);
     std::string chat_str = st.target_chat_id != 0 ? std::to_string(st.target_chat_id) : (en ? "not set" : "не выбран");
     std::string next_str = st.auto_farm
         ? format_countdown(st.next_farm_at - now, en)
         : (en ? "disabled" : "выключена");
 
     api->c_reset(ctx);
-    api->c_fmt(ctx, "🌿 Iris Assistant v2.0 (by kote)\n\n", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? "🌿 Iris Assistant v2.0 (by kote)\n\n" : "🌿 Помощник Iris v2.0 (by kote)\n\n", KOTO_ENT_BOLD);
     api->c_text(ctx, en ? "⚙️ Auto-farm: " : "⚙️ Авто-ферма: ");
     api->c_fmt(ctx, st.auto_farm ? (en ? "Enabled ✅" : "Включена ✅") : (en ? "Disabled ❌" : "Выключена ❌"), KOTO_ENT_BOLD);
     api->c_text(ctx, en ? "\n💬 Target chat: " : "\n💬 Чат фарма: ");
@@ -278,7 +294,7 @@ static void cmd_irchat(koto_ctx* ctx, const koto_api* api) {
     std::string arg = raw ? trim_str(raw) : "";
 
     long long cid = api->chat_id ? api->chat_id(ctx) : 0;
-    if (!arg.empty() && arg != "here") {
+    if (!arg.empty() && arg != "here" && arg != "здесь" && arg != "тут") {
         long long parsed = std::atoll(arg.c_str());
         if (parsed != 0) cid = parsed;
     }
@@ -327,10 +343,10 @@ static void cmd_irlogs(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
     bool en = koto_is_lang_en(ctx, api) != 0;
     IrisState st = load_state(ctx, api);
-    std::string disp_log = (en && st.last_log == "Нет записей") ? "No entries" : st.last_log;
+    std::string disp_log = format_display_log(st.last_log, en);
 
     api->c_reset(ctx);
-    api->c_fmt(ctx, en ? "📋 Iris Helper Logs (by kote)\n\n" : "📋 Журнал Iris Helper (by kote)\n\n", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? "📋 Iris Assistant Logs (by kote)\n\n" : "📋 Журнал помощника Iris (by kote)\n\n", KOTO_ENT_BOLD);
     api->c_fmt(ctx, disp_log.c_str(), KOTO_ENT_CODE);
     if (api->is_outgoing(ctx)) api->c_edit(ctx, KOTO_NO_LINK_PREVIEW);
     else api->c_reply(ctx, KOTO_NO_LINK_PREVIEW);
@@ -368,7 +384,8 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
         long long now = static_cast<long long>(std::time(nullptr));
         st.last_sent_at = now;
         st.next_farm_at = now + get_interval_sec(ctx, api);
-        st.last_log = "[" + format_time_hms(static_cast<std::time_t>(now)) + "] Ручной запуск: " + get_farm_cmd(ctx, api);
+        st.last_log = "[" + format_time_hms(static_cast<std::time_t>(now)) +
+                      (en ? "] Manual run: " : "] Ручной запуск: ") + get_farm_cmd(ctx, api);
         save_state(ctx, api, st);
         if (api->cb_answer) api->cb_answer(ctx, en ? "Sending farm request…" : "Отправляю «Фарма»…", 0);
         send_farm_message(ctx, api, dst, get_farm_cmd(ctx, api));

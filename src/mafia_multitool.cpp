@@ -25,7 +25,7 @@
 #include <mutex>
 
 static const char* MODULE_NAME = "mafia_multitool";
-static const char* MODULE_VERSION = "1.4.8";
+static const char* MODULE_VERSION = "1.4.9";
 
 static const char* COMBAT_BOT = "CombatMafiaSOBot";
 static const char* TRUE_BOT   = "TrueMafiaBlackBot";
@@ -535,13 +535,13 @@ static std::string normalize_bot_key(std::string key) {
     return "";
 }
 
-static std::string bot_display_label(const std::string& key) {
+static std::string bot_display_label(const std::string& key, bool en = false) {
     if (key == "combat") return "⚔️ Combat";
     if (key == "true")   return "🎩 TrueMafia";
     if (key == "baku")   return "🏙 Baku";
     if (key == "koto")   return "🐱 KotoMafia";
     if (key == "oso")    return "🕶 Mafioso";
-    return "🤖 Авто";
+    return en ? "🤖 Auto" : "🤖 Авто";
 }
 
 static Settings load_settings(koto_ctx* ctx, const koto_api* api) {
@@ -804,7 +804,7 @@ static void cmd_mset(koto_ctx* ctx, const koto_api* api) {
 
     if (param.empty()) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, en ? "Usage: .mset <param> [id]\n\n" : "Usage: .mset <параметр> [id]\n\n", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "Usage: .mset <param> [id]\n\n" : "Использование: .mset <параметр> [id]\n\n", KOTO_ENT_BOLD);
         api->c_text(ctx, "• ");
         api->c_fmt(ctx, "tourney", KOTO_ENT_CODE);
         api->c_text(ctx, en ? " — log chat (control commands only from here)\n• " : " — лог-чат (команды управления только отсюда)\n• ");
@@ -820,7 +820,7 @@ static void cmd_mset(koto_ctx* ctx, const koto_api* api) {
         save_settings(ctx, api, s);
         std::string title = get_chat_title(ctx, api, target_chat);
         api->c_reset(ctx);
-        api->c_text(ctx, en ? "✅ Log chat (tourney) set: " : "✅ Лог-чат tourney установлен: ");
+        api->c_text(ctx, en ? "✅ Log chat (tourney) set: " : "✅ Лог-чат (tourney) установлен: ");
         api->c_fmt(ctx, title.c_str(), KOTO_ENT_BOLD);
         api->c_text(ctx, " (");
         api->c_fmt(ctx, std::to_string(target_chat).c_str(), KOTO_ENT_CODE);
@@ -831,7 +831,7 @@ static void cmd_mset(koto_ctx* ctx, const koto_api* api) {
         save_settings(ctx, api, s);
         std::string title = get_chat_title(ctx, api, target_chat);
         api->c_reset(ctx);
-        api->c_text(ctx, en ? "✅ Arena set: " : "✅ Арена arena установлена: ");
+        api->c_text(ctx, en ? "✅ Arena set: " : "✅ Арена установлена: ");
         api->c_fmt(ctx, title.c_str(), KOTO_ENT_BOLD);
         api->c_text(ctx, " (");
         api->c_fmt(ctx, std::to_string(target_chat).c_str(), KOTO_ENT_CODE);
@@ -981,7 +981,7 @@ static void render_msettings(koto_ctx* ctx, const koto_api* api, const Settings&
     api->c_reset(ctx);
     api->c_fmt(ctx, ((en ? "⚙️ Mafia MultiTool v" : "⚙️ Мафия Мульти-Тул v") + std::string(MODULE_VERSION) + "\n\n").c_str(), KOTO_ENT_BOLD);
     api->c_text(ctx, en ? "Active bot: " : "Активный бот: ");
-    api->c_fmt(ctx, (bot_display_label(s.active_bot) + "\n").c_str(), KOTO_ENT_BOLD);
+    api->c_fmt(ctx, (bot_display_label(s.active_bot, en) + "\n").c_str(), KOTO_ENT_BOLD);
     api->c_text(ctx, ("Combat:    " + std::string(en ? (s.enabled_combat ? "✅ ON" : "❌ OFF") : (s.enabled_combat ? "✅ ВКЛ" : "❌ ВЫКЛ")) + "\n").c_str());
     api->c_text(ctx, ("TrueMafia: " + std::string(en ? (s.enabled_true ? "✅ ON" : "❌ OFF") : (s.enabled_true ? "✅ ВКЛ" : "❌ ВЫКЛ")) + "\n\n").c_str());
     api->c_text(ctx, ((en ? "Strategy:  " : "Стратегия: ") + strat + "\n").c_str());
@@ -996,7 +996,7 @@ static void render_msettings(koto_ctx* ctx, const koto_api* api, const Settings&
     api->c_fmt(ctx, en ? "Accounts:\n" : "Аккаунты:\n", KOTO_ENT_BOLD);
     for (const auto& a : accounts) {
         std::string icon = a.frozen ? "❄️" : (a.online ? "🟢" : "⚪");
-        std::string line = "  " + icon + " " + a.name + (a.is_main ? " (Main)" : "") +
+        std::string line = "  " + icon + " " + a.name + (a.is_main ? (en ? " (Main)" : " (Основа)") : "") +
                            (a.frozen ? (en ? " [frozen]" : " [заморожен]") : "") + "\n";
         api->c_text(ctx, line.c_str());
     }
@@ -1241,13 +1241,14 @@ static void cmd_mprelast(koto_ctx* ctx, const koto_api* api) {
 static void cmd_mvesh(koto_ctx* ctx, const koto_api* api) {
     if (is_running_on_twin(ctx, api)) return;
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = is_en_lang(ctx, api);
     Settings s = load_settings(ctx, api);
     if (!check_tourney(ctx, api, s)) return;
     const char* args_ptr = api->cmd_args(ctx);
     std::string target = args_ptr ? trim(args_ptr) : "";
     if (target.empty()) {
         api->c_reset(ctx);
-        api->c_text(ctx, "❌ Укажите имя: .mvesh <имя>");
+        api->c_text(ctx, en ? "❌ Specify a name: .mvesh <name>" : "❌ Укажите имя: .mvesh <имя>");
         api->c_edit(ctx, 0);
         return;
     }
@@ -1255,8 +1256,8 @@ static void cmd_mvesh(koto_ctx* ctx, const koto_api* api) {
     s.combat_target_name = target;
     save_settings(ctx, api, s);
     api->c_reset(ctx);
-    api->c_text(ctx, "🎯 Combat стратегия: ");
-    api->c_fmt(ctx, ("Голос в " + target).c_str(), KOTO_ENT_BOLD);
+    api->c_text(ctx, en ? "🎯 Combat strategy: " : "🎯 Combat стратегия: ");
+    api->c_fmt(ctx, ((en ? "Vote for " : "Голос в ") + target).c_str(), KOTO_ENT_BOLD);
     api->c_edit(ctx, 0);
 }
 
@@ -1295,6 +1296,7 @@ static long long safe_resolve_bot(koto_ctx* ctx, const koto_api* api, const std:
 static void cmd_mreg(koto_ctx* ctx, const koto_api* api) {
     if (is_running_on_twin(ctx, api)) return;
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = is_en_lang(ctx, api);
     Settings s = load_settings(ctx, api);
     if (!check_tourney(ctx, api, s)) return;
 
@@ -1302,11 +1304,16 @@ static void cmd_mreg(koto_ctx* ctx, const koto_api* api) {
     std::string args = args_ptr ? trim(args_ptr) : "";
     if (args.empty()) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "❌ Укажите ссылку или старт-параметр.\n\n", KOTO_ENT_BOLD);
-        api->c_text(ctx, "Примеры:\n"
-                         "  .mreg https://t.me/KoteMafiaBot?start=jointeam_-100123_orange\n"
-                         "  .mreg https://t.me/CombatMafiaSOBot?start=vsrandom_-100123\n"
-                         "  .mreg -1002404766570_1  (→ Baku)");
+        api->c_fmt(ctx, en ? "❌ Specify a link or start parameter.\n\n" : "❌ Укажите ссылку или старт-параметр.\n\n", KOTO_ENT_BOLD);
+        api->c_text(ctx, en
+            ? "Examples:\n"
+              "  .mreg https://t.me/KoteMafiaBot?start=jointeam_-100123_orange\n"
+              "  .mreg https://t.me/CombatMafiaSOBot?start=vsrandom_-100123\n"
+              "  .mreg -1002404766570_1  (→ Baku)"
+            : "Примеры:\n"
+              "  .mreg https://t.me/KoteMafiaBot?start=jointeam_-100123_orange\n"
+              "  .mreg https://t.me/CombatMafiaSOBot?start=vsrandom_-100123\n"
+              "  .mreg -1002404766570_1  (→ Baku)");
         api->c_edit(ctx, 0);
         return;
     }
@@ -1350,7 +1357,7 @@ static void cmd_mreg(koto_ctx* ctx, const koto_api* api) {
     auto accounts = get_active_accounts(ctx, api, s);
     if (accounts.empty()) {
         api->c_reset(ctx);
-        api->c_text(ctx, "❌ Нет активных аккаунтов (твинов) для регистрации.");
+        api->c_text(ctx, en ? "❌ No active accounts (twins) for registration." : "❌ Нет активных аккаунтов (твинов) для регистрации.");
         api->c_edit(ctx, 0);
         return;
     }
@@ -1359,17 +1366,22 @@ static void cmd_mreg(koto_ctx* ctx, const koto_api* api) {
         api->db_set(ctx, "last_registered_bot", bot_username.c_str());
     }
     api->c_reset(ctx);
-    api->c_text(ctx, ("⏳ Регистрирую " + std::to_string(accounts.size()) + " аккаунтов в @" +
-                      bot_username + " (" + start_param + ")...").c_str());
+    api->c_text(ctx, (en
+        ? ("⏳ Registering " + std::to_string(accounts.size()) + " accounts in @" + bot_username + " (" + start_param + ")...")
+        : ("⏳ Регистрирую " + std::to_string(accounts.size()) + " аккаунтов в @" + bot_username + " (" + start_param + ")...")).c_str());
     api->c_edit(ctx, 0);
 
     long long bot_peer_id = safe_resolve_bot(ctx, api, bot_username);
     if (bot_peer_id <= 0) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "❌ Ошибка регистрации:\n", KOTO_ENT_BOLD);
-        api->c_text(ctx, ("Не удалось определить ID бота @" + bot_username + " (ID = 0).\n"
-                          "⚠️ Отправка отменена, чтобы не спамить /start в турнирный чат!\n"
-                          "💡 Напишите боту @" + bot_username + " любое сообщение в ЛС и повторите .mreg.").c_str());
+        api->c_fmt(ctx, en ? "❌ Registration error:\n" : "❌ Ошибка регистрации:\n", KOTO_ENT_BOLD);
+        api->c_text(ctx, (en
+            ? ("Failed to resolve bot ID for @" + bot_username + " (ID = 0).\n"
+               "⚠️ Sending cancelled to avoid spamming /start in the tournament chat!\n"
+               "💡 Send any message to @" + bot_username + " in PM and retry .mreg.")
+            : ("Не удалось определить ID бота @" + bot_username + " (ID = 0).\n"
+               "⚠️ Отправка отменена, чтобы не спамить /start в турнирный чат!\n"
+               "💡 Напишите боту @" + bot_username + " любое сообщение в ЛС и повторите .mreg.")).c_str());
         api->c_edit(ctx, 0);
         return;
     }
@@ -1382,7 +1394,9 @@ static void cmd_mreg(koto_ctx* ctx, const koto_api* api) {
     });
 
     api->c_reset(ctx);
-    api->c_text(ctx, ("✅ /start отправлен с " + std::to_string(success_count) + " аккаунтов → @" + bot_username).c_str());
+    api->c_text(ctx, (en
+        ? ("✅ /start sent from " + std::to_string(success_count) + " accounts → @" + bot_username)
+        : ("✅ /start отправлен с " + std::to_string(success_count) + " аккаунтов → @" + bot_username)).c_str());
     api->c_edit(ctx, 0);
 }
 
@@ -1390,6 +1404,7 @@ static void cmd_mreg(koto_ctx* ctx, const koto_api* api) {
 static void cmd_mbvesh(koto_ctx* ctx, const koto_api* api) {
     if (is_running_on_twin(ctx, api)) return;
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = is_en_lang(ctx, api);
     Settings s = load_settings(ctx, api);
     if (!check_tourney(ctx, api, s)) return;
 
@@ -1397,7 +1412,7 @@ static void cmd_mbvesh(koto_ctx* ctx, const koto_api* api) {
     std::string target_raw = args_ptr ? trim(args_ptr) : "";
     if (target_raw.empty()) {
         api->c_reset(ctx);
-        api->c_text(ctx, "❌ Укажите ник или номер: .mbvesh <ник/номер/UID>");
+        api->c_text(ctx, en ? "❌ Specify a nickname or number: .mbvesh <nick/number/UID>" : "❌ Укажите ник или номер: .mbvesh <ник/номер/UID>");
         api->c_edit(ctx, 0);
         return;
     }
@@ -1405,7 +1420,7 @@ static void cmd_mbvesh(koto_ctx* ctx, const koto_api* api) {
     auto accounts = get_active_accounts(ctx, api, s);
     if (accounts.empty()) {
         api->c_reset(ctx);
-        api->c_text(ctx, "❌ Нет активных аккаунтов.");
+        api->c_text(ctx, en ? "❌ No active accounts." : "❌ Нет активных аккаунтов.");
         api->c_edit(ctx, 0);
         return;
     }
@@ -1428,14 +1443,18 @@ static void cmd_mbvesh(koto_ctx* ctx, const koto_api* api) {
     std::string target_uid_str = (target_uid > 0) ? std::to_string(target_uid) : "";
 
     api->c_reset(ctx);
-    api->c_text(ctx, ("🗳 [MultiTool v1.4.7] Baku: голос за " + target_raw + " (" + std::to_string(accounts.size()) + " акк.)...").c_str());
+    api->c_text(ctx, (en
+        ? ("🗳 [MultiTool v" + std::string(MODULE_VERSION) + "] Baku: voting for " + target_raw + " (" + std::to_string(accounts.size()) + " acc.)...")
+        : ("🗳 [MultiTool v" + std::string(MODULE_VERSION) + "] Baku: голос за " + target_raw + " (" + std::to_string(accounts.size()) + " акк.)...")).c_str());
     api->c_edit(ctx, 0);
 
     long long bot_id = safe_resolve_bot(ctx, api, BAKU_BOT);
     if (bot_id <= 0) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "❌ Ошибка: ", KOTO_ENT_BOLD);
-        api->c_text(ctx, ("Не удалось определить ID бота @" + std::string(BAKU_BOT) + ".").c_str());
+        api->c_fmt(ctx, en ? "❌ Error: " : "❌ Ошибка: ", KOTO_ENT_BOLD);
+        api->c_text(ctx, (en
+            ? ("Failed to resolve bot ID for @" + std::string(BAKU_BOT) + ".")
+            : ("Не удалось определить ID бота @" + std::string(BAKU_BOT) + ".")).c_str());
         api->c_edit(ctx, 0);
         return;
     }
@@ -1559,9 +1578,11 @@ static void cmd_mbvesh(koto_ctx* ctx, const koto_api* api) {
     }
 
     api->c_reset(ctx);
-    std::string res_msg = "✅ [MultiTool v1.4.7] Baku vesh: проголосовало " + std::to_string(voted_count) + " акк.";
+    std::string res_msg = en
+        ? ("✅ [MultiTool v" + std::string(MODULE_VERSION) + "] Baku vote: voted from " + std::to_string(voted_count) + " acc.")
+        : ("✅ [MultiTool v" + std::string(MODULE_VERSION) + "] Baku vesh: проголосовало " + std::to_string(voted_count) + " акк.");
     if (!matched_target_name.empty()) {
-        res_msg += "\n🎯 Цель: " + matched_target_name;
+        res_msg += (en ? "\n🎯 Target: " : "\n🎯 Цель: ") + matched_target_name;
     }
     api->c_text(ctx, res_msg.c_str());
     api->c_edit(ctx, 0);
@@ -1571,6 +1592,7 @@ static bool match_confirm_button(const MsgButton& btn, const std::string& target
 
 // ── .mblike / .mbdis ─────────────────────────────────────────────────────────
 static void baku_confirm(koto_ctx* ctx, const koto_api* api, const Settings& s, const std::string& action) {
+    bool en = is_en_lang(ctx, api);
     long long arena_id = s.arena_id ? s.arena_id : api->chat_id(ctx);
     auto accounts = get_active_accounts(ctx, api, s);
 
@@ -1647,7 +1669,7 @@ static void baku_confirm(koto_ctx* ctx, const koto_api* api, const Settings& s, 
 
     if (target_msg_id == 0 || target_btn_data.empty()) {
         api->c_reset(ctx);
-        api->c_text(ctx, "❌ Кнопка Baku-голосования не найдена в арене.");
+        api->c_text(ctx, en ? "❌ Baku vote button not found in the arena." : "❌ Кнопка Baku-голосования не найдена в арене.");
         api->c_edit(ctx, 0);
         return;
     }
@@ -1656,9 +1678,13 @@ static void baku_confirm(koto_ctx* ctx, const koto_api* api, const Settings& s, 
     int count = (int)accounts.size();
 
     api->c_reset(ctx);
-    api->c_text(ctx, ("✅ [MultiTool v" + std::string(MODULE_VERSION) + "] Baku " +
-                      (action == "like" ? std::string("линч 👍") : std::string("отмена 👎")) +
-                      ": нажато с " + std::to_string(count) + " акк.").c_str());
+    api->c_text(ctx, (en
+        ? ("✅ [MultiTool v" + std::string(MODULE_VERSION) + "] Baku " +
+           (action == "like" ? std::string("lynch 👍") : std::string("spare 👎")) +
+           ": clicked from " + std::to_string(count) + " acc.")
+        : ("✅ [MultiTool v" + std::string(MODULE_VERSION) + "] Baku " +
+           (action == "like" ? std::string("линч 👍") : std::string("отмена 👎")) +
+           ": нажато с " + std::to_string(count) + " акк.")).c_str());
     api->c_edit(ctx, 0);
 }
 
@@ -1733,6 +1759,7 @@ bool is_role_text(const std::string& text, const std::string& bot_key) {
 static void cmd_mrole(koto_ctx* ctx, const koto_api* api) {
     if (is_running_on_twin(ctx, api)) return;
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = is_en_lang(ctx, api);
     Settings s = load_settings(ctx, api);
     if (!check_tourney(ctx, api, s)) return;
 
@@ -1791,7 +1818,7 @@ static void cmd_mrole(koto_ctx* ctx, const koto_api* api) {
         }
     } else {
         api->c_reset(ctx);
-        api->c_text(ctx, "❌ Укажите бота: .mrole [combat|true|baku|koto|oso]");
+        api->c_text(ctx, en ? "❌ Specify a bot: .mrole [combat|true|baku|koto|oso]" : "❌ Укажите бота: .mrole [combat|true|baku|koto|oso]");
         api->c_edit(ctx, 0);
         return;
     }
@@ -1802,15 +1829,19 @@ static void cmd_mrole(koto_ctx* ctx, const koto_api* api) {
 
     auto accounts = get_active_accounts(ctx, api, s);
     api->c_reset(ctx);
-    std::string scan_msg = "🕵️ [MultiTool v1.4.7] Сканирую роли из ЛС @" + target_bot_username + "...";
+    std::string scan_msg = en
+        ? ("🕵️ [MultiTool v" + std::string(MODULE_VERSION) + "] Scanning roles from @" + target_bot_username + " PM...")
+        : ("🕵️ [MultiTool v" + std::string(MODULE_VERSION) + "] Сканирую роли из ЛС @" + target_bot_username + "...");
     api->c_text(ctx, scan_msg.c_str());
     api->c_edit(ctx, 0);
 
     long long bot_id = safe_resolve_bot(ctx, api, target_bot_username);
     if (bot_id <= 0) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "❌ Ошибка: ", KOTO_ENT_BOLD);
-        api->c_text(ctx, ("Не удалось определить ID бота @" + target_bot_username).c_str());
+        api->c_fmt(ctx, en ? "❌ Error: " : "❌ Ошибка: ", KOTO_ENT_BOLD);
+        api->c_text(ctx, (en
+            ? ("Failed to resolve bot ID for @" + target_bot_username)
+            : ("Не удалось определить ID бота @" + target_bot_username)).c_str());
         api->c_edit(ctx, 0);
         return;
     }
@@ -1868,13 +1899,17 @@ static void cmd_mrole(koto_ctx* ctx, const koto_api* api) {
 
     api->c_reset(ctx);
     if (forwarded_count > 0) {
-        std::string res_text = "✅ [MultiTool v1.4.7] Роли пересланы с " + std::to_string(forwarded_count) + " акк. (из @" + target_bot_username + ")";
+        std::string res_text = en
+            ? ("✅ [MultiTool v" + std::string(MODULE_VERSION) + "] Roles forwarded from " + std::to_string(forwarded_count) + " acc. (from @" + target_bot_username + ")")
+            : ("✅ [MultiTool v" + std::string(MODULE_VERSION) + "] Роли пересланы с " + std::to_string(forwarded_count) + " акк. (из @" + target_bot_username + ")");
         if (dest_chat != cur_chat) {
-            res_text += "\n📍 Отправлены в лог-чат: " + get_chat_title(ctx, api, dest_chat);
+            res_text += (en ? "\n📍 Sent to log chat: " : "\n📍 Отправлены в лог-чат: ") + get_chat_title(ctx, api, dest_chat);
         }
         api->c_text(ctx, res_text.c_str());
     } else {
-        api->c_text(ctx, ("❌ Свежие роли в ЛС @" + target_bot_username + " не найдены (проверьте, началась ли игра и выдана ли роль).").c_str());
+        api->c_text(ctx, (en
+            ? ("❌ No recent roles found in @" + target_bot_username + " PM (check if the game has started and roles were dealt).")
+            : ("❌ Свежие роли в ЛС @" + target_bot_username + " не найдены (проверьте, началась ли игра и выдана ли роль).")).c_str());
     }
     api->c_edit(ctx, 0);
 }
@@ -1905,6 +1940,7 @@ static bool match_confirm_button(const MsgButton& btn, const std::string& target
 
 // ── .mlike / .mdis ───────────────────────────────────────────────────────────
 static void combat_or_bot_confirm(koto_ctx* ctx, const koto_api* api, const Settings& s, bool is_like, const std::string& target_bot) {
+    bool en = is_en_lang(ctx, api);
     long long arena = s.arena_id ? s.arena_id : api->chat_id(ctx);
     if (arena == 0) arena = api->chat_id(ctx);
     auto accounts = get_active_accounts(ctx, api, s);
@@ -1931,7 +1967,7 @@ static void combat_or_bot_confirm(koto_ctx* ctx, const koto_api* api, const Sett
 
     if (target_msg_id == 0) {
         api->c_reset(ctx);
-        api->c_text(ctx, ("⏳ Нажимаю " + (is_like ? std::string("👍") : std::string("👎")) + "...").c_str());
+        api->c_text(ctx, ((en ? "⏳ Clicking " : "⏳ Нажимаю ") + (is_like ? std::string("👍") : std::string("👎")) + "...").c_str());
         api->c_edit(ctx, 0);
 
         // Сканируем последние сообщения арены (основа -> fallback через твинов, если основы нет в чате)
@@ -1982,7 +2018,9 @@ static void combat_or_bot_confirm(koto_ctx* ctx, const koto_api* api, const Sett
 
     if (target_msg_id == 0 || target_btn_data.empty()) {
         api->c_reset(ctx);
-        api->c_text(ctx, "❌ Кнопка голосования не найдена в арене.\n(Используйте команду в ответ на сообщение бота или повторите).");
+        api->c_text(ctx, en
+            ? "❌ Vote button not found in the arena.\n(Use this command in reply to the bot's message or retry.)"
+            : "❌ Кнопка голосования не найдена в арене.\n(Используйте команду в ответ на сообщение бота или повторите).");
         api->c_edit(ctx, 0);
         return;
     }
@@ -1991,9 +2029,13 @@ static void combat_or_bot_confirm(koto_ctx* ctx, const koto_api* api, const Sett
     int count = (int)accounts.size();
 
     api->c_reset(ctx);
-    api->c_text(ctx, ("✅ [MultiTool v" + std::string(MODULE_VERSION) + "] " + bot_display_label(target_bot) +
-                      ": нажато " + (is_like ? std::string("👍") : std::string("👎")) +
-                      " с " + std::to_string(count) + " акк.").c_str());
+    api->c_text(ctx, (en
+        ? ("✅ [MultiTool v" + std::string(MODULE_VERSION) + "] " + bot_display_label(target_bot, true) +
+           ": clicked " + (is_like ? std::string("👍") : std::string("👎")) +
+           " from " + std::to_string(count) + " acc.")
+        : ("✅ [MultiTool v" + std::string(MODULE_VERSION) + "] " + bot_display_label(target_bot, false) +
+           ": нажато " + (is_like ? std::string("👍") : std::string("👎")) +
+           " с " + std::to_string(count) + " акк.")).c_str());
     api->c_edit(ctx, 0);
 }
 
@@ -2042,6 +2084,7 @@ static void cmd_mdis(koto_ctx* ctx, const koto_api* api) {
 static void cmd_mprofile(koto_ctx* ctx, const koto_api* api) {
     if (is_running_on_twin(ctx, api)) return;
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = is_en_lang(ctx, api);
     Settings s = load_settings(ctx, api);
     if (!check_tourney(ctx, api, s)) return;
     auto accounts = get_active_accounts(ctx, api, s);
@@ -2049,8 +2092,10 @@ static void cmd_mprofile(koto_ctx* ctx, const koto_api* api) {
     long long combat_id = safe_resolve_bot(ctx, api, COMBAT_BOT);
     if (combat_id <= 0) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "❌ Ошибка: ", KOTO_ENT_BOLD);
-        api->c_text(ctx, ("Не удалось определить ID бота @" + std::string(COMBAT_BOT) + ".").c_str());
+        api->c_fmt(ctx, en ? "❌ Error: " : "❌ Ошибка: ", KOTO_ENT_BOLD);
+        api->c_text(ctx, (en
+            ? ("Failed to resolve bot ID for @" + std::string(COMBAT_BOT) + ".")
+            : ("Не удалось определить ID бота @" + std::string(COMBAT_BOT) + ".")).c_str());
         api->c_edit(ctx, 0);
         return;
     }
@@ -2061,7 +2106,9 @@ static void cmd_mprofile(koto_ctx* ctx, const koto_api* api) {
         std::this_thread::sleep_for(std::chrono::milliseconds(250));
     }
     api->c_reset(ctx);
-    api->c_text(ctx, ("✅ /profile отправлено с " + std::to_string(count) + " акк.").c_str());
+    api->c_text(ctx, (en
+        ? ("✅ /profile sent from " + std::to_string(count) + " acc.")
+        : ("✅ /profile отправлено с " + std::to_string(count) + " акк.")).c_str());
     api->c_edit(ctx, 0);
 }
 
@@ -2069,6 +2116,7 @@ static void cmd_mprofile(koto_ctx* ctx, const koto_api* api) {
 static void cmd_mtrue(koto_ctx* ctx, const koto_api* api) {
     if (is_running_on_twin(ctx, api)) return;
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = is_en_lang(ctx, api);
     Settings s = load_settings(ctx, api);
     const char* args_ptr = api->cmd_args(ctx);
     std::string arg = args_ptr ? to_lower(trim(args_ptr)) : "";
@@ -2076,17 +2124,17 @@ static void cmd_mtrue(koto_ctx* ctx, const koto_api* api) {
         s.enabled_true = true;
         save_settings(ctx, api, s);
         api->c_reset(ctx);
-        api->c_text(ctx, "✅ TrueMafia режим ВКЛЮЧЁН.");
+        api->c_text(ctx, en ? "✅ TrueMafia mode ENABLED." : "✅ TrueMafia режим ВКЛЮЧЁН.");
         api->c_edit(ctx, 0);
     } else if (arg == "off") {
         s.enabled_true = false;
         save_settings(ctx, api, s);
         api->c_reset(ctx);
-        api->c_text(ctx, "❌ TrueMafia режим ВЫКЛЮЧЕН.");
+        api->c_text(ctx, en ? "❌ TrueMafia mode DISABLED." : "❌ TrueMafia режим ВЫКЛЮЧЕН.");
         api->c_edit(ctx, 0);
     } else {
         api->c_reset(ctx);
-        api->c_text(ctx, "❌ Укажите on или off: .mtrue on/off");
+        api->c_text(ctx, en ? "❌ Specify on or off: .mtrue on/off" : "❌ Укажите on или off: .mtrue on/off");
         api->c_edit(ctx, 0);
     }
 }
@@ -2095,13 +2143,14 @@ static void cmd_mtrue(koto_ctx* ctx, const koto_api* api) {
 static void cmd_mtvesh(koto_ctx* ctx, const koto_api* api) {
     if (is_running_on_twin(ctx, api)) return;
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = is_en_lang(ctx, api);
     Settings s = load_settings(ctx, api);
     if (!check_tourney(ctx, api, s)) return;
     const char* args_ptr = api->cmd_args(ctx);
     std::string target_raw = args_ptr ? trim(args_ptr) : "";
     if (target_raw.empty()) {
         api->c_reset(ctx);
-        api->c_text(ctx, "❌ Укажите ник: .mtvesh <ник>");
+        api->c_text(ctx, en ? "❌ Specify a nickname: .mtvesh <nick>" : "❌ Укажите ник: .mtvesh <ник>");
         api->c_edit(ctx, 0);
         return;
     }
@@ -2109,14 +2158,16 @@ static void cmd_mtvesh(koto_ctx* ctx, const koto_api* api) {
     auto accounts = get_active_accounts(ctx, api, s);
 
     api->c_reset(ctx);
-    api->c_text(ctx, ("🔫 TrueMafia: Голосую за " + target_raw + "...").c_str());
+    api->c_text(ctx, ((en ? "🔫 TrueMafia: Voting for " : "🔫 TrueMafia: Голосую за ") + target_raw + "...").c_str());
     api->c_edit(ctx, 0);
 
     long long bot_id = safe_resolve_bot(ctx, api, TRUE_BOT);
     if (bot_id <= 0) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "❌ Ошибка: ", KOTO_ENT_BOLD);
-        api->c_text(ctx, ("Не удалось определить ID бота @" + std::string(TRUE_BOT) + ".").c_str());
+        api->c_fmt(ctx, en ? "❌ Error: " : "❌ Ошибка: ", KOTO_ENT_BOLD);
+        api->c_text(ctx, (en
+            ? ("Failed to resolve bot ID for @" + std::string(TRUE_BOT) + ".")
+            : ("Не удалось определить ID бота @" + std::string(TRUE_BOT) + ".")).c_str());
         api->c_edit(ctx, 0);
         return;
     }
@@ -2138,7 +2189,9 @@ static void cmd_mtvesh(koto_ctx* ctx, const koto_api* api) {
     });
 
     api->c_reset(ctx);
-    api->c_text(ctx, ("✅ TrueMafia: Проголосовало " + std::to_string(count) + " акк.").c_str());
+    api->c_text(ctx, (en
+        ? ("✅ TrueMafia: Voted from " + std::to_string(count) + " acc.")
+        : ("✅ TrueMafia: Проголосовало " + std::to_string(count) + " акк.")).c_str());
     api->c_edit(ctx, 0);
 }
 
@@ -2146,13 +2199,14 @@ static void cmd_mtvesh(koto_ctx* ctx, const koto_api* api) {
 static void cmd_mkvesh(koto_ctx* ctx, const koto_api* api) {
     if (is_running_on_twin(ctx, api)) return;
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = is_en_lang(ctx, api);
     Settings s = load_settings(ctx, api);
     if (!check_tourney(ctx, api, s)) return;
     const char* args_ptr = api->cmd_args(ctx);
     std::string target_raw = args_ptr ? trim(args_ptr) : "";
     if (target_raw.empty()) {
         api->c_reset(ctx);
-        api->c_text(ctx, "❌ Укажите ник: .mkvesh <ник>");
+        api->c_text(ctx, en ? "❌ Specify a nickname: .mkvesh <nick>" : "❌ Укажите ник: .mkvesh <ник>");
         api->c_edit(ctx, 0);
         return;
     }
@@ -2160,14 +2214,16 @@ static void cmd_mkvesh(koto_ctx* ctx, const koto_api* api) {
     auto accounts = get_active_accounts(ctx, api, s);
 
     api->c_reset(ctx);
-    api->c_text(ctx, ("🗳 KotoMafia: голос за " + target_raw + "...").c_str());
+    api->c_text(ctx, ((en ? "🗳 KotoMafia: voting for " : "🗳 KotoMafia: голос за ") + target_raw + "...").c_str());
     api->c_edit(ctx, 0);
 
     long long bot_id = safe_resolve_bot(ctx, api, KOTO_BOT);
     if (bot_id <= 0) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "❌ Ошибка: ", KOTO_ENT_BOLD);
-        api->c_text(ctx, ("Не удалось определить ID бота @" + std::string(KOTO_BOT) + ".").c_str());
+        api->c_fmt(ctx, en ? "❌ Error: " : "❌ Ошибка: ", KOTO_ENT_BOLD);
+        api->c_text(ctx, (en
+            ? ("Failed to resolve bot ID for @" + std::string(KOTO_BOT) + ".")
+            : ("Не удалось определить ID бота @" + std::string(KOTO_BOT) + ".")).c_str());
         api->c_edit(ctx, 0);
         return;
     }
@@ -2191,7 +2247,9 @@ static void cmd_mkvesh(koto_ctx* ctx, const koto_api* api) {
     });
 
     api->c_reset(ctx);
-    api->c_text(ctx, ("✅ KotoMafia vesh: проголосовало " + std::to_string(count) + " акк.").c_str());
+    api->c_text(ctx, (en
+        ? ("✅ KotoMafia vote: voted from " + std::to_string(count) + " acc.")
+        : ("✅ KotoMafia vesh: проголосовало " + std::to_string(count) + " акк.")).c_str());
     api->c_edit(ctx, 0);
 }
 
@@ -2199,6 +2257,7 @@ static void cmd_mkvesh(koto_ctx* ctx, const koto_api* api) {
 static void cmd_movesh(koto_ctx* ctx, const koto_api* api) {
     if (is_running_on_twin(ctx, api)) return;
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = is_en_lang(ctx, api);
     Settings s = load_settings(ctx, api);
     if (!check_tourney(ctx, api, s)) return;
 
@@ -2225,13 +2284,20 @@ static void cmd_movesh(koto_ctx* ctx, const koto_api* api) {
 
     if (target_raw.empty()) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, "❌ Укажите цель для голосования в Mafioso:\n\n", KOTO_ENT_BOLD);
-        api->c_text(ctx, "Форматы:\n"
-                         "  .movesh <ник>       — по имени/нику (например, .movesh Nexus)\n"
-                         "  .movesh <номер>     — по номеру кнопки (например, .movesh 4)\n"
-                         "  .movesh <UID>       — по ID игрока (например, .movesh 7165828293)\n"
-                         "  .movesh <callback>  — по callback (например, .movesh bpvote_-1002404766570_7165828293)\n"
-                         "  .movesh (в reply)   — ответ на сообщение игрока в чате");
+        api->c_fmt(ctx, en ? "❌ Specify a voting target for Mafioso:\n\n" : "❌ Укажите цель для голосования в Mafioso:\n\n", KOTO_ENT_BOLD);
+        api->c_text(ctx, en
+            ? "Formats:\n"
+              "  .movesh <nick>      — by name/nickname (e.g., .movesh Nexus)\n"
+              "  .movesh <number>    — by button number (e.g., .movesh 4)\n"
+              "  .movesh <UID>       — by player ID (e.g., .movesh 7165828293)\n"
+              "  .movesh <callback>  — by callback (e.g., .movesh bpvote_-1002404766570_7165828293)\n"
+              "  .movesh (in reply)  — reply to a player's message in chat"
+            : "Форматы:\n"
+              "  .movesh <ник>       — по имени/нику (например, .movesh Nexus)\n"
+              "  .movesh <номер>     — по номеру кнопки (например, .movesh 4)\n"
+              "  .movesh <UID>       — по ID игрока (например, .movesh 7165828293)\n"
+              "  .movesh <callback>  — по callback (например, .movesh bpvote_-1002404766570_7165828293)\n"
+              "  .movesh (в reply)   — ответ на сообщение игрока в чате");
         api->c_edit(ctx, 0);
         return;
     }
@@ -2239,7 +2305,7 @@ static void cmd_movesh(koto_ctx* ctx, const koto_api* api) {
     auto accounts = get_active_accounts(ctx, api, s);
     if (accounts.empty()) {
         api->c_reset(ctx);
-        api->c_text(ctx, "❌ Нет активных аккаунтов (твинов).");
+        api->c_text(ctx, en ? "❌ No active accounts (twins)." : "❌ Нет активных аккаунтов (твинов).");
         api->c_edit(ctx, 0);
         return;
     }
@@ -2278,7 +2344,9 @@ static void cmd_movesh(koto_ctx* ctx, const koto_api* api) {
     std::string target_raw_lower = to_lower(target_raw);
 
     api->c_reset(ctx);
-    api->c_text(ctx, ("🗳 Mafioso: голос за " + target_raw + " (" + std::to_string(accounts.size()) + " акк.)...").c_str());
+    api->c_text(ctx, (en
+        ? ("🗳 Mafioso: voting for " + target_raw + " (" + std::to_string(accounts.size()) + " acc.)...")
+        : ("🗳 Mafioso: голос за " + target_raw + " (" + std::to_string(accounts.size()) + " акк.)...")).c_str());
     api->c_edit(ctx, 0);
 
     long long bot_id = safe_resolve_bot(ctx, api, OSO_BOT);
@@ -2398,9 +2466,11 @@ static void cmd_movesh(koto_ctx* ctx, const koto_api* api) {
     });
 
     api->c_reset(ctx);
-    std::string res_msg = "✅ [MultiTool v1.4.7] Mafioso vesh: проголосовало " + std::to_string(count) + " акк.";
+    std::string res_msg = en
+        ? ("✅ [MultiTool v" + std::string(MODULE_VERSION) + "] Mafioso vote: voted from " + std::to_string(count) + " acc.")
+        : ("✅ [MultiTool v" + std::string(MODULE_VERSION) + "] Mafioso vesh: проголосовало " + std::to_string(count) + " акк.");
     if (!matched_target_name.empty()) {
-        res_msg += "\n🎯 Цель: " + matched_target_name;
+        res_msg += (en ? "\n🎯 Target: " : "\n🎯 Цель: ") + matched_target_name;
     }
     api->c_text(ctx, res_msg.c_str());
     api->c_edit(ctx, 0);
@@ -2451,6 +2521,7 @@ static std::vector<HistoryMessage> fetch_history_after(koto_ctx* ctx, const koto
 static void cmd_mkgraf(koto_ctx* ctx, const koto_api* api) {
     if (is_running_on_twin(ctx, api)) return;
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = is_en_lang(ctx, api);
     api->delete_msg(ctx);
     long long me_id = api->get_me(ctx);
 
@@ -2460,7 +2531,7 @@ static void cmd_mkgraf(koto_ctx* ctx, const koto_api* api) {
         api->c_reset(ctx);
         api->c_text(ctx, "⚠️ ");
         api->c_fmt(ctx, "mkgraf:", KOTO_ENT_BOLD);
-        api->c_text(ctx, " Используйте в ответ на «Живые котики».");
+        api->c_text(ctx, en ? " Use this in reply to the alive players list." : " Используйте в ответ на «Живые котики».");
         api->c_send(ctx, me_id, 0);
         return;
     }
@@ -2489,7 +2560,7 @@ static void cmd_mkgraf(koto_ctx* ctx, const koto_api* api) {
         api->c_reset(ctx);
         api->c_text(ctx, "⚠️ ");
         api->c_fmt(ctx, "mkgraf:", KOTO_ENT_BOLD);
-        api->c_text(ctx, " Строки игроков не найдены.");
+        api->c_text(ctx, en ? " No player lines found." : " Строки игроков не найдены.");
         api->c_send(ctx, me_id, 0);
         return;
     }
@@ -2502,7 +2573,9 @@ static void cmd_mkgraf(koto_ctx* ctx, const koto_api* api) {
         api->c_reset(ctx);
         api->c_text(ctx, "⚠️ ");
         api->c_fmt(ctx, "mkgraf:", KOTO_ENT_BOLD);
-        std::string err = " Голоса не найдены в истории чата (проверено " + std::to_string(scanned) + " сообщ. от списка игроков вниз).";
+        std::string err = en
+            ? (" No votes found in chat history (scanned " + std::to_string(scanned) + " msgs after the player list).")
+            : (" Голоса не найдены в истории чата (проверено " + std::to_string(scanned) + " сообщ. от списка игроков вниз).");
         api->c_text(ctx, err.c_str());
         api->c_send(ctx, me_id, 0);
         return;
@@ -2533,12 +2606,12 @@ static void cmd_mkgraf(koto_ctx* ctx, const koto_api* api) {
     api->c_reset(ctx);
     if (!not_voted.empty()) {
         std::string title = get_chat_title(ctx, api, chat_id);
-        api->c_fmt(ctx, ("КотоМафия — Отчёт \"" + title + "\"\n\n").c_str(), KOTO_ENT_BOLD);
-        api->c_fmt(ctx, ("Не проголосовали (" + std::to_string(not_voted.size()) + "):\n").c_str(), KOTO_ENT_BOLD);
+        api->c_fmt(ctx, (en ? ("KotoMafia — Report \"" + title + "\"\n\n") : ("КотоМафия — Отчёт \"" + title + "\"\n\n")).c_str(), KOTO_ENT_BOLD);
+        api->c_fmt(ctx, (en ? ("Did not vote (" + std::to_string(not_voted.size()) + "):\n") : ("Не проголосовали (" + std::to_string(not_voted.size()) + "):\n")).c_str(), KOTO_ENT_BOLD);
         for (const auto& l : not_voted) api->c_text(ctx, (l + "\n").c_str());
     } else {
         api->c_text(ctx, "✅ ");
-        api->c_fmt(ctx, "mkgraf: Все проголосовали!", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "mkgraf: Everyone voted!" : "mkgraf: Все проголосовали!", KOTO_ENT_BOLD);
     }
     api->c_send(ctx, me_id, 0);
 }
@@ -2547,6 +2620,7 @@ static void cmd_mkgraf(koto_ctx* ctx, const koto_api* api) {
 static void cmd_mbaku(koto_ctx* ctx, const koto_api* api) {
     if (is_running_on_twin(ctx, api)) return;
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = is_en_lang(ctx, api);
     api->delete_msg(ctx);
     long long me_id = api->get_me(ctx);
 
@@ -2555,8 +2629,8 @@ static void cmd_mbaku(koto_ctx* ctx, const koto_api* api) {
     if (reply_id == 0 || !rtext_ptr || !*rtext_ptr) {
         api->c_reset(ctx);
         api->c_text(ctx, "⚠️ ");
-        api->c_fmt(ctx, "BakuSearch Ошибка:\n", KOTO_ENT_BOLD);
-        api->c_text(ctx, "Эту команду нужно использовать в ответ на список живых игроков.");
+        api->c_fmt(ctx, en ? "BakuSearch Error:\n" : "BakuSearch Ошибка:\n", KOTO_ENT_BOLD);
+        api->c_text(ctx, en ? "Use this command in reply to the alive players list." : "Эту команду нужно использовать в ответ на список живых игроков.");
         api->c_send(ctx, me_id, 0);
         return;
     }
@@ -2580,8 +2654,8 @@ static void cmd_mbaku(koto_ctx* ctx, const koto_api* api) {
     if (player_lines.empty()) {
         api->c_reset(ctx);
         api->c_text(ctx, "⚠️ ");
-        api->c_fmt(ctx, "BakuSearch Ошибка:\n", KOTO_ENT_BOLD);
-        api->c_text(ctx, "В отвеченном сообщении не найдены строки игроков.");
+        api->c_fmt(ctx, en ? "BakuSearch Error:\n" : "BakuSearch Ошибка:\n", KOTO_ENT_BOLD);
+        api->c_text(ctx, en ? "No player lines found in the replied message." : "В отвеченном сообщении не найдены строки игроков.");
         api->c_send(ctx, me_id, 0);
         return;
     }
@@ -2596,8 +2670,10 @@ static void cmd_mbaku(koto_ctx* ctx, const koto_api* api) {
     if (msgs.empty()) {
         api->c_reset(ctx);
         api->c_text(ctx, "⚠️ ");
-        api->c_fmt(ctx, "BakuSearch Ошибка:\n", KOTO_ENT_BOLD);
-        std::string err = "Голоса не найдены в истории чата (проверено " + std::to_string(scanned) + " сообщ. от списка игроков вниз).";
+        api->c_fmt(ctx, en ? "BakuSearch Error:\n" : "BakuSearch Ошибка:\n", KOTO_ENT_BOLD);
+        std::string err = en
+            ? ("No votes found in chat history (scanned " + std::to_string(scanned) + " msgs after the player list).")
+            : ("Голоса не найдены в истории чата (проверено " + std::to_string(scanned) + " сообщ. от списка игроков вниз).");
         api->c_text(ctx, err.c_str());
         api->c_send(ctx, me_id, 0);
         return;
@@ -2665,12 +2741,12 @@ static void cmd_mbaku(koto_ctx* ctx, const koto_api* api) {
     api->c_reset(ctx);
     if (!not_voted.empty()) {
         std::string title = get_chat_title(ctx, api, chat_id);
-        api->c_fmt(ctx, ("Отчёт из чата \"" + title + "\"\n\n").c_str(), KOTO_ENT_BOLD);
-        api->c_fmt(ctx, "Не голосовали:\n", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, (en ? ("Report from chat \"" + title + "\"\n\n") : ("Отчёт из чата \"" + title + "\"\n\n")).c_str(), KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "Did not vote:\n" : "Не голосовали:\n", KOTO_ENT_BOLD);
         for (const auto& l : not_voted) api->c_text(ctx, (l + "\n").c_str());
     } else {
         api->c_text(ctx, "✅ ");
-        api->c_fmt(ctx, "BakuSearch: Все проголосовали", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "BakuSearch: Everyone voted" : "BakuSearch: Все проголосовали", KOTO_ENT_BOLD);
     }
     api->c_send(ctx, me_id, 0);
 }
@@ -2893,33 +2969,33 @@ static int on_watch(koto_ctx* ctx, const koto_api* api) {
 
 // ── Реестр команд модуля ──────────────────────────────────────────────────────
 static const koto_command MAFIA_COMMANDS[] = {
-    {"mset",      cmd_mset,      KOTO_LEVEL_TRUSTED, "Установить лог-чат или арену", "<tourney|arena> [id]"},
-    {"mdelay",    cmd_mdelay,    KOTO_LEVEL_TRUSTED, "Задержка голосования (мс)", "[мс]"},
-    {"mhuman",    cmd_mhuman,    KOTO_LEVEL_TRUSTED, "Режим живых игроков", "[on|off|status|set...]"},
-    {"msettings", cmd_msettings, KOTO_LEVEL_TRUSTED, "Текущие настройки и статус твинков", NULL},
-    {"mfreeze",   cmd_mfreeze,   KOTO_LEVEL_TRUSTED, "Заморозить/разморозить твинка", "[имя]"},
-    {"mcombat",   cmd_mcombat,   KOTO_LEVEL_TRUSTED, "Вкл/выкл Combat авто-голосование", "<on/off>"},
-    {"mpanel",    cmd_mpanel,    KOTO_LEVEL_OWNER,   "Вкл/выкл плавающую 3-кнопочную панель Combat поверх окон", "[on|off]"},
-    {"mlast",     cmd_mlast,     KOTO_LEVEL_TRUSTED, "Combat: голос в последнего врага", NULL},
-    {"mprelast",  cmd_mprelast,  KOTO_LEVEL_TRUSTED, "Combat: голос в предпоследнего врага", NULL},
-    {"mvesh",     cmd_mvesh,     KOTO_LEVEL_TRUSTED, "Combat: голос в конкретного игрока", "<имя>"},
-    {"mreg",      cmd_mreg,      KOTO_LEVEL_TRUSTED, "Регистрация всех аккаунтов в игре", "<ссылка/старт-параметр>"},
-    {"mbvesh",    cmd_mbvesh,    KOTO_LEVEL_TRUSTED, "Baku: голос за игрока через ЛС", "<ник>"},
-    {"mblike",    cmd_mblike,    KOTO_LEVEL_TRUSTED, "Baku: подтвердить линч (лайк)", NULL},
-    {"mbdis",     cmd_mbdis,     KOTO_LEVEL_TRUSTED, "Baku: оправдать (дизлайк)", NULL},
-    {"mrole",     cmd_mrole,     KOTO_LEVEL_TRUSTED, "Скан ролей из ЛС в лог-чат", "[combat|true|baku|koto|oso]"},
-    {"mlike",     cmd_mlike,     KOTO_LEVEL_TRUSTED, "Combat/Oso/True/Koto: подтвердить линч", "[oso|true|koto]"},
-    {"mdis",      cmd_mdis,      KOTO_LEVEL_TRUSTED, "Combat/Oso/True/Koto: оправдать", "[oso|true|koto]"},
-    {"mprofile",  cmd_mprofile,  KOTO_LEVEL_TRUSTED, "Отправить /profile в Combat со всех акк.", NULL},
-    {"mtrue",     cmd_mtrue,     KOTO_LEVEL_TRUSTED, "Вкл/выкл TrueMafia режим", "<on/off>"},
-    {"mtvesh",    cmd_mtvesh,    KOTO_LEVEL_TRUSTED, "TrueMafia: голос за игрока", "<ник>"},
-    {"mkvesh",    cmd_mkvesh,    KOTO_LEVEL_TRUSTED, "KotoMafia: голос за игрока через ЛС", "<ник>"},
-    {"mkgraf",    cmd_mkgraf,    KOTO_LEVEL_TRUSTED, "KotoMafia: поиск не проголосовавших", NULL},
-    {"mbaku",     cmd_mbaku,     KOTO_LEVEL_TRUSTED, "Baku: поиск не проголосовавших", "[red/blue]"},
-    {"movesh",    cmd_movesh,    KOTO_LEVEL_TRUSTED, "Mafioso: голос за игрока через ЛС", "<ник/номер/UID/callback>"},
-    {"mosh",      cmd_movesh,    KOTO_LEVEL_TRUSTED, "Mafioso: голос за игрока (алиас .movesh)", "<ник/номер/UID/callback>"},
-    {"bpvote",    cmd_movesh,    KOTO_LEVEL_TRUSTED, "Mafioso: голос по callback/UID (алиас .movesh)", "<callback/UID/ник>"},
-    {"oso",       cmd_movesh,    KOTO_LEVEL_TRUSTED, "Mafioso: голос за игрока (алиас .movesh)", "<ник/номер/UID/callback>"}
+    {"mset",      cmd_mset,      KOTO_LEVEL_TRUSTED, "[ru] Установить лог-чат или арену [en] Set tournament log chat or arena", "<tourney|arena> [id]"},
+    {"mdelay",    cmd_mdelay,    KOTO_LEVEL_TRUSTED, "[ru] Задержка голосования (мс) [en] Set voting delay (ms)", "[ms]"},
+    {"mhuman",    cmd_mhuman,    KOTO_LEVEL_TRUSTED, "[ru] Режим живых игроков [en] Live players simulation mode", "[on|off|status|set ...]"},
+    {"msettings", cmd_msettings, KOTO_LEVEL_TRUSTED, "[ru] Текущие настройки и статус твинков [en] Current settings and twins status", NULL},
+    {"mfreeze",   cmd_mfreeze,   KOTO_LEVEL_TRUSTED, "[ru] Заморозить/разморозить твинка [en] Freeze or unfreeze a twin account", "[name]"},
+    {"mcombat",   cmd_mcombat,   KOTO_LEVEL_TRUSTED, "[ru] Вкл/выкл Combat авто-голосование [en] Toggle Combat auto-voting", "<on|off>"},
+    {"mpanel",    cmd_mpanel,    KOTO_LEVEL_OWNER,   "[ru] Вкл/выкл плавающую 3-кнопочную панель Combat поверх окон [en] Toggle floating 3-button Combat overlay bar", "[on|off]"},
+    {"mlast",     cmd_mlast,     KOTO_LEVEL_TRUSTED, "[ru] Combat: голос в последнего врага [en] Combat: vote for the last enemy", NULL},
+    {"mprelast",  cmd_mprelast,  KOTO_LEVEL_TRUSTED, "[ru] Combat: голос в предпоследнего врага [en] Combat: vote for the penultimate enemy", NULL},
+    {"mvesh",     cmd_mvesh,     KOTO_LEVEL_TRUSTED, "[ru] Combat: голос в конкретного игрока [en] Combat: vote for a specific player", "<name>"},
+    {"mreg",      cmd_mreg,      KOTO_LEVEL_TRUSTED, "[ru] Регистрация всех аккаунтов в игре [en] Register all accounts in a game", "<link|start_param>"},
+    {"mbvesh",    cmd_mbvesh,    KOTO_LEVEL_TRUSTED, "[ru] Baku: голос за игрока через ЛС [en] Baku: vote for a player via PM", "<nick|num|UID>"},
+    {"mblike",    cmd_mblike,    KOTO_LEVEL_TRUSTED, "[ru] Baku: подтвердить линч (лайк) [en] Baku: confirm lynch (like)", NULL},
+    {"mbdis",     cmd_mbdis,     KOTO_LEVEL_TRUSTED, "[ru] Baku: оправдать (дизлайк) [en] Baku: spare player (dislike)", NULL},
+    {"mrole",     cmd_mrole,     KOTO_LEVEL_TRUSTED, "[ru] Скан ролей из ЛС в лог-чат [en] Scan roles from bot PM to log chat", "[combat|true|baku|koto|oso]"},
+    {"mlike",     cmd_mlike,     KOTO_LEVEL_TRUSTED, "[ru] Combat/Oso/True/Koto: подтвердить линч [en] Combat/Oso/True/Koto: confirm lynch", "[oso|true|koto]"},
+    {"mdis",      cmd_mdis,      KOTO_LEVEL_TRUSTED, "[ru] Combat/Oso/True/Koto: оправдать [en] Combat/Oso/True/Koto: spare player", "[oso|true|koto]"},
+    {"mprofile",  cmd_mprofile,  KOTO_LEVEL_TRUSTED, "[ru] Отправить /profile в Combat со всех акк. [en] Send /profile to Combat from all accounts", NULL},
+    {"mtrue",     cmd_mtrue,     KOTO_LEVEL_TRUSTED, "[ru] Вкл/выкл TrueMafia режим [en] Toggle TrueMafia mode", "<on|off>"},
+    {"mtvesh",    cmd_mtvesh,    KOTO_LEVEL_TRUSTED, "[ru] TrueMafia: голос за игрока [en] TrueMafia: vote for a player", "<nick>"},
+    {"mkvesh",    cmd_mkvesh,    KOTO_LEVEL_TRUSTED, "[ru] KotoMafia: голос за игрока через ЛС [en] KotoMafia: vote for a player via PM", "<nick>"},
+    {"mkgraf",    cmd_mkgraf,    KOTO_LEVEL_TRUSTED, "[ru] KotoMafia: поиск не проголосовавших [en] KotoMafia: find non-voters", NULL},
+    {"mbaku",     cmd_mbaku,     KOTO_LEVEL_TRUSTED, "[ru] Baku: поиск не проголосовавших [en] Baku: find non-voters", "[red|blue]"},
+    {"movesh",    cmd_movesh,    KOTO_LEVEL_TRUSTED, "[ru] Mafioso: голос за игрока через ЛС [en] Mafioso: vote for a player via PM", "<nick|num|UID|callback>"},
+    {"mosh",      cmd_movesh,    KOTO_LEVEL_TRUSTED, "[ru] Mafioso: голос за игрока (алиас .movesh) [en] Mafioso: vote for a player (alias for .movesh)", "<nick|num|UID|callback>"},
+    {"bpvote",    cmd_movesh,    KOTO_LEVEL_TRUSTED, "[ru] Mafioso: голос по callback/UID (алиас .movesh) [en] Mafioso: vote by callback/UID (alias for .movesh)", "<callback|UID|nick>"},
+    {"oso",       cmd_movesh,    KOTO_LEVEL_TRUSTED, "[ru] Mafioso: голос за игрока (алиас .movesh) [en] Mafioso: vote for a player (alias for .movesh)", "<nick|num|UID|callback>"}
 };
 
 // ── Обработчик нажатий inline-кнопок (on_callback) ───────────────────────────
@@ -2974,7 +3050,7 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
         s.active_bot = key;
         if (key == "true") s.enabled_true = true;
         save_settings(ctx, api, s);
-        api->cb_answer(ctx, ((en ? "Bot: " : "Бот: ") + bot_display_label(key)).c_str(), 0);
+        api->cb_answer(ctx, ((en ? "Bot: " : "Бот: ") + bot_display_label(key, en)).c_str(), 0);
         render_msettings(ctx, api, s);
         api->c_edit(ctx, 0);
         return;

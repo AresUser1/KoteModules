@@ -631,13 +631,13 @@ static void render_cfg_menu(koto_ctx* ctx, const koto_api* api, bool is_chat, lo
     api->c_text(ctx, en ? "• Top limit: " : "• Топ пользователей: ");
     api->c_fmt(ctx, (std::to_string(cfg.top_limit) + "\n").c_str(), KOTO_ENT_CODE);
     api->c_text(ctx, en ? "• Chart PNG: " : "• График PNG: ");
-    api->c_fmt(ctx, (cfg.show_chart ? "ON\n" : "OFF\n"), KOTO_ENT_CODE);
+    api->c_fmt(ctx, en ? (cfg.show_chart ? "ON\n" : "OFF\n") : (cfg.show_chart ? "ВКЛ\n" : "ВЫКЛ\n"), KOTO_ENT_CODE);
     api->c_text(ctx, en ? "• Name display: " : "• Отображение имён: ");
     api->c_fmt(ctx, (name_mode_label(cfg.name_mode, en) + "\n").c_str(), KOTO_ENT_CODE);
     api->c_text(ctx, en ? "• Hide bots: " : "• Скрывать ботов: ");
-    api->c_fmt(ctx, (cfg.hide_bots ? "ON\n" : "OFF\n"), KOTO_ENT_CODE);
+    api->c_fmt(ctx, en ? (cfg.hide_bots ? "ON\n" : "OFF\n") : (cfg.hide_bots ? "ВКЛ\n" : "ВЫКЛ\n"), KOTO_ENT_CODE);
     api->c_text(ctx, en ? "• Hide deleted: " : "• Скрывать удалённых: ");
-    api->c_fmt(ctx, (cfg.hide_deleted ? "ON\n" : "OFF\n"), KOTO_ENT_CODE);
+    api->c_fmt(ctx, en ? (cfg.hide_deleted ? "ON\n" : "OFF\n") : (cfg.hide_deleted ? "ВКЛ\n" : "ВЫКЛ\n"), KOTO_ENT_CODE);
     api->c_text(ctx, en ? "• Message filter: " : "• Фильтр сообщений: ");
     api->c_fmt(ctx, (filter_label(cfg.msg_filter, en) + "\n").c_str(), KOTO_ENT_CODE);
 
@@ -671,12 +671,13 @@ static void cmd_chatcfg(koto_ctx* ctx, const koto_api* api) {
 
 static void on_callback(koto_ctx* ctx, const koto_api* api) {
     if (!api->cb_data) return;
-    if (!api->check_permission(ctx, KOTO_LEVEL_OWNER)) {
-        if (api->cb_answer) api->cb_answer(ctx, "Owner only", 1);
-        return;
-    }
     std::string data = api->cb_data(ctx) ? api->cb_data(ctx) : "";
     if (data.rfind("topcfg:", 0) != 0) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
+    if (!api->check_permission(ctx, KOTO_LEVEL_OWNER)) {
+        if (api->cb_answer) api->cb_answer(ctx, en ? "❌ Owner only" : "❌ Только для владельца", 1);
+        return;
+    }
 
     // format: topcfg:<g|c>:<cid>:<action>
     std::vector<std::string> parts;
@@ -690,13 +691,13 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
     const std::string& act = parts[3];
 
     if (act == "close") {
-        if (api->cb_answer) api->cb_answer(ctx, "OK", 0);
+        if (api->cb_answer) api->cb_answer(ctx, en ? "Closed" : "Закрыто", 0);
         if (api->delete_msg) api->delete_msg(ctx);
         return;
     }
     if (act == "reset" && is_chat) {
         if (api->db_del) api->db_del(ctx, cfg_key_for_chat(target_cid).c_str());
-        if (api->cb_answer) api->cb_answer(ctx, "♻️ Reset", 0);
+        if (api->cb_answer) api->cb_answer(ctx, en ? "♻️ Reset to global" : "♻️ Сброшено на глобальные", 0);
         render_cfg_menu(ctx, api, true, target_cid);
         if (api->c_edit) api->c_edit(ctx, 0);
         return;
@@ -728,7 +729,7 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
     }
 
     save_cfg(ctx, api, is_chat, target_cid, cfg);
-    if (api->cb_answer) api->cb_answer(ctx, "✅ Saved", 0);
+    if (api->cb_answer) api->cb_answer(ctx, en ? "✅ Saved" : "✅ Сохранено", 0);
     render_cfg_menu(ctx, api, is_chat, target_cid);
     if (api->c_edit) api->c_edit(ctx, 0);
 }
@@ -1239,8 +1240,8 @@ static const koto_setting_field SETTINGS[] = {
 static const koto_module MODULE = {
     KOTO_MODULE_ABI,
     "top",
-    "[ru] Топ активности в чате с инлайн-настройками (.topcfg/.chatcfg), фильтрами, периодами времени, блоклистом и графиком (by @Scp079Modules). [en] View top list in chat with inline config, filters, time range, blocklist, and chart.",
-    "2.0.0",
+    "[ru] Топ активности в чате с инлайн-настройками (.topcfg/.chatcfg), фильтрами, периодами времени, блоклистом и графиком (by @Scp079Modules). [en] View top list in chat with inline config (.topcfg/.chatcfg), filters, time range, blocklist, and chart (by @Scp079Modules).",
+    "2.0.1",
     60,
     0,
     COMMANDS,

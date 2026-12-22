@@ -662,7 +662,7 @@ static std::string get_tag_display_name(koto_ctx* ctx, const koto_api* api, long
 
     }
 
-    return "User " + std::to_string(uid);
+    return (koto_is_lang_en(ctx, api) ? "User " : "Пользователь ") + std::to_string(uid);
 
 }
 
@@ -2405,7 +2405,7 @@ static void cmd_nonick(koto_ctx* ctx, const koto_api* api) {
 
         api->c_emoji(ctx, "📋", EMOJI_WHITELIST);
 
-        api->c_fmt(ctx, is_global ? (en ? " Nicknames (Global):\n\n" : " Ники (Global):\n\n") : (en ? " Nicknames (Local):\n\n" : " Ники (Local):\n\n"), KOTO_ENT_BOLD);
+        api->c_fmt(ctx, is_global ? (en ? " Nicknames (Global):\n\n" : " Ники (глобальные):\n\n") : (en ? " Nicknames (Local):\n\n" : " Ники (локальные):\n\n"), KOTO_ENT_BOLD);
 
         if (nicks.empty()) {
 
@@ -2577,11 +2577,11 @@ static void cmd_tagbots(koto_ctx* ctx, const koto_api* api) {
 
         for (char& c : lower) c = (char)std::tolower((unsigned char)c);
 
-        if (lower == "on" || lower == "1" || lower == "true" || lower == "вкл" || lower == "да") {
+        if (lower == "on" || lower == "1" || lower == "true" || lower == "yes" || lower == "вкл" || lower == "да") {
 
             config.tag_bots = true;
 
-        } else if (lower == "off" || lower == "0" || lower == "false" || lower == "выкл" || lower == "нет") {
+        } else if (lower == "off" || lower == "0" || lower == "false" || lower == "no" || lower == "выкл" || lower == "нет") {
 
             config.tag_bots = false;
 
@@ -2645,11 +2645,11 @@ static void cmd_tagadmins(koto_ctx* ctx, const koto_api* api) {
 
         for (char& c : lower) c = (char)std::tolower((unsigned char)c);
 
-        if (lower == "on" || lower == "1" || lower == "true" || lower == "вкл" || lower == "да") {
+        if (lower == "on" || lower == "1" || lower == "true" || lower == "yes" || lower == "вкл" || lower == "да") {
 
             config.tag_admins = true;
 
-        } else if (lower == "off" || lower == "0" || lower == "false" || lower == "выкл" || lower == "нет") {
+        } else if (lower == "off" || lower == "0" || lower == "false" || lower == "no" || lower == "выкл" || lower == "нет") {
 
             config.tag_admins = false;
 
@@ -3283,7 +3283,7 @@ static const koto_module MODULE = {
 
     "[ru] Продвинутый теггер участников чата с вайтлистами, кастомными никами и инлайн-панелью (C++ ABI 3). [en] Advanced chat member tagger with whitelists, custom nicknames, and inline panel (C++ ABI 3).",
 
-    "3.5.3",
+    "3.5.4",
 
     26,
 

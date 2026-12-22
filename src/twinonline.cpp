@@ -35,7 +35,7 @@ namespace {
 using json = nlohmann::json;
 
 constexpr const char* MODULE_NAME    = "twinonline";
-constexpr const char* MODULE_VERSION = "1.0.0";
+constexpr const char* MODULE_VERSION = "1.0.1";
 constexpr const char* TIMER_ID       = "tonline_ping";
 
 constexpr const char* DB_KEY_ENABLED = "enabled";
@@ -322,6 +322,7 @@ static std::string parse_scope_arg(const std::string& arg, const std::vector<Acc
 }
 
 static std::string build_status_html(koto_ctx* ctx, const koto_api* api, const std::vector<AccInfo>& all) {
+    const bool en = koto_is_lang_en(ctx, api) != 0;
     bool enabled = false;
     std::string scope;
     int pings = 0, ok_c = 0, tot_c = 0;
@@ -345,34 +346,59 @@ static std::string build_status_html(koto_ctx* ctx, const koto_api* api, const s
 
     std::ostringstream oss;
     oss << "🟢 <b>TwinOnline v" << MODULE_VERSION << "</b>\n";
-    oss << "📌 Режим: " << (enabled ? "<b>🟢 Всегда в сети (24/7)</b>" : "<b>⚪ Выключен («был(а) недавно»)</b>") << "\n";
-    oss << "🎯 Охват: <code>" << html_escape(scope) << "</code> | Интервал: <b>" << interval_s << "с</b>\n";
-    if (pings > 0 && last_ts > 0) {
-        long long ago = std::max(0LL, now_sec() - last_ts);
-        oss << "📡 Пингов: <b>" << pings << "</b> (последний: " << ok_c << "/" << tot_c << ", " << ago << "с назад)\n";
+    if (en) {
+        oss << "📌 Mode: " << (enabled ? "<b>🟢 Always online (24/7)</b>" : "<b>⚪ Off (\"last seen recently\")</b>") << "\n";
+        oss << "🎯 Scope: <code>" << html_escape(scope) << "</code> | Interval: <b>" << interval_s << "s</b>\n";
+        if (pings > 0 && last_ts > 0) {
+            long long ago = std::max(0LL, now_sec() - last_ts);
+            oss << "📡 Pings: <b>" << pings << "</b> (last: " << ok_c << "/" << tot_c << ", " << ago << "s ago)\n";
+        }
+        if (!err.empty()) {
+            oss << "⚠️ Last error: <code>" << html_escape(err) << "</code>\n";
+        }
+        oss << "\n<b>Online accounts (" << all.size() << "):</b>\n";
+        for (size_t i = 0; i < all.size(); ++i) {
+            const auto& a = all[i];
+            bool in_scope = active_ids.count(a.uid) > 0;
+            oss << (i + 1) << ". " << (in_scope && enabled ? "🟢 " : "▫️ ")
+                << html_escape(a.name) << (a.is_main ? " [main]" : "")
+                << " (<code>" << a.uid << "</code>)\n";
+        }
+        oss << "\n⚙️ Commands:\n"
+            << "• <code>.tonline on [twins|all|1,2]</code> — always online\n"
+            << "• <code>.tonline off [twins|all|1,2]</code> — off → <b>\"last seen recently\"</b>\n"
+            << "• <code>.tonline recent [twins|all]</code> — hide as \"last seen recently\" once";
+    } else {
+        oss << "📌 Режим: " << (enabled ? "<b>🟢 Всегда в сети (24/7)</b>" : "<b>⚪ Выключен («был(а) недавно»)</b>") << "\n";
+        oss << "🎯 Охват: <code>" << html_escape(scope) << "</code> | Интервал: <b>" << interval_s << "с</b>\n";
+        if (pings > 0 && last_ts > 0) {
+            long long ago = std::max(0LL, now_sec() - last_ts);
+            oss << "📡 Пингов: <b>" << pings << "</b> (последний: " << ok_c << "/" << tot_c << ", " << ago << "с назад)\n";
+        }
+        if (!err.empty()) {
+            oss << "⚠️ Последняя ошибка: <code>" << html_escape(err) << "</code>\n";
+        }
+        oss << "\n<b>Аккаунты онлайн (" << all.size() << "):</b>\n";
+        for (size_t i = 0; i < all.size(); ++i) {
+            const auto& a = all[i];
+            bool in_scope = active_ids.count(a.uid) > 0;
+            oss << (i + 1) << ". " << (in_scope && enabled ? "🟢 " : "▫️ ")
+                << html_escape(a.name) << (a.is_main ? " [основа]" : "")
+                << " (<code>" << a.uid << "</code>)\n";
+        }
+        oss << "\n⚙️ Команды:\n"
+            << "• <code>.tonline on [twins|all|1,2]</code> — вечный онлайн\n"
+            << "• <code>.tonline off [twins|all|1,2]</code> — выкл → <b>«был(а) недавно»</b>\n"
+            << "• <code>.tonline recent [twins|all]</code> — разово скрыть в «недавно»";
     }
-    if (!err.empty()) {
-        oss << "⚠️ Последняя ошибка: <code>" << html_escape(err) << "</code>\n";
-    }
-    oss << "\n<b>Аккаунты онлайн (" << all.size() << "):</b>\n";
-    for (size_t i = 0; i < all.size(); ++i) {
-        const auto& a = all[i];
-        bool in_scope = active_ids.count(a.uid) > 0;
-        oss << (i + 1) << ". " << (in_scope && enabled ? "🟢 " : "▫️ ")
-            << html_escape(a.name) << (a.is_main ? " [основа]" : "")
-            << " (<code>" << a.uid << "</code>)\n";
-    }
-    oss << "\n⚙️ Команды:\n"
-        << "• <code>.tonline on [twins|all|1,2]</code> — вечный онлайн\n"
-        << "• <code>.tonline off [twins|all|1,2]</code> — выкл → <b>«был(а) недавно»</b>\n"
-        << "• <code>.tonline recent [twins|all]</code> — разово скрыть в «недавно»";
     return oss.str();
 }
 
 static void cmd_tonline(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_OWNER)) return;
+    const bool en = koto_is_lang_en(ctx, api) != 0;
     if (!koto::services::available(ctx, api, 122)) {
-        send_html(ctx, api, "❌ Нужен KoteLoader v0.4.25+ (Host 122).");
+        send_html(ctx, api, en ? "❌ Requires KoteLoader v0.4.25+ (Host 122)." : "❌ Нужен KoteLoader v0.4.25+ (Host 122).");
         return;
     }
 
@@ -409,7 +435,8 @@ static void cmd_tonline(koto_ctx* ctx, const koto_api* api) {
         std::string scope = parse_scope_arg(rest, all, def_main);
         auto targets = filter_accounts(all, scope);
         if (targets.empty()) {
-            send_html(ctx, api, "❌ Нет подходящих онлайн-аккаунтов для охвата <code>" + html_escape(scope) + "</code>.");
+            send_html(ctx, api, (en ? "❌ No matching online accounts for scope <code>"
+                                    : "❌ Нет подходящих онлайн-аккаунтов для охвата <code>") + html_escape(scope) + "</code>.");
             return;
         }
         auto res = apply_mode_to_targets(ctx, api, targets, /*make_online=*/true, /*touch_privacy=*/manage_priv);
@@ -427,12 +454,21 @@ static void cmd_tonline(koto_ctx* ctx, const koto_api* api) {
         schedule_ping(ctx, api);
 
         std::ostringstream oss;
-        oss << "🟢 <b>Вечный онлайн ВКЛЮЧЁН!</b>\n"
-            << "🎯 Охват: <code>" << html_escape(scope) << "</code>\n"
-            << "📡 Статус «в сети»: <b>" << res.status_ok << "/" << res.total << "</b>";
-        if (manage_priv) oss << " | Приватность (Все): <b>" << res.privacy_ok << "/" << res.total << "</b>";
-        if (!res.last_err.empty()) oss << "\n⚠️ " << html_escape(res.last_err);
-        oss << "\n\n⏹ Выключить (в «был(а) недавно»): <code>.tonline off</code>";
+        if (en) {
+            oss << "🟢 <b>Always-online ENABLED!</b>\n"
+                << "🎯 Scope: <code>" << html_escape(scope) << "</code>\n"
+                << "📡 Online status: <b>" << res.status_ok << "/" << res.total << "</b>";
+            if (manage_priv) oss << " | Privacy (Everybody): <b>" << res.privacy_ok << "/" << res.total << "</b>";
+            if (!res.last_err.empty()) oss << "\n⚠️ " << html_escape(res.last_err);
+            oss << "\n\n⏹ Turn off (to \"last seen recently\"): <code>.tonline off</code>";
+        } else {
+            oss << "🟢 <b>Вечный онлайн ВКЛЮЧЁН!</b>\n"
+                << "🎯 Охват: <code>" << html_escape(scope) << "</code>\n"
+                << "📡 Статус «в сети»: <b>" << res.status_ok << "/" << res.total << "</b>";
+            if (manage_priv) oss << " | Приватность (Все): <b>" << res.privacy_ok << "/" << res.total << "</b>";
+            if (!res.last_err.empty()) oss << "\n⚠️ " << html_escape(res.last_err);
+            oss << "\n\n⏹ Выключить (в «был(а) недавно»): <code>.tonline off</code>";
+        }
         send_html(ctx, api, oss.str());
         return;
     }
@@ -458,24 +494,36 @@ static void cmd_tonline(koto_ctx* ctx, const koto_api* api) {
         }
 
         std::ostringstream oss;
-        oss << (is_off ? "⚪ <b>Вечный онлайн ВЫКЛЮЧЕН!</b>\n" : "🕵️ <b>Перевод в «был(а) недавно» выполнен!</b>\n")
-            << "🔒 Приватность («был(а) недавно»): <b>" << res.privacy_ok << "/" << res.total << "</b>\n"
-            << "💤 Статус offline: <b>" << res.status_ok << "/" << res.total << "</b>";
+        if (en) {
+            oss << (is_off ? "⚪ <b>Always-online DISABLED!</b>\n" : "🕵️ <b>Switched to \"last seen recently\"!</b>\n")
+                << "🔒 Privacy (\"last seen recently\"): <b>" << res.privacy_ok << "/" << res.total << "</b>\n"
+                << "💤 Offline status: <b>" << res.status_ok << "/" << res.total << "</b>";
+        } else {
+            oss << (is_off ? "⚪ <b>Вечный онлайн ВЫКЛЮЧЕН!</b>\n" : "🕵️ <b>Перевод в «был(а) недавно» выполнен!</b>\n")
+                << "🔒 Приватность («был(а) недавно»): <b>" << res.privacy_ok << "/" << res.total << "</b>\n"
+                << "💤 Статус «не в сети»: <b>" << res.status_ok << "/" << res.total << "</b>";
+        }
         if (!res.last_err.empty()) oss << "\n⚠️ " << html_escape(res.last_err);
         send_html(ctx, api, oss.str());
         return;
     }
 
-    send_html(ctx, api,
-        "❓ Использование:\n"
-        "• <code>.tonline</code> — статус и список\n"
-        "• <code>.tonline on [twins|all|1,2]</code> — вечный онлайн\n"
-        "• <code>.tonline off [twins|all|1,2]</code> — выкл → <b>«был(а) недавно»</b>\n"
-        "• <code>.tonline recent [twins|all]</code> — разово скрыть в «недавно»");
+    send_html(ctx, api, en
+        ? "❓ Usage:\n"
+          "• <code>.tonline</code> — status and account list\n"
+          "• <code>.tonline on [twins|all|1,2]</code> — enable always-online\n"
+          "• <code>.tonline off [twins|all|1,2]</code> — off → <b>\"last seen recently\"</b>\n"
+          "• <code>.tonline recent [twins|all]</code> — hide as \"last seen recently\" once"
+        : "❓ Использование:\n"
+          "• <code>.tonline</code> — статус и список\n"
+          "• <code>.tonline on [twins|all|1,2]</code> — вечный онлайн\n"
+          "• <code>.tonline off [twins|all|1,2]</code> — выкл → <b>«был(а) недавно»</b>\n"
+          "• <code>.tonline recent [twins|all]</code> — разово скрыть в «недавно»");
 }
 
 static void cmd_stoptonline(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_OWNER)) return;
+    const bool en = koto_is_lang_en(ctx, api) != 0;
     cancel_ping(ctx, api);
     auto all = get_all_online_accounts(ctx, api);
     std::string scope;
@@ -494,8 +542,13 @@ static void cmd_stoptonline(koto_ctx* ctx, const koto_api* api) {
         save_state_locked(ctx, api);
     }
     std::ostringstream oss;
-    oss << "⚪ <b>TwinOnline остановлен!</b>\n"
-        << "🔒 Переведено в «был(а) недавно»: <b>" << res.privacy_ok << "/" << res.total << "</b> (offline: " << res.status_ok << "/" << res.total << ")";
+    if (en) {
+        oss << "⚪ <b>TwinOnline stopped!</b>\n"
+            << "🔒 Switched to \"last seen recently\": <b>" << res.privacy_ok << "/" << res.total << "</b> (offline: " << res.status_ok << "/" << res.total << ")";
+    } else {
+        oss << "⚪ <b>TwinOnline остановлен!</b>\n"
+            << "🔒 Переведено в «был(а) недавно»: <b>" << res.privacy_ok << "/" << res.total << "</b> (не в сети: " << res.status_ok << "/" << res.total << ")";
+    }
     send_html(ctx, api, oss.str());
 }
 
@@ -514,7 +567,7 @@ static const koto_command COMMANDS[] = {
 static const koto_module MODULE = {
     KOTO_MODULE_ABI,
     MODULE_NAME,
-    "[ru] TwinOnline v1.0.0 — асинхронный «вечный онлайн» для твинков и основы (account.updateStatus каждые 4 мин), а при отключении автоматически переводит в «был(а) недавно» (account.setPrivacy DisallowAll + offline=true). [en] Async always-online for twins with 'last seen recently' privacy switch on off.",
+    "[ru] TwinOnline — асинхронный «вечный онлайн» для твинков и основы (account.updateStatus каждые 4 мин), а при отключении автоматически переводит в «был(а) недавно» (account.setPrivacy DisallowAll + offline=true). [en] TwinOnline — async always-online for twins and main account, automatically switching to 'last seen recently' privacy when turned off.",
     MODULE_VERSION,
     122,
     KOTO_MOD_NO_TWIN,

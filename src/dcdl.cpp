@@ -28,7 +28,7 @@ namespace {
 using json = nlohmann::json;
 
 constexpr const char* MODULE_NAME    = "dcdl";
-constexpr const char* MODULE_VERSION = "1.0.0";
+constexpr const char* MODULE_VERSION = "1.0.1";
 constexpr const char* APP_TITLE      = "Deubaso Composifity";
 constexpr const char* APP_VER        = "2026.12.10.3";
 constexpr const char* PLACEHOLDER_PREVIEW = "https://raw.githubusercontent.com/Dinger-JC/Deubaso-Composifity/main/main/images/png/preview.png";
@@ -325,9 +325,9 @@ static void render_settings_panel(koto_ctx* ctx, const koto_api* api) {
     api->c_text(ctx, (std::string(en ? "• Keep on disk: " : "• Хранить на диске: ") + (keep ? "✅" : "❌") + "\n").c_str());
 
     if (api->c_button_ex) {
-        api->c_button_ex(ctx, (std::string(en ? "📜 History: " : "📜 История: ") + (hist ? "ON" : "OFF")).c_str(),
+        api->c_button_ex(ctx, (std::string(en ? "📜 History: " : "📜 История: ") + (hist ? (en ? "ON" : "ВКЛ") : (en ? "OFF" : "ВЫКЛ"))).c_str(),
                          "dcdl:t_hist", 1, hist ? KOTO_BTN_SUCCESS : KOTO_BTN_DEFAULT, 0);
-        api->c_button_ex(ctx, (std::string(en ? "💾 Keep file: " : "💾 На диске: ") + (keep ? "ON" : "OFF")).c_str(),
+        api->c_button_ex(ctx, (std::string(en ? "💾 Keep file: " : "💾 На диске: ") + (keep ? (en ? "ON" : "ВКЛ") : (en ? "OFF" : "ВЫКЛ"))).c_str(),
                          "dcdl:t_keep", 1, keep ? KOTO_BTN_SUCCESS : KOTO_BTN_DEFAULT, 0);
         api->c_button_ex(ctx, en ? "🗑 Clear history" : "🗑 Очистить историю", "dcdl:clr", 1, KOTO_BTN_DANGER, 0);
         api->c_button_ex(ctx, en ? "⬅️ Back" : "⬅️ Назад", "dcdl:main", 1, KOTO_BTN_DEFAULT, 0);

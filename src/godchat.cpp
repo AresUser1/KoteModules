@@ -810,9 +810,9 @@ static void cmd_banchat(koto_ctx* ctx, const koto_api* api) {
     bool target_close = !currently_closed;
     int dur_sec = 0;
 
-    if (args == "off" || args == "open" || args == "0") {
+    if (args == "off" || args == "open" || args == "0" || args == "выкл" || args == "открыть") {
         target_close = false;
-    } else if (args == "on" || args == "close") {
+    } else if (args == "on" || args == "close" || args == "вкл" || args == "закрыть") {
         target_close = true;
     } else if (!args.empty() && parse_duration_sec(args, dur_sec)) {
         target_close = true;
@@ -855,8 +855,8 @@ static void cmd_panic(koto_ctx* ctx, const koto_api* api) {
 
     bool cur = api->db_get_int(ctx, key.c_str(), 0) != 0;
     bool enable = !cur;
-    if (args == "on" || args == "1") enable = true;
-    else if (args == "off" || args == "0") enable = false;
+    if (args == "on" || args == "1" || args == "вкл") enable = true;
+    else if (args == "off" || args == "0" || args == "выкл") enable = false;
 
     api->c_reset(ctx);
     api->c_fmt(ctx, enable ? (en ? "\xE2\x8F\xB3 Activating panic mode..." : "\xE2\x8F\xB3 Активирую режим паники...")
@@ -901,7 +901,7 @@ static void cmd_req(koto_ctx* ctx, const koto_api* api) {
     long long cid = api->chat_id(ctx);
     std::string arg = to_lower(trim(api->cmd_args ? api->cmd_args(ctx) : ""));
 
-    if (arg == "approve" || arg == "accept" || arg == "yes" || arg == "all") {
+    if (arg == "approve" || arg == "accept" || arg == "yes" || arg == "all" || arg == "одобрить" || arg == "принять" || arg == "да" || arg == "все") {
         auto r = json::parse(koto::services::join_requests_resolve_all(ctx, api, cid, true), nullptr, false);
         api->c_reset(ctx);
         if (r.is_object() && r.value("ok", false)) {
@@ -913,7 +913,7 @@ static void cmd_req(koto_ctx* ctx, const koto_api* api) {
         reply_or_edit(ctx, api);
         return;
     }
-    if (arg == "decline" || arg == "reject" || arg == "deny" || arg == "no") {
+    if (arg == "decline" || arg == "reject" || arg == "deny" || arg == "no" || arg == "отклонить" || arg == "нет") {
         auto r = json::parse(koto::services::join_requests_resolve_all(ctx, api, cid, false), nullptr, false);
         api->c_reset(ctx);
         if (r.is_object() && r.value("ok", false)) {
@@ -1186,10 +1186,10 @@ static int on_watch(koto_ctx* ctx, const koto_api* api) {
 }
 
 static const koto_command COMMANDS[] = {
-    { "ban",     &cmd_ban,     KOTO_LEVEL_TRUSTED, "[ru] Забанить пользователя [время] [-d] [причина]. [en] Ban user.", "[user] [time] [-d] [reason]" },
+    { "ban",     &cmd_ban,     KOTO_LEVEL_TRUSTED, "[ru] Забанить пользователя (срок, -d, причина). [en] Ban a user (duration, -d, reason).", "[user] [time] [-d] [reason]" },
     { "unban",   &cmd_unban,   KOTO_LEVEL_TRUSTED, "[ru] Разбанить пользователя. [en] Unban user.", "[user]" },
     { "kick",    &cmd_kick,    KOTO_LEVEL_TRUSTED, "[ru] Кикнуть пользователя. [en] Kick user.", "[user] [reason]" },
-    { "mute",    &cmd_mute,    KOTO_LEVEL_TRUSTED, "[ru] Замутить пользователя [время] [причина]. [en] Mute user.", "[user] [time] [reason]" },
+    { "mute",    &cmd_mute,    KOTO_LEVEL_TRUSTED, "[ru] Замутить пользователя (срок, причина). [en] Mute a user (duration, reason).", "[user] [time] [reason]" },
     { "unmute",  &cmd_unmute,  KOTO_LEVEL_TRUSTED, "[ru] Снять мут с пользователя. [en] Unmute user.", "[user]" },
     { "dmute",   &cmd_dmute,   KOTO_LEVEL_TRUSTED, "[ru] Делит-мут (автоудаление сообщений пользователя). [en] Delete-mute toggle.", "[user] [time]" },
     { "gban",    &cmd_gban,    KOTO_LEVEL_OWNER,   "[ru] Глобальный бан во всех доступных чатах. [en] Global ban.", "[user] [reason]" },
@@ -1203,20 +1203,20 @@ static const koto_command COMMANDS[] = {
     { "getmsg",  &cmd_getmsg,  KOTO_LEVEL_OWNER,   "[ru] Выгрузить сообщения участника в TXT-файл. [en] Export user messages to TXT.", "[user/reply] [limit]" },
     { "nochan",  &cmd_nochan,  KOTO_LEVEL_TRUSTED, "[ru] Вкл/выкл автоудаление сообщений от каналов. [en] Toggle channel block.", nullptr },
     { "guest",   &cmd_guest,   KOTO_LEVEL_TRUSTED, "[ru] Вкл/выкл автокик гостевых ботов. [en] Toggle guest bot blocker.", nullptr },
-    { "banchat", &cmd_banchat, KOTO_LEVEL_TRUSTED, "[ru] Закрыть/открыть чат [время | on | off]. [en] Close/open chat.", "[time | on | off]" },
+    { "banchat", &cmd_banchat, KOTO_LEVEL_TRUSTED, "[ru] Закрыть/открыть чат (срок / on / off). [en] Close/open chat (duration / on / off).", "[time | on | off]" },
     { "panic",   &cmd_panic,   KOTO_LEVEL_TRUSTED, "[ru] Режим паники (закрыть чат + slowmode 1ч + отклонить заявки). [en] Toggle panic mode.", "[on | off]" },
-    { "req",     &cmd_req,     KOTO_LEVEL_TRUSTED, "[ru] Управление заявками на вступление [approve | decline]. [en] Manage join requests.", "[approve | decline]" },
-    { "tkick",   &cmd_tkick,   KOTO_LEVEL_TRUSTED, "[ru] Кик участников по времени вступления (30m/2h) или удалённых (-d). [en] Kick recent joiners or deleted accounts.", "<время | -d>" },
+    { "req",     &cmd_req,     KOTO_LEVEL_TRUSTED, "[ru] Управление заявками на вступление (approve / decline). [en] Manage join requests (approve / decline).", "[approve | decline]" },
+    { "tkick",   &cmd_tkick,   KOTO_LEVEL_TRUSTED, "[ru] Кик участников по времени вступления (30m/2h) или удалённых (-d). [en] Kick recent joiners or deleted accounts.", "<time | -d>" },
     { "gq",      &cmd_gq,      KOTO_LEVEL_TRUSTED, "[ru] Цитата из реплая (стикер через Quotly). [en] Create quote sticker.", nullptr },
-    { "gfq",     &cmd_gfq,     KOTO_LEVEL_TRUSTED, "[ru] Фейк-цитата с произвольным текстом. [en] Create fake quote.", "<текст>" },
+    { "gfq",     &cmd_gfq,     KOTO_LEVEL_TRUSTED, "[ru] Фейк-цитата с произвольным текстом. [en] Create fake quote.", "<text>" },
     { "gcfg",    &cmd_gcfg,    KOTO_LEVEL_OWNER,   "[ru] Интерактивная панель настроек GodChat. [en] GodChat settings panel.", nullptr }
 };
 
 static const koto_module MODULE = {
     KOTO_MODULE_ABI,
     "godchat",
-    "[ru] Модерация, banchat/panic, заявки (req), tkick, делит-мут, гбан, экспорт сообщений в TXT, стражи чата и цитаты (порт GodChat.py). Host 112+, C++ ABI 3. [en] All-in-one chat moderation & utilities suite. C++ ABI 3.",
-    "1.1.1",
+    "[ru] Модерация, banchat/panic, заявки (req), tkick, делит-мут, гбан, экспорт сообщений в TXT, стражи чата и цитаты (порт GodChat.py). Host 112+, C++ ABI 3. [en] All-in-one chat moderation suite: bans/mutes, banchat/panic, join requests, tkick, delete-mute, gban, TXT message export, chat guards, and quotes (port of GodChat.py). Host 112+, C++ ABI 3.",
+    "1.1.2",
     112,
     0,
     COMMANDS,
@@ -1228,6 +1228,6 @@ static const koto_module MODULE = {
     "https://raw.githubusercontent.com/AresUser1/KoteModules/main/modules/godchat.so"
 };
 
-extern "C" const koto_module* koto_module_register(void) {
+extern "C" __attribute__((visibility("default"))) const koto_module* koto_module_register(void) {
     return &MODULE;
 }

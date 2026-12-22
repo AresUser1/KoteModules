@@ -125,6 +125,15 @@ ServerStats load_stats(const koto_api* api, koto_ctx* ctx) {
     return s;
 }
 
+const char* format_cores_label(int cores, bool en) {
+    if (en) return (cores == 1) ? " core " : " cores ";
+    int m10 = cores % 10;
+    int m100 = cores % 100;
+    if (m10 == 1 && m100 != 11) return " ядро ";
+    if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return " ядра ";
+    return " ядер ";
+}
+
 void render_stats(koto_ctx* ctx, const koto_api* api, const ServerStats& st) {
     bool en = koto_is_lang_en(ctx, api) != 0;
     api->c_reset(ctx);
@@ -135,7 +144,7 @@ void render_stats(koto_ctx* ctx, const koto_api* api, const ServerStats& st) {
     // CPU
     api->c_emoji(ctx, "💻", ICON_LAPTOP);
     std::ostringstream cpu_oss;
-    cpu_oss << " CPU: " << st.cpu_cores << (en ? " core(s) " : " ядер(-ро) ") << std::fixed << std::setprecision(1) << st.cpu_load << "%\n";
+    cpu_oss << " CPU: " << st.cpu_cores << format_cores_label(st.cpu_cores, en) << std::fixed << std::setprecision(1) << st.cpu_load << "%\n";
     api->c_fmt(ctx, cpu_oss.str().c_str(), KOTO_ENT_BOLD);
 
     // RAM
@@ -146,20 +155,20 @@ void render_stats(koto_ctx* ctx, const koto_api* api, const ServerStats& st) {
 
     // Kernel & Arch & OS
     api->c_emoji(ctx, "💻", ICON_LAPTOP);
-    api->c_fmt(ctx, " Kernel: ", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? " Kernel: " : " Ядро: ", KOTO_ENT_BOLD);
     api->c_text(ctx, (st.kernel + "\n").c_str());
 
     api->c_emoji(ctx, "💻", ICON_LAPTOP);
-    api->c_fmt(ctx, " Arch: ", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? " Arch: " : " Архитектура: ", KOTO_ENT_BOLD);
     api->c_text(ctx, (st.arch + "\n").c_str());
 
     api->c_emoji(ctx, "💻", ICON_LAPTOP);
-    api->c_fmt(ctx, " OS: ", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? " OS: " : " ОС: ", KOTO_ENT_BOLD);
     api->c_text(ctx, (st.os_name + "\n").c_str());
 
     // Uptime
     api->c_emoji(ctx, "💻", ICON_LAPTOP);
-    api->c_fmt(ctx, " Uptime: ", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? " Uptime: " : " Аптайм: ", KOTO_ENT_BOLD);
     api->c_fmt(ctx, (koto_utils::format_duration(st.uptime_sec) + "\n").c_str(), KOTO_ENT_CODE);
 
     // Инлайн кнопки
@@ -193,7 +202,7 @@ void cmd_kscfg(koto_ctx* ctx, const koto_api* api) {
         std::string p = pbuf;
 
         api->c_reset(ctx);
-        api->c_fmt(ctx, "⚙️ KOTserv Config\n\n", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "⚙️ KOTserv Config\n\n" : "⚙️ Настройки KOTserv\n\n", KOTO_ENT_BOLD);
         api->c_fmt(ctx, (p + "kscfg set use_fake <on|off>\n").c_str(), KOTO_ENT_CODE);
         api->c_fmt(ctx, (p + (en ? "kscfg set fake_cpu <cores>\n" : "kscfg set fake_cpu <ядра>\n")).c_str(), KOTO_ENT_CODE);
         api->c_fmt(ctx, (p + "kscfg set fake_ram_total <MB>\n\n").c_str(), KOTO_ENT_CODE);
@@ -212,16 +221,22 @@ void cmd_kscfg(koto_ctx* ctx, const koto_api* api) {
         std::string val = parts[2];
 
         if (key == "use_fake") {
-            bool on = (val == "on" || val == "true" || val == "1");
+            bool on = (val == "on" || val == "true" || val == "1" || val == "yes" ||
+                       val == "вкл" || val == "ВКЛ" || val == "да" || val == "ДА");
             koto_utils::db_set_int64(api, ctx, "use_fake", on ? 1 : 0);
             api->c_reset(ctx);
-            api->c_fmt(ctx, on ? (en ? "✅ Fake mode enabled" : "✅ Фейковый режим включен")
-                               : (en ? "✅ Real mode enabled" : "✅ Реальный режим включен"), KOTO_ENT_BOLD);
+            api->c_fmt(ctx, on ? (en ? "✅ Fake mode enabled" : "✅ Фейковый режим включён")
+                               : (en ? "✅ Real mode enabled" : "✅ Реальный режим включён"), KOTO_ENT_BOLD);
         } else if (key == "fake_cpu" || key == "fake_ram_total" || key == "fake_cpu_min" || key == "fake_cpu_max") {
-            long long num = std::stoll(val);
-            koto_utils::db_set_int64(api, ctx, key, num);
-            api->c_reset(ctx);
-            api->c_fmt(ctx, ("✅ " + key + " = " + val).c_str(), KOTO_ENT_BOLD);
+            try {
+                long long num = std::stoll(val);
+                koto_utils::db_set_int64(api, ctx, key, num);
+                api->c_reset(ctx);
+                api->c_fmt(ctx, ("✅ " + key + " = " + val).c_str(), KOTO_ENT_BOLD);
+            } catch (...) {
+                api->c_reset(ctx);
+                api->c_text(ctx, en ? "❌ Invalid numeric value." : "❌ Неверное числовое значение.");
+            }
         } else {
             koto_utils::db_set_str(api, ctx, key, val);
             api->c_reset(ctx);
@@ -285,8 +300,8 @@ const koto_command COMMANDS[] = {
 const koto_module MODULE = {
     KOTO_MODULE_ABI,
     "kotserv",
-    "[ru] Информация о сервере, нагрузке CPU/RAM и ОС с инлайн кнопками (C++ ABI 3). [en] Server info, CPU/RAM load and OS with inline buttons (C++ ABI 3).",
-    "2.1.0",
+    "[ru] Информация о сервере, нагрузке CPU/RAM и ОС с инлайн-кнопками (C++ ABI 3). [en] Server info, CPU/RAM load and OS with inline buttons (C++ ABI 3).",
+    "2.1.1",
     26,
     0,
     COMMANDS,
@@ -299,6 +314,6 @@ const koto_module MODULE = {
 
 } // namespace
 
-extern "C" const koto_module* koto_module_register(void) {
+extern "C" __attribute__((visibility("default"))) const koto_module* koto_module_register(void) {
     return &MODULE;
 }

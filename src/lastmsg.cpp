@@ -35,7 +35,7 @@ using json = nlohmann::json;
 namespace {
 
 static const char* MODULE_NAME    = "lastmsg";
-static const char* MODULE_VERSION = "1.1.0";
+static const char* MODULE_VERSION = "1.1.1";
 
 static constexpr int DEFAULT_SCAN_LIMIT = 15000;
 static constexpr int MIN_SCAN_LIMIT     = 200;
@@ -146,7 +146,7 @@ static std::string format_duration_lastmsg(long long seconds, bool has_msg, bool
         if (minutes > 0) parts.push_back(std::to_string(minutes) + "m.");
     } else {
         if (years  > 0) parts.push_back(std::to_string(years)  + "г.");
-        if (months > 0) parts.push_back(std::to_string(months) + "м.");
+        if (months > 0) parts.push_back(std::to_string(months) + "мес.");
         if (weeks  > 0) parts.push_back(std::to_string(weeks)  + "н.");
         if (days   > 0) parts.push_back(std::to_string(days)   + "д.");
         if (hours  > 0) parts.push_back(std::to_string(hours)  + "ч.");
@@ -451,7 +451,7 @@ static std::string build_report_text(const std::string& chat_title,
 
     for (size_t i = 0; i < results.size(); ++i) {
         const auto& r = results[i];
-        std::string uname = r.username.empty() ? "No Username" : ("@" + r.username);
+        std::string uname = r.username.empty() ? (en ? "No Username" : "Без юзернейма") : ("@" + r.username);
         ss << "👤 " << r.name << " (" << uname << ") [ID: " << r.id << "]\n";
         if (en) {
             ss << "   ⏳ Inactive for: " << r.duration_str << "\n";
@@ -500,7 +500,7 @@ static void cmd_lastmsg(koto_ctx* ctx, const koto_api* api) {
         api->c_reset(ctx);
         api->c_text(ctx, en
             ? "❌ Private invite links (t.me/+...) cannot be scanned directly.\n💡 Pass chat ID (-100...), message link (t.me/c/...) or @username."
-            : "❌ Приватные invite-ссылки (t.me/+...) нельзя просканировать напрямую.\n💡 Укажите ID чата (-100...), ссылку на сообщение (t.me/c/...) или @username.");
+            : "❌ Приватные пригласительные ссылки (t.me/+...) нельзя просканировать напрямую.\n💡 Укажите ID чата (-100...), ссылку на сообщение (t.me/c/...) или @username.");
         send_status(ctx, api, is_mine);
         return;
     }
@@ -707,7 +707,7 @@ static void cmd_lastmsg(koto_ctx* ctx, const koto_api* api) {
                 pi.username = item.value("username", "");
                 pi.is_bot = item.value("is_bot", false) || (bot_ids.count(uid) > 0);
                 pi.deleted = item.value("deleted", false);
-                if (pi.name.empty()) pi.name = "Unknown";
+                if (pi.name.empty()) pi.name = en ? "Unknown" : "Неизвестный";
                 participants_map[uid] = std::move(pi);
             }
             got_via_service = true;
@@ -752,7 +752,7 @@ static void cmd_lastmsg(koto_ctx* ctx, const koto_api* api) {
             pi.username = koto_utils::get_user_username(api, ctx, uid);
             if (pi.name.empty() && pi.username.empty()) pi.deleted = true;
         }
-        if (pi.name.empty()) pi.name = "Unknown";
+        if (pi.name.empty()) pi.name = en ? "Unknown" : "Неизвестный";
         participants_map[uid] = std::move(pi);
     }
 
@@ -975,7 +975,7 @@ static void cmd_lastmsg(koto_ctx* ctx, const koto_api* api) {
             if (pi.name.empty()) {
                 pi.name = koto_utils::get_user_name(api, ctx, uid);
             }
-            if (pi.name.empty()) pi.name = "Unknown";
+            if (pi.name.empty()) pi.name = en ? "Unknown" : "Неизвестный";
             members.push_back(std::move(pi));
         }
     }
@@ -997,7 +997,7 @@ static void cmd_lastmsg(koto_ctx* ctx, const koto_api* api) {
     for (const auto& m : members) {
         ActivityResult r;
         r.id = m.id;
-        r.name = m.name.empty() ? "Unknown" : m.name;
+        r.name = m.name.empty() ? (en ? "Unknown" : "Неизвестный") : m.name;
         r.username = m.username;
 
         auto it = last_msg_ts.find(m.id);

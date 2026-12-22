@@ -13,8 +13,9 @@
 
 namespace {
 
-constexpr const char* VERSION = "1.0.0";
-constexpr const char* DEFAULT_TITLE  = "Этот юзернейм зарезервирован.";
+constexpr const char* VERSION = "1.0.1";
+constexpr const char* DEFAULT_TITLE    = "Этот юзернейм зарезервирован.";
+constexpr const char* DEFAULT_TITLE_EN = "This username is reserved.";
 constexpr const char* DEFAULT_ABOUT  = "";
 constexpr const char* DEFAULT_AVATAR = "https://raw.githubusercontent.com/neistv/mods/main/assets/rezerv.png";
 
@@ -120,7 +121,7 @@ static void send_answer(koto_ctx* ctx, const koto_api* api, int flags = KOTO_NO_
 
 static void add_close_btn(koto_ctx* ctx, const koto_api* api, bool en) {
     if (api->c_button) {
-        api->c_button(ctx, en ? "✖ Close" : "✖ закрыть", "hu:close", 1);
+        api->c_button(ctx, en ? "✖ Close" : "✖ Закрыть", "hu:close", 1);
     }
 }
 
@@ -171,15 +172,15 @@ void cmd_uz(koto_ctx* ctx, const koto_api* api) {
 
     if (avail == 1) {
         api->c_reset(ctx);
-        api->c_text(ctx, en ? "username " : "юзак ");
+        api->c_text(ctx, en ? "Username " : "Юзернейм ");
         api->c_fmt(ctx, ("@" + args).c_str(), KOTO_ENT_BOLD);
-        api->c_text(ctx, en ? " — is free!!!\n\nDo you want to claim this username?"
-                            : " — свободен!!!\n\nхочешь занять этот юзернейм?");
+        api->c_text(ctx, en ? " is available!\n\nDo you want to claim this username?"
+                            : " — свободен!\n\nХочешь занять этот юзернейм?");
         if (api->c_button_ex) {
-            api->c_button_ex(ctx, en ? "✔ Claim" : "✔ занять", ("hu:grab:" + args).c_str(), 1, KOTO_BTN_SUCCESS, 0);
+            api->c_button_ex(ctx, en ? "✔ Claim" : "✔ Занять", ("hu:grab:" + args).c_str(), 1, KOTO_BTN_SUCCESS, 0);
             api->c_button_ex(ctx, "✖", "hu:close", 0, KOTO_BTN_DANGER, 0);
         } else if (api->c_button) {
-            api->c_button(ctx, en ? "✔ Claim" : "✔ занять", ("hu:grab:" + args).c_str(), 1);
+            api->c_button(ctx, en ? "✔ Claim" : "✔ Занять", ("hu:grab:" + args).c_str(), 1);
             api->c_button(ctx, "✖", "hu:close", 0);
         }
         send_answer(ctx, api);
@@ -188,7 +189,7 @@ void cmd_uz(koto_ctx* ctx, const koto_api* api) {
 
     // Показываем статус проверки (живой progress edit)
     api->c_reset(ctx);
-    api->c_fmt(ctx, (std::string(en ? "checking.. @" : "проверяю.. @") + args + "...").c_str(), KOTO_ENT_BOLD);
+    api->c_fmt(ctx, (std::string(en ? "Checking @" : "Проверяю @") + args + "...").c_str(), KOTO_ENT_BOLD);
     if (api->is_outgoing(ctx)) api->c_edit(ctx, KOTO_NO_LINK_PREVIEW);
 
     FragmentInfo frag = check_fragment(ctx, api, args);
@@ -201,18 +202,18 @@ void cmd_uz(koto_ctx* ctx, const koto_api* api) {
         if (frag.status == "sold") {
             api->c_text(ctx, en ? " — sold on Fragment.\n\n" : " — продан на Fragment.\n\n");
         } else {
-            api->c_text(ctx, en ? " — occupied.\n\n" : " — занят.\n\n");
+            api->c_text(ctx, en ? " — taken.\n\n" : " — занят.\n\n");
         }
         api->c_emoji(ctx, "⚡️", EMO_BOLT);
-        api->c_fmt(ctx, en ? " Found on Fragment:\n" : " найден на Fragment:\n", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " Found on Fragment:\n" : " Найден на Fragment:\n", KOTO_ENT_BOLD);
         if (!frag.price.empty()) {
             api->c_emoji(ctx, "🪙", EMO_COIN);
-            api->c_fmt(ctx, en ? " price: " : " цена: ", KOTO_ENT_BOLD);
+            api->c_fmt(ctx, en ? " Price: " : " Цена: ", KOTO_ENT_BOLD);
             api->c_fmt(ctx, frag.price.c_str(), KOTO_ENT_CODE);
             api->c_text(ctx, " TON\n");
         }
         api->c_emoji(ctx, "🔗", EMO_LINK);
-        api->c_fmt(ctx, en ? " link: " : " ссылка: ", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? " Link: " : " Ссылка: ", KOTO_ENT_BOLD);
         api->c_url(ctx, frag_url.c_str(), frag_url.c_str());
         add_close_btn(ctx, api, en);
         send_answer(ctx, api);
@@ -263,10 +264,11 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
             return;
         }
 
-        if (api->cb_answer) api->cb_answer(ctx, en ? "Claiming..." : "захватываю...", 0);
+        if (api->cb_answer) api->cb_answer(ctx, en ? "Claiming..." : "Захватываю...", 0);
 
-        std::string title  = read_cfg(ctx, api, "channel_title", DEFAULT_TITLE);
-        if (title.empty()) title = DEFAULT_TITLE;
+        const char* def_title = en ? DEFAULT_TITLE_EN : DEFAULT_TITLE;
+        std::string title  = read_cfg(ctx, api, "channel_title", def_title);
+        if (title.empty() || (en && title == DEFAULT_TITLE)) title = def_title;
         std::string about  = read_cfg(ctx, api, "channel_about", DEFAULT_ABOUT);
         std::string avatar = koto_utils::trim(read_cfg(ctx, api, "channel_avatar_url", DEFAULT_AVATAR));
 
@@ -276,7 +278,7 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
             api->c_reset(ctx);
             api->c_emoji(ctx, "❗️", EMO_EXCL);
             api->c_fmt(ctx, en ? " Error:\n" : " Ошибка:\n", KOTO_ENT_BOLD);
-            api->c_fmt(ctx, err[0] ? err : "create_channel failed", KOTO_ENT_CODE);
+            api->c_fmt(ctx, err[0] ? err : (en ? "Failed to create channel" : "Не удалось создать канал"), KOTO_ENT_CODE);
             add_close_btn(ctx, api, en);
             api->c_edit(ctx, KOTO_NO_LINK_PREVIEW);
             return;
@@ -288,7 +290,7 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
             api->c_reset(ctx);
             api->c_emoji(ctx, "❗️", EMO_EXCL);
             api->c_fmt(ctx, en ? " Error:\n" : " Ошибка:\n", KOTO_ENT_BOLD);
-            api->c_fmt(ctx, err[0] ? err : "update_channel_username failed", KOTO_ENT_CODE);
+            api->c_fmt(ctx, err[0] ? err : (en ? "Failed to set channel username" : "Не удалось установить юзернейм каналу"), KOTO_ENT_CODE);
             add_close_btn(ctx, api, en);
             api->c_edit(ctx, KOTO_NO_LINK_PREVIEW);
             return;
@@ -347,6 +349,6 @@ static const koto_module MODULE = {
 
 } // namespace
 
-extern "C" const koto_module* koto_module_register(void) {
+extern "C" __attribute__((visibility("default"))) const koto_module* koto_module_register(void) {
     return &MODULE;
 }

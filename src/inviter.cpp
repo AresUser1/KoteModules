@@ -55,6 +55,9 @@ struct InviterConfig {
 
 static InviterConfig load_config(koto_ctx* ctx, const koto_api* api) {
     InviterConfig cfg;
+    bool en = koto_is_lang_en(ctx, api) != 0;
+    cfg.message_template = en ? "Hi! This is an invitation from Kotogram."
+                              : "Привет! Это приглашение от Kotogram.";
     cfg.delay_min = static_cast<int>(api->db_get_int(ctx, "delay_min", 15));
     cfg.delay_max = static_cast<int>(api->db_get_int(ctx, "delay_max", 30));
     cfg.skip_admins = api->db_get_int(ctx, "skip_admins", 1) != 0;
@@ -447,11 +450,13 @@ static void cmd_invcfg(koto_ctx* ctx, const koto_api* api) {
         changed = true;
         msg = (en ? "Worker set: " : "Воркер установлен: ") + cfg.worker;
     } else if (key == "admins") {
-        cfg.skip_admins = (val_low == "on" || val_low == "1" || val_low == "true");
+        cfg.skip_admins = (val_low == "on" || val_low == "1" || val_low == "true" || val_low == "yes" ||
+                           val == "вкл" || val == "ВКЛ" || val == "да" || val == "ДА");
         changed = true;
         msg = (en ? "Skip admins: " : "Пропуск админов: ") + std::string(cfg.skip_admins ? (en ? "ON" : "ВКЛ") : (en ? "OFF" : "ВЫКЛ"));
     } else if (key == "bots") {
-        cfg.skip_bots = (val_low == "on" || val_low == "1" || val_low == "true");
+        cfg.skip_bots = (val_low == "on" || val_low == "1" || val_low == "true" || val_low == "yes" ||
+                         val == "вкл" || val == "ВКЛ" || val == "да" || val == "ДА");
         changed = true;
         msg = (en ? "Skip bots: " : "Пропуск ботов: ") + std::string(cfg.skip_bots ? (en ? "ON" : "ВКЛ") : (en ? "OFF" : "ВЫКЛ"));
     }
@@ -550,7 +555,7 @@ const koto_module MODULE = {
     KOTO_MODULE_ABI,
     "inviter",
     "[ru] Массовая рассылка и инвайтинг с поддержкой твинков и фильтров (C++ ABI 3). [en] Mass broadcasting and inviting with twin support and filters (C++ ABI 3).",
-    "1.1.0",
+    "1.1.1",
     26,
     0,
     COMMANDS,
@@ -563,6 +568,6 @@ const koto_module MODULE = {
 
 } // namespace
 
-extern "C" const koto_module* koto_module_register(void) {
+extern "C" __attribute__((visibility("default"))) const koto_module* koto_module_register(void) {
     return &MODULE;
 }

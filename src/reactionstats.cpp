@@ -230,12 +230,14 @@ static void cmd_rstats(koto_ctx* ctx, const koto_api* api) {
 
     long long cutoff_ts = dur_sec > 0 ? ((long long)std::time(nullptr) - dur_sec) : 0;
 
+    std::string period_disp = (!en && period_label == "all") ? "всё время" : period_label;
+
     api->c_reset(ctx);
     api->c_fmt(ctx, (std::string(en ? "📊 Scanning reactions (" : "📊 Сканирую реакции (") +
-                     period_label + ", limit " + std::to_string(scan_limit) + ")...").c_str(), KOTO_ENT_BOLD);
+                     period_disp + (en ? ", limit " : ", лимит ") + std::to_string(scan_limit) + ")...").c_str(), KOTO_ENT_BOLD);
     send_self(ctx, api);
 
-    std::string chat_title = "Chat";
+    std::string chat_title = en ? "Chat" : "Чат";
     std::string full_j = koto_utils::get_chat_full_json(api, ctx, cid);
     try {
         if (!full_j.empty() && full_j != "{}") {
@@ -334,7 +336,7 @@ static void cmd_rstats(koto_ctx* ctx, const koto_api* api) {
             }
 
             std::string prev = trim_s(m.value("message", ""));
-            if (prev.empty()) prev = "[media]";
+            if (prev.empty()) prev = en ? "[media]" : "[медиа]";
             if (prev.size() > 42) prev = prev.substr(0, 40) + "…";
             top_msgs.push_back({mid, msg_r_sum, author, prev, best_em});
         }
@@ -346,7 +348,7 @@ static void cmd_rstats(koto_ctx* ctx, const koto_api* api) {
     if (total_reactions == 0) {
         api->c_reset(ctx);
         api->c_fmt(ctx, (std::string(en ? "ℹ️ No reactions found in " : "ℹ️ Реакций не найдено за период ") +
-                         period_label + " (" + std::to_string(scanned) + (en ? " msgs scanned)." : " сообщ.)")).c_str(), KOTO_ENT_BOLD);
+                         period_disp + " (" + std::to_string(scanned) + (en ? " msgs scanned)." : " сообщ.).")).c_str(), KOTO_ENT_BOLD);
         send_self(ctx, api);
         return;
     }
@@ -377,7 +379,7 @@ static void cmd_rstats(koto_ctx* ctx, const koto_api* api) {
     // Составляем текстовый отчёт
     api->c_reset(ctx);
     api->c_fmt(ctx, ("📊 " + std::string(en ? "ReactionStats: " : "Статистика реакций: ") +
-                     chat_title + " (" + period_label + ")\n\n").c_str(), KOTO_ENT_BOLD);
+                     chat_title + " (" + period_disp + ")\n\n").c_str(), KOTO_ENT_BOLD);
     api->c_text(ctx, en ? "• Scanned: " : "• Проверено сообщений: ");
     api->c_fmt(ctx, std::to_string(scanned).c_str(), KOTO_ENT_CODE);
     api->c_text(ctx, en ? " | With reactions: " : " | С реакциями: ");
@@ -447,14 +449,14 @@ static void cmd_rstats(koto_ctx* ctx, const koto_api* api) {
 }
 
 static const koto_command COMMANDS[] = {
-    {"rstats", &cmd_rstats, KOTO_LEVEL_TRUSTED, "[ru] Статистика реакций в чате (24h/7d/30d/all, -l лимит, -t только текст). [en] Chat reaction stats.", "[period] [-l limit] [-t]"},
+    {"rstats", &cmd_rstats, KOTO_LEVEL_TRUSTED, "[ru] Статистика реакций в чате (24h/7d/30d/all, -l лимит, -t только текст). [en] Chat reaction stats (24h/7d/30d/all, -l limit, -t text only).", "[period] [-l limit] [-t]"},
 };
 
 static const koto_module MODULE = {
     KOTO_MODULE_ABI,
     "reactionstats",
-    "[ru] Статистика реакций в чате: топ эмодзи, получатели, реакторы, лучшие сообщения и PNG-карточка (by @Scp079Modules). [en] Chat reaction statistics with PNG summary card.",
-    "1.4.0",
+    "[ru] Статистика реакций в чате: топ эмодзи, получатели, реакторы, лучшие сообщения и PNG-карточка (by @Scp079Modules). [en] Chat reaction statistics: top emojis, receivers, reactors, best messages, and PNG summary card (by @Scp079Modules).",
+    "1.4.1",
     121,
     0,
     COMMANDS,

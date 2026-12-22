@@ -23,7 +23,7 @@ namespace {
 using json = nlohmann::json;
 namespace fs = std::filesystem;
 
-constexpr const char* VERSION = "1.0.0";
+constexpr const char* VERSION = "1.0.1";
 constexpr int RESULT_CACHE_TTL_SEC = 600;
 constexpr int IMAGE_CACHE_TTL_SEC  = 300;
 constexpr size_t RESULT_CACHE_MAX  = 256;
@@ -414,6 +414,12 @@ static std::string lang_label(bool en, const std::string& lang) {
     return lang;
 }
 
+static std::string lang_label_nom(bool en, const std::string& lang) {
+    if (lang == "ru") return en ? "Russian" : "русская";
+    if (lang == "en") return en ? "English" : "английская";
+    return lang;
+}
+
 static void compose_article(koto_ctx* ctx, const koto_api* api, bool en,
                             const WikiResult& res, bool has_image) {
     api->c_reset(ctx);
@@ -472,7 +478,7 @@ void cmd_wiki(koto_ctx* ctx, const koto_api* api) {
         api->c_text(ctx, "\n• ");
         api->c_fmt(ctx, en ? ".wiki Android" : ".wiki Кыргызстан", KOTO_ENT_CODE);
         api->c_text(ctx, "\n• ");
-        api->c_fmt(ctx, ".wiki en Linux", KOTO_ENT_CODE);
+        api->c_fmt(ctx, en ? ".wiki ru Linux" : ".wiki en Linux", KOTO_ENT_CODE);
         api->c_text(ctx, en
             ? "\n\n🌍 Default: English Wikipedia\nFor another language: .wiki ru query"
             : "\n\n🇷🇺 По умолчанию поиск в русской Wikipedia\n🌍 Для другого языка: .wiki en запрос");
@@ -509,7 +515,7 @@ void cmd_wiki(koto_ctx* ctx, const koto_api* api) {
         api->c_fmt(ctx, en ? "😔 Nothing found\n\n" : "😔 Ничего не найдено\n\n", KOTO_ENT_BOLD);
         api->c_text(ctx, en ? "Query: " : "Запрос: ");
         api->c_fmt(ctx, query.c_str(), KOTO_ENT_CODE);
-        api->c_text(ctx, ("\nWikipedia: " + ldisp + "\n\n").c_str());
+        api->c_text(ctx, ("\nWikipedia: " + lang_label_nom(en, lang) + "\n\n").c_str());
         api->c_fmt(ctx, en ? "Try another wording or language" : "Попробуйте изменить формулировку или язык", KOTO_ENT_ITALIC);
         if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
         else api->c_reply(ctx, 0);

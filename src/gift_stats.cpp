@@ -228,9 +228,9 @@ static void cmd_giftstat(koto_ctx* ctx, const koto_api* api) {
 
     std::string nft_value_str;
     if (nft == 0) {
-        nft_value_str = en ? "no NFTs" : "нету NFT";
+        nft_value_str = en ? "no NFTs" : "нет NFT";
     } else if (nft_totals.empty()) {
-        nft_value_str = en ? "no price data" : "нету данных о ценах";
+        nft_value_str = en ? "no price data" : "нет данных о ценах";
     } else {
         for (const auto& kv : nft_totals) {
             if (!nft_value_str.empty()) nft_value_str += ", ";
@@ -261,13 +261,13 @@ static void cmd_giftstat(koto_ctx* ctx, const koto_api* api) {
 
     api->c_text(ctx, "\xE2\x80\xA2 ");
     api->c_emoji(ctx, "\xF0\x9F\x8F\xB7", 5890727932011223292LL);
-    api->c_text(ctx, ((en ? " Most expensive regular: " : " Самый дорогой обычный: ") + (max_regular > 0 ? std::to_string(max_regular) : std::string(en ? "none" : "нету")) + " ").c_str());
+    api->c_text(ctx, ((en ? " Most expensive regular: " : " Самый дорогой обычный: ") + (max_regular > 0 ? std::to_string(max_regular) : std::string(en ? "none" : "нет")) + " ").c_str());
     api->c_emoji(ctx, "\xE2\xAD\x90\xEF\xB8\x8F", 5924870095925942277LL);
     api->c_text(ctx, "\n");
 
     api->c_text(ctx, "\xE2\x80\xA2 ");
     api->c_emoji(ctx, "\xF0\x9F\x8F\xB7", 5890883384057533697LL);
-    api->c_text(ctx, ((en ? " Most expensive\n   limited: " : " Самый дорогой\n   лимитированный: ") + (max_limited > 0 ? std::to_string(max_limited) : std::string(en ? "none" : "нету")) + " ").c_str());
+    api->c_text(ctx, ((en ? " Most expensive\n   limited: " : " Самый дорогой\n   лимитированный: ") + (max_limited > 0 ? std::to_string(max_limited) : std::string(en ? "none" : "нет")) + " ").c_str());
     api->c_emoji(ctx, "\xE2\xAD\x90\xEF\xB8\x8F", 5924870095925942277LL);
     api->c_text(ctx, "\n");
 
@@ -287,7 +287,7 @@ static void cmd_giftstat(koto_ctx* ctx, const koto_api* api) {
 
     api->c_text(ctx, "\xE2\x80\xA2 ");
     api->c_emoji(ctx, "\xF0\x9F\x91\xA5", 5879905000972358125LL);
-    api->c_text(ctx, ((en ? " Total value of gifts\n   in Stars: " : " Общая стоимость подарков\n   за звезды: ") + std::to_string(total_stars) + " ").c_str());
+    api->c_text(ctx, ((en ? " Total value of gifts\n   in Stars: " : " Общая стоимость подарков\n   за звёзды: ") + std::to_string(total_stars) + " ").c_str());
     api->c_emoji(ctx, "\xE2\xAD\x90\xEF\xB8\x8F", 5924870095925942277LL);
     api->c_text(ctx, "\n");
 
@@ -309,8 +309,8 @@ static void cmd_giftstat(koto_ctx* ctx, const koto_api* api) {
             api->c_emoji(ctx, "\xF0\x9F\x92\xB0", 5444860552310457690LL);
             api->c_fmt(ctx, en ? " Transactions:" : " Количество транзакций:", KOTO_ENT_BOLD);
             api->c_text(ctx, (" " + std::to_string(total_tx) + "\n").c_str());
-            api->c_text(ctx, ((en ? "\xE2\x94\x9C Stars sent: " : "\xE2\x94\x9C Звезд отправлено: ") + format_stars_num(sent) + "\n").c_str());
-            api->c_text(ctx, ((en ? "\xE2\x94\x94 Stars received: " : "\xE2\x94\x94 Звезд получено: ") + format_stars_num(received) + "\n").c_str());
+            api->c_text(ctx, ((en ? "\xE2\x94\x9C Stars sent: " : "\xE2\x94\x9C Звёзд отправлено: ") + format_stars_num(sent) + "\n").c_str());
+            api->c_text(ctx, ((en ? "\xE2\x94\x94 Stars received: " : "\xE2\x94\x94 Звёзд получено: ") + format_stars_num(received) + "\n").c_str());
             api->c_fmt(ctx, en ? "Current balance:" : "Баланс сейчас:", KOTO_ENT_BOLD);
             api->c_text(ctx, (" " + bal_str).c_str());
         }
@@ -324,16 +324,16 @@ static const koto_command COMMANDS[] = {
         "giftstat",
         &cmd_giftstat,
         KOTO_LEVEL_TRUSTED,
-        "[ru] Статистика подарков пользователя и их стоимость в звёздах/NFT. [en] User gift statistics and value.",
-        "[@username | ID | реплай]"
+        "[ru] Статистика подарков пользователя и их стоимость в звёздах/NFT. [en] User gift statistics and value in Stars/NFT.",
+        "[@username | ID | reply]"
     }
 };
 
 static const koto_module MODULE = {
     KOTO_MODULE_ABI,
     "gift_stats",
-    "[ru] Анализирует подарки в профиле, считает стоимость NFT и баланс Stars (порт GiftStats.py). Host 112+, C++ ABI 3. [en] Telegram Gifts & Stars analyzer. C++ ABI 3.",
-    "1.0.0",
+    "[ru] Анализирует подарки в профиле, считает стоимость NFT и баланс Stars (порт GiftStats.py). Host 112+, C++ ABI 3. [en] Analyzes profile gifts, calculates NFT value and Stars balance (port of GiftStats.py). Host 112+, C++ ABI 3.",
+    "1.0.1",
     112,
     0,
     COMMANDS,
@@ -344,6 +344,6 @@ static const koto_module MODULE = {
     "https://raw.githubusercontent.com/AresUser1/KoteModules/main/modules/gift_stats.so"
 };
 
-extern "C" const koto_module* koto_module_register(void) {
+extern "C" __attribute__((visibility("default"))) const koto_module* koto_module_register(void) {
     return &MODULE;
 }

@@ -25,7 +25,7 @@ namespace {
 
 using json = nlohmann::json;
 
-static constexpr const char* MOD_VERSION = "1.0.4";
+static constexpr const char* MOD_VERSION = "1.0.5";
 static constexpr const char* DB_MUTED_KEY = "muted_users";
 static constexpr const char* DB_REV_KEY   = "muted_rev";
 
@@ -119,12 +119,7 @@ static void respond(koto_ctx* ctx, const koto_api* api, int flags = 0) {
 }
 
 static bool is_en_lang(koto_ctx* ctx, const koto_api* api) {
-    if (!api || !api->setting_get) return false;
-    char buf[32] = {};
-    int n = api->setting_get(ctx, "app_language", buf, sizeof(buf));
-    if (n <= 0) return false;
-    std::string lang(buf, static_cast<size_t>(n));
-    return lang == "en" || lang == "EN";
+    return koto_is_lang_en(ctx, api) != 0;
 }
 
 static void get_twin_roles(koto_ctx* ctx, const koto_api* api,
@@ -758,7 +753,7 @@ static void cmd_mutels(koto_ctx* ctx, const koto_api* api) {
     }
 
     if (!was_muted) {
-        send_peer_notice(ctx, api, target_uid, "notify_text", "Ты в муте.");
+        send_peer_notice(ctx, api, target_uid, "notify_text", en ? "You are muted." : "Ты в муте.");
     }
 
     if (in_pm && cid == target_uid && get_cfg_bool(ctx, api, "silent_cmd", false) &&
@@ -861,7 +856,7 @@ static void cmd_unmutels(koto_ctx* ctx, const koto_api* api) {
         return;
     }
 
-    send_peer_notice(ctx, api, target_uid, "notify_unmute_text", "Ты больше не в муте.");
+    send_peer_notice(ctx, api, target_uid, "notify_unmute_text", en ? "You are no longer muted." : "Ты больше не в муте.");
 
     if (in_pm && cid == target_uid && get_cfg_bool(ctx, api, "silent_cmd", false) &&
         api->is_outgoing && api->is_outgoing(ctx) && api->delete_msg) {
@@ -1049,45 +1044,45 @@ static const koto_command COMMANDS[] = {
         "mutels",
         &cmd_mutels,
         KOTO_LEVEL_OWNER,
-        "Замутить собеседника в ЛС (автоудаление всех входящих).",
-        "[30m|2h|1d|1w|навсегда] [@user|id]"
+        "[ru] Замутить собеседника в ЛС (автоудаление всех входящих). [en] Mute a user in PM (auto-deletes all incoming messages).",
+        "[30m|2h|1d|1w|forever] [@user|id]"
     },
     {
         "unmutels",
         &cmd_unmutels,
         KOTO_LEVEL_OWNER,
-        "Размутить собеседника в ЛС (или all для сброса всех).",
+        "[ru] Размутить собеседника в ЛС (или all для сброса всех). [en] Unmute a user in PM (or all to unmute everyone).",
         "[@user|id|all]"
     },
     {
         "mutelsstatus",
         &cmd_mutelsstatus,
         KOTO_LEVEL_OWNER,
-        "Статус мута в текущем ЛС или по пользователю.",
+        "[ru] Статус мута в текущем ЛС или по пользователю. [en] Show PM mute status for the current chat or a user.",
         "[@user|id]"
     },
     {
         "mutelslist",
         &cmd_mutelslist,
         KOTO_LEVEL_OWNER,
-        "Список всех замьюченных в ЛС пользователей.",
+        "[ru] Список всех замьюченных в ЛС пользователей. [en] List all users muted in PM.",
         ""
     }
 };
 
 static const koto_setting_field SETTINGS[] = {
-    {"enabled",            "Включить автоудаление в ЛС",                KOTO_FIELD_BOOL, "1",                    nullptr},
-    {"default_duration",   "Длительность по умолчанию (пусто=навсегда)",KOTO_FIELD_STR,  "1h",                   nullptr},
-    {"notify_peer",        "Уведомлять собеседника о муте / размуте",   KOTO_FIELD_BOOL, "0",                    nullptr},
-    {"notify_text",        "Текст уведомления при муте",                KOTO_FIELD_STR,  "Ты в муте.",           nullptr},
-    {"notify_unmute_text", "Текст уведомления при размуте",             KOTO_FIELD_STR,  "Ты больше не в муте.", nullptr},
-    {"silent_cmd",         "Удалять команду .mutels/.unmutels в ЛС",    KOTO_FIELD_BOOL, "0",                    nullptr},
+    {"enabled",            "[ru] Включить автоудаление в ЛС [en] Enable auto-deletion in PM",                                     KOTO_FIELD_BOOL, "1",                    nullptr},
+    {"default_duration",   "[ru] Длительность по умолчанию (пусто — навсегда) [en] Default duration (empty = forever)",           KOTO_FIELD_STR,  "1h",                   nullptr},
+    {"notify_peer",        "[ru] Уведомлять собеседника о муте / размуте [en] Notify user on mute / unmute",                      KOTO_FIELD_BOOL, "0",                    nullptr},
+    {"notify_text",        "[ru] Текст уведомления при муте [en] Mute notification text",                                         KOTO_FIELD_STR,  "Ты в муте.",           nullptr},
+    {"notify_unmute_text", "[ru] Текст уведомления при размуте [en] Unmute notification text",                                    KOTO_FIELD_STR,  "Ты больше не в муте.", nullptr},
+    {"silent_cmd",         "[ru] Удалять команду .mutels/.unmutels в ЛС [en] Delete .mutels/.unmutels command in PM",             KOTO_FIELD_BOOL, "0",                    nullptr},
 };
 
 static const koto_module MODULE = {
     KOTO_MODULE_ABI,
     "mute_ls",
-    "Мут собеседника в ЛС: автоматически удаляет все входящие сообщения от замьюченных пользователей с таймером и уведомлениями (by Kote).",
+    "[ru] Мут собеседника в ЛС: автоматически удаляет все входящие сообщения от замьюченных пользователей с таймером и уведомлениями (by Kote). [en] PM mute: automatically deletes all incoming messages from muted users with timer and notifications (by Kote).",
     MOD_VERSION,
     60,
     KOTO_MOD_TWINS,

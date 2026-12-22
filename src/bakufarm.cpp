@@ -33,7 +33,7 @@ namespace {
 using json = nlohmann::json;
 
 constexpr const char* MODULE_NAME    = "bakufarm";
-constexpr const char* MODULE_VERSION = "2.0.2";
+constexpr const char* MODULE_VERSION = "2.0.3";
 constexpr const char* TIMER_ID       = "bf_tick";
 
 constexpr const char* BOT_BAKU_1     = "MafiaBakuBlackBot";
@@ -79,6 +79,7 @@ struct FarmFSM {
     bool check_only = false;
     bool buffs_only = false;
     bool disable_buffs = false;
+    bool lang_en = false;
     Phase phase = Phase::IDLE;
 
     long long chat_id = 0;
@@ -130,6 +131,15 @@ static std::string g_arena_invite_hash;
 
 static void bf_log(const std::string& msg) {
     __android_log_print(ANDROID_LOG_INFO, "BakuFarm", "%s", msg.c_str());
+}
+
+static bool detect_lang_en(koto_ctx* ctx, const koto_api* api, bool fallback_en = false) {
+    if (!api || !api->setting_get || !ctx) return fallback_en;
+    char lang[16] = {0};
+    int len = api->setting_get(ctx, "app_language", lang, sizeof(lang));
+    if (len <= 0) len = api->setting_get(ctx, "language", lang, sizeof(lang));
+    if (len <= 0) return fallback_en;
+    return (strcasecmp(lang, "en") == 0 || strcasecmp(lang, "english") == 0);
 }
 
 static long long now_sec() {
@@ -623,11 +633,15 @@ static std::unordered_set<long long> get_chat_member_uids(koto_ctx* ctx, const k
 
 // ── Отрисовка статус-карточки ────────────────────────────────────────────────
 
-static std::string build_status_html_locked() {
+static std::string build_status_html_locked(bool en) {
     std::ostringstream oss;
     oss << "🎲 <b>BakuFarm v" << MODULE_VERSION << "</b> (@" << g_fsm.bot_username << ")\n";
-    oss << "📌 Статус: <b>" << html_escape_str(g_fsm.status_line) << "</b>\n";
-    oss << "🎯 Цель: <b>" << g_fsm.target_dollars << "$</b> | Раундов: <b>" << g_fsm.rounds_done << "</b>\n\n";
+    oss << (en ? "📌 Status: <b>" : "📌 Статус: <b>") << html_escape_str(g_fsm.status_line) << "</b>\n";
+    if (en) {
+        oss << "🎯 Goal: <b>$" << g_fsm.target_dollars << "</b> | Rounds: <b>" << g_fsm.rounds_done << "</b>\n\n";
+    } else {
+        oss << "🎯 Цель: <b>" << g_fsm.target_dollars << "$</b> | Раундов: <b>" << g_fsm.rounds_done << "</b>\n\n";
+    }
 
     int done_cnt = 0, need_cnt = 0;
     for (const auto& a : g_fsm.accounts) {
@@ -637,35 +651,42 @@ static std::string build_status_html_locked() {
         else oss << "⚠️ ";
 
         oss << html_escape_str(a.name);
-        if (a.is_main) oss << " [основа]";
+        if (a.is_main) oss << (en ? " [main]" : " [основа]");
         if (a.is_admin) oss << " 👑";
         oss << " — ";
-        if (!a.in_chat) oss << "не в группе";
-        else if (a.dollars >= 0) oss << "<b>" << a.dollars << "$</b>";
+        if (!a.in_chat) oss << (en ? "not in group" : "не в группе");
+        else if (a.dollars >= 0) oss << "<b>" << (en ? "$" : "") << a.dollars << (en ? "" : "$") << "</b>";
         else if (!a.last_err.empty()) oss << "<code>" << html_escape_str(a.last_err) << "</code>";
-        else oss << "проверка...";
-        if (a.buffs_off > 0) oss << " (баффы -" << a.buffs_off << ")";
+        else oss << (en ? "checking..." : "проверка...");
+        if (a.buffs_off > 0) oss << (en ? " (buffs -" : " (баффы -") << a.buffs_off << ")";
         oss << "\n";
     }
-    oss << "\n📊 Готово: " << done_cnt << " | В очереди: " << need_cnt;
+    oss << (en ? "\n📊 Done: " : "\n📊 Готово: ") << done_cnt << (en ? " | Queued: " : " | В очереди: ") << need_cnt;
     if (!g_fsm.trace.empty()) {
-        oss << "\n\n📋 <b>Лог:</b>\n<pre>";
+        oss << (en ? "\n\n📋 <b>Log:</b>\n<pre>" : "\n\n📋 <b>Лог:</b>\n<pre>");
         for (const auto& l : g_fsm.trace) oss << html_escape_str(l) << "\n";
         oss << "</pre>";
     }
-    if (g_fsm.running) oss << "\n⏹ Остановить: <code>.stopbakufarm</code>";
+    if (g_fsm.running) oss << (en ? "\n⏹ Stop: <code>.stopbakufarm</code>" : "\n⏹ Остановить: <code>.stopbakufarm</code>");
     return oss.str();
 }
 
 static void push_status_edit(koto_ctx* ctx, const koto_api* api) {
     long long cid = 0;
     int mid = 0;
+    bool fallback_en = false;
+    {
+        std::lock_guard<std::mutex> lk(g_mtx);
+        fallback_en = g_fsm.lang_en;
+    }
+    bool en = detect_lang_en(ctx, api, fallback_en);
     std::string html;
     {
         std::lock_guard<std::mutex> lk(g_mtx);
+        g_fsm.lang_en = en;
         cid = g_fsm.chat_id;
         mid = g_fsm.status_msg_id;
-        html = build_status_html_locked();
+        html = build_status_html_locked(en);
     }
     if (cid != 0 && mid > 0) {
         json req = {{"chat_id", cid}, {"msg_id", mid}, {"text", html}, {"parse_mode", "html"}, {"no_webpage", true}};
@@ -677,10 +698,17 @@ static void push_status_edit(koto_ctx* ctx, const koto_api* api) {
 
 static void fsm_step(koto_ctx* ctx, const koto_api* api) {
     Phase cur_phase;
+    bool fallback_en = false;
     {
         std::lock_guard<std::mutex> lk(g_mtx);
         if (!g_fsm.running || g_fsm.phase == Phase::IDLE) return;
         cur_phase = g_fsm.phase;
+        fallback_en = g_fsm.lang_en;
+    }
+    const bool en = detect_lang_en(ctx, api, fallback_en);
+    {
+        std::lock_guard<std::mutex> lk(g_mtx);
+        g_fsm.lang_en = en;
     }
 
     int next_delay_ms = 1500;
@@ -742,14 +770,17 @@ static void fsm_step(koto_ctx* ctx, const koto_api* api) {
             g_fsm.accounts = accs;
             if (any_started || any_lang_prompt) {
                 g_fsm.phase = Phase::PREP_LANG;
-                g_fsm.status_line = any_started ? "Отправлен /start новым аккаунтам — ждём 5с..." : "Проверка языка у аккаунтов...";
+                g_fsm.status_line = any_started
+                    ? (en ? "Sent /start to new accounts — waiting 5s..." : "Отправлен /start новым аккаунтам — ждём 5с...")
+                    : (en ? "Checking account languages..." : "Проверка языка у аккаунтов...");
                 add_trace_locked(any_started ? "prep: /start sent (wait 5s)" : "prep: lang check");
                 next_delay_ms = any_started ? g_fsm.bot_cd_ms : 1000;
             } else {
                 // Все диалоги активны — /profile уже отправлен!
                 g_fsm.prep_pass = 0;
                 g_fsm.phase = Phase::PREP_PROF_READ;
-                g_fsm.status_line = "Диалоги активны! Запрошен /profile (" + std::to_string(fast_prof_sent) + " акк.)...";
+                g_fsm.status_line = (en ? "Dialogs active! Requested /profile (" : "Диалоги активны! Запрошен /profile (")
+                    + std::to_string(fast_prof_sent) + (en ? " acc.)..." : " акк.)...");
                 add_trace_locked("prep: active dialogs -> /profile x" + std::to_string(fast_prof_sent));
                 next_delay_ms = g_fsm.bot_cd_ms;
             }
@@ -777,7 +808,9 @@ static void fsm_step(koto_ctx* ctx, const koto_api* api) {
             std::lock_guard<std::mutex> lk(g_mtx);
             g_fsm.prep_pass = 0;
             g_fsm.phase = Phase::PREP_PROF_SEND;
-            g_fsm.status_line = clicked > 0 ? ("Выбран Русский (" + std::to_string(clicked) + " акк.), ждём 5с...") : "Запрос /profile...";
+            g_fsm.status_line = clicked > 0
+                ? ((en ? "Selected Russian for bot (" : "Выбран Русский (") + std::to_string(clicked) + (en ? " acc.), waiting 5s..." : " акк.), ждём 5с..."))
+                : (en ? "Requesting /profile..." : "Запрос /profile...");
             if (clicked > 0) add_trace_locked("prep: clicked RU x" + std::to_string(clicked));
             next_delay_ms = clicked > 0 ? g_fsm.bot_cd_ms : 1000;
         }
@@ -803,13 +836,15 @@ static void fsm_step(koto_ctx* ctx, const koto_api* api) {
                 g_fsm.phase = g_fsm.disable_buffs ? Phase::BUFFS_STEP : (g_fsm.check_only ? Phase::IDLE : Phase::ROUND_GAME);
                 if (g_fsm.phase == Phase::IDLE) {
                     g_fsm.running = false;
-                    g_fsm.status_line = "Проверка завершена ✅";
+                    g_fsm.status_line = en ? "Check complete ✅" : "Проверка завершена ✅";
                     keep_running = false;
                 }
                 next_delay_ms = 1000;
             } else {
                 g_fsm.phase = Phase::PREP_PROF_READ;
-                g_fsm.status_line = "Запрос /profile (" + std::to_string(sent) + " акк., проход " + std::to_string(pass + 1) + "/4)...";
+                g_fsm.status_line = (en ? "Requesting /profile (" : "Запрос /profile (")
+                    + std::to_string(sent) + (en ? " acc., pass " : " акк., проход ")
+                    + std::to_string(pass + 1) + "/4)...";
                 next_delay_ms = g_fsm.bot_cd_ms;
             }
         }
@@ -847,7 +882,7 @@ static void fsm_step(koto_ctx* ctx, const koto_api* api) {
                 std::string dummy;
                 a.init_green = count_green_buffs(latest, dummy);
             } else {
-                a.last_err = "не профиль (mid=" + std::to_string(latest.value("id", 0)) + ")";
+                a.last_err = (en ? "not a profile (mid=" : "не профиль (mid=") + std::to_string(latest.value("id", 0)) + ")";
                 unready++;
             }
         }
@@ -865,7 +900,7 @@ static void fsm_step(koto_ctx* ctx, const koto_api* api) {
             } else if (g_fsm.check_only) {
                 g_fsm.running = false;
                 g_fsm.phase = Phase::IDLE;
-                g_fsm.status_line = "Проверка завершена ✅";
+                g_fsm.status_line = en ? "Check complete ✅" : "Проверка завершена ✅";
                 keep_running = false;
             } else {
                 int ready_cnt = 0;
@@ -873,7 +908,8 @@ static void fsm_step(koto_ctx* ctx, const koto_api* api) {
                 if (ready_cnt < 4) {
                     g_fsm.running = false;
                     g_fsm.phase = Phase::IDLE;
-                    g_fsm.status_line = "Ошибка: готовых аккаунтов в группе меньше 4 (" + std::to_string(ready_cnt) + ")";
+                    g_fsm.status_line = (en ? "Error: fewer than 4 ready accounts in group (" : "Ошибка: готовых аккаунтов в группе меньше 4 (")
+                        + std::to_string(ready_cnt) + ")";
                     keep_running = false;
                 } else {
                     g_fsm.phase = Phase::ROUND_GAME;
@@ -913,12 +949,14 @@ static void fsm_step(koto_ctx* ctx, const koto_api* api) {
             g_fsm.accounts = accs;
             g_fsm.buff_pass++;
             if (clicked > 0 && g_fsm.buff_pass <= 6) {
-                g_fsm.status_line = "Отключение баффов: шаг " + std::to_string(g_fsm.buff_pass) + " (" + std::to_string(clicked) + " акк., 5с)...";
+                g_fsm.status_line = (en ? "Disabling buffs: step " : "Отключение баффов: шаг ")
+                    + std::to_string(g_fsm.buff_pass) + " (" + std::to_string(clicked)
+                    + (en ? " acc., 5s)..." : " акк., 5с)...");
                 next_delay_ms = g_fsm.bot_cd_ms;
             } else if (g_fsm.buffs_only || g_fsm.check_only) {
                 g_fsm.running = false;
                 g_fsm.phase = Phase::IDLE;
-                g_fsm.status_line = "Отключение баффов завершено ✅";
+                g_fsm.status_line = en ? "Buffs disabled ✅" : "Отключение баффов завершено ✅";
                 keep_running = false;
             } else {
                 g_fsm.phase = Phase::ROUND_GAME;
@@ -948,7 +986,7 @@ static void fsm_step(koto_ctx* ctx, const koto_api* api) {
                         if (a.in_chat && a.bot_uid > 0) a.bot_ready = false;
                     }
                     g_fsm.phase = Phase::PREP_PROF_SEND;
-                    g_fsm.status_line = "Сверка реальных балансов (/profile)...";
+                    g_fsm.status_line = en ? "Verifying actual balances (/profile)..." : "Сверка реальных балансов (/profile)...";
                     add_trace_locked("recheck real /profile balances");
                     next_delay_ms = 1500;
                     // Выходим из ROUND_GAME без запуска /game
@@ -956,7 +994,7 @@ static void fsm_step(koto_ctx* ctx, const koto_api* api) {
                 } else {
                     g_fsm.running = false;
                     g_fsm.phase = Phase::IDLE;
-                    g_fsm.status_line = "Все аккаунты достигли цели! 🎉";
+                    g_fsm.status_line = en ? "All accounts reached the goal! 🎉" : "Все аккаунты достигли цели! 🎉";
                     keep_running = false;
                 }
             } else {
@@ -969,7 +1007,7 @@ static void fsm_step(koto_ctx* ctx, const koto_api* api) {
                 if (squad.size() < 4) {
                     g_fsm.running = false;
                     g_fsm.phase = Phase::IDLE;
-                    g_fsm.status_line = "Ошибка: меньше 4 готовых аккаунтов";
+                    g_fsm.status_line = en ? "Error: fewer than 4 ready accounts" : "Ошибка: меньше 4 готовых аккаунтов";
                     keep_running = false;
                 } else {
                     g_fsm.squad = squad;
@@ -1007,7 +1045,8 @@ static void fsm_step(koto_ctx* ctx, const koto_api* api) {
                 g_fsm.pre_start_dm_id = pre_dm;
                 g_fsm.step_started_ts = now_sec();
                 g_fsm.phase = Phase::ROUND_WAIT_BTN;
-                g_fsm.status_line = "Раунд #" + std::to_string(rnum) + ": ждём кнопку регистрации...";
+                g_fsm.status_line = (en ? "Round #" : "Раунд #") + std::to_string(rnum)
+                    + (en ? ": waiting for join button..." : ": ждём кнопку регистрации...");
                 add_trace_locked("R" + std::to_string(rnum) + " /game ok=" + std::to_string(gok) + (gerr.empty() ? "" : " " + gerr));
             }
             next_delay_ms = 1500;
@@ -1047,7 +1086,8 @@ static void fsm_step(koto_ctx* ctx, const koto_api* api) {
                 g_fsm.start_payload = payload;
                 g_fsm.step_started_ts = now_sec();
                 g_fsm.phase = Phase::ROUND_WAIT_JOIN;
-                g_fsm.status_line = "Раунд #" + std::to_string(g_fsm.round_num) + ": 4 аккаунта заходят в игру...";
+                g_fsm.status_line = (en ? "Round #" : "Раунд #") + std::to_string(g_fsm.round_num)
+                    + (en ? ": 4 accounts joining the game..." : ": 4 аккаунта заходят в игру...");
             }
             next_delay_ms = 2000;
         } else if (now_sec() - started_ts >= 20) {
@@ -1112,11 +1152,14 @@ static void fsm_step(koto_ctx* ctx, const koto_api* api) {
             bool sok = send_text_as(ctx, api, admin_uid, main_uid, chat_id, "/start@" + bot_user, &serr);
             std::lock_guard<std::mutex> lk(g_mtx);
             add_trace_locked("R" + std::to_string(rnum) + " /start ok=" + std::to_string(sok) + (serr.empty() ? "" : " " + serr));
-            g_fsm.status_line = "Раунд #" + std::to_string(rnum) + ": старт игры, ждём роли...";
+            g_fsm.status_line = (en ? "Round #" : "Раунд #") + std::to_string(rnum)
+                + (en ? ": starting game, waiting for roles..." : ": старт игры, ждём роли...");
         } else {
-            send_text_as(ctx, api, main_uid, main_uid, chat_id, "⏳ Все 4 аккаунта зашли! Админ, напишите /start@" + bot_user);
+            send_text_as(ctx, api, main_uid, main_uid, chat_id,
+                (en ? "⏳ All 4 accounts joined! Admin, please send /start@" : "⏳ Все 4 аккаунта зашли! Админ, напишите /start@") + bot_user);
             std::lock_guard<std::mutex> lk(g_mtx);
-            g_fsm.status_line = "Раунд #" + std::to_string(rnum) + ": ждём админа (/start)...";
+            g_fsm.status_line = (en ? "Round #" : "Раунд #") + std::to_string(rnum)
+                + (en ? ": waiting for admin (/start)..." : ": ждём админа (/start)...");
         }
         {
             std::lock_guard<std::mutex> lk(g_mtx);
@@ -1225,7 +1268,9 @@ static void fsm_step(koto_ctx* ctx, const koto_api* api) {
                 g_fsm.step_started_ts = now_sec();
                 g_fsm.step_ticks = 0;
                 g_fsm.phase = Phase::ROUND_WAIT_MORNING;
-                g_fsm.status_line = "Раунд #" + std::to_string(rnum) + ": Дон — " + g_fsm.accounts[don_idx].name + ", ждём Утро: 1 (~60с)...";
+                g_fsm.status_line = (en ? "Round #" : "Раунд #") + std::to_string(rnum)
+                    + (en ? ": Don is " : ": Дон — ") + g_fsm.accounts[don_idx].name
+                    + (en ? ", waiting for Morning 1 (~60s)..." : ", ждём Утро: 1 (~60с)...");
                 add_trace_locked("wait morning: don=" + g_fsm.accounts[don_idx].name);
             }
             next_delay_ms = 2500;
@@ -1270,7 +1315,8 @@ static void fsm_step(koto_ctx* ctx, const koto_api* api) {
             std::lock_guard<std::mutex> lk(g_mtx);
             add_trace_locked("morning! src=" + src);
             g_fsm.phase = Phase::ROUND_LEAVE;
-            g_fsm.status_line = "Раунд #" + std::to_string(g_fsm.round_num) + ": Утро! Отправляем /leave...";
+            g_fsm.status_line = (en ? "Round #" : "Раунд #") + std::to_string(g_fsm.round_num)
+                + (en ? ": Morning! Sending /leave..." : ": Утро! Отправляем /leave...");
             next_delay_ms = g_fsm.cmd_delay_ms;
         } else {
             next_delay_ms = 2500;
@@ -1319,12 +1365,14 @@ static void fsm_step(koto_ctx* ctx, const koto_api* api) {
             if (p2_uid != 0) {
                 // Второй мирный шлёт /leave через 3.5с, чтобы бот не отклонил по кд 3с!
                 g_fsm.phase = Phase::ROUND_LEAVE_2;
-                g_fsm.status_line = "Раунд #" + std::to_string(rnum) + ": ждём 3.5с для второго /leave...";
+                g_fsm.status_line = (en ? "Round #" : "Раунд #") + std::to_string(rnum)
+                    + (en ? ": waiting 3.5s for second /leave..." : ": ждём 3.5с для второго /leave...");
                 next_delay_ms = g_fsm.cmd_delay_ms;
             } else {
                 g_fsm.step_started_ts = now_sec();
                 g_fsm.phase = Phase::ROUND_WAIT_OVER;
-                g_fsm.status_line = "Раунд #" + std::to_string(rnum) + ": ждём «Игра окончена!»...";
+                g_fsm.status_line = (en ? "Round #" : "Раунд #") + std::to_string(rnum)
+                    + (en ? ": waiting for Game Over..." : ": ждём «Игра окончена!»...");
                 next_delay_ms = 2000;
             }
         } else {
@@ -1338,7 +1386,8 @@ static void fsm_step(koto_ctx* ctx, const koto_api* api) {
             g_fsm.pre_leave_chat_id = pre_leave;
             g_fsm.step_started_ts = now_sec();
             g_fsm.phase = Phase::ROUND_WAIT_OVER;
-            g_fsm.status_line = "Раунд #" + std::to_string(rnum) + ": ждём «Игра окончена!»...";
+            g_fsm.status_line = (en ? "Round #" : "Раунд #") + std::to_string(rnum)
+                + (en ? ": waiting for Game Over..." : ": ждём «Игра окончена!»...");
             next_delay_ms = 2000;
         }
     } else if (cur_phase == Phase::ROUND_LEAVE_2) {
@@ -1361,7 +1410,8 @@ static void fsm_step(koto_ctx* ctx, const koto_api* api) {
             g_fsm.second_leave_uid = 0;
             g_fsm.step_started_ts = now_sec();
             g_fsm.phase = Phase::ROUND_WAIT_OVER;
-            g_fsm.status_line = "Раунд #" + std::to_string(rnum) + ": ждём «Игра окончена!»...";
+            g_fsm.status_line = (en ? "Round #" : "Раунд #") + std::to_string(rnum)
+                + (en ? ": waiting for Game Over..." : ": ждём «Игра окончена!»...");
         }
         next_delay_ms = 2000;
     } else if (cur_phase == Phase::ROUND_WAIT_OVER) {
@@ -1384,7 +1434,8 @@ static void fsm_step(koto_ctx* ctx, const koto_api* api) {
             g_fsm.rounds_done++;
             add_trace_locked("R" + std::to_string(g_fsm.round_num) + " done! (over=" + std::to_string(over) + ")");
             g_fsm.phase = Phase::ROUND_GAME;
-            g_fsm.status_line = "Раунд #" + std::to_string(g_fsm.rounds_done) + " завершён, пауза 5с...";
+            g_fsm.status_line = (en ? "Round #" : "Раунд #") + std::to_string(g_fsm.rounds_done)
+                + (en ? " finished, pausing 5s..." : " завершён, пауза 5с...");
             next_delay_ms = g_fsm.round_delay_ms;
         } else {
             next_delay_ms = 2000;
@@ -1403,16 +1454,20 @@ static void fsm_step(koto_ctx* ctx, const koto_api* api) {
             std::lock_guard<std::mutex> lk(g_mtx);
             notify_cid = g_fsm.chat_id;
             std::ostringstream oss;
-            oss << "🔔 <b>BakuFarm завершён!</b>\n"
-                << "📌 " << html_escape_str(g_fsm.status_line) << "\n"
-                << "🎯 Цель: <b>" << g_fsm.target_dollars << "$</b> | Сыграно раундов: <b>" << g_fsm.rounds_done << "</b>";
+            oss << (en ? "🔔 <b>BakuFarm finished!</b>\n" : "🔔 <b>BakuFarm завершён!</b>\n")
+                << "📌 " << html_escape_str(g_fsm.status_line) << "\n";
+            if (en) {
+                oss << "🎯 Goal: <b>$" << g_fsm.target_dollars << "</b> | Rounds played: <b>" << g_fsm.rounds_done << "</b>";
+            } else {
+                oss << "🎯 Цель: <b>" << g_fsm.target_dollars << "$</b> | Сыграно раундов: <b>" << g_fsm.rounds_done << "</b>";
+            }
             int done_c = 0, total_c = 0;
             for (const auto& a : g_fsm.accounts) {
                 if (!a.in_chat) continue;
                 total_c++;
                 if (a.dollars >= g_fsm.target_dollars) done_c++;
             }
-            oss << "\n📊 Готово: <b>" << done_c << "/" << total_c << "</b>";
+            oss << (en ? "\n📊 Done: <b>" : "\n📊 Готово: <b>") << done_c << "/" << total_c << "</b>";
             notify_text = oss.str();
         }
         if (notify_cid != 0 && !notify_text.empty()) {
@@ -1426,11 +1481,13 @@ static void fsm_step(koto_ctx* ctx, const koto_api* api) {
 
 static void start_fsm_session(koto_ctx* ctx, const koto_api* api, bool check_only, bool buffs_only,
                               int bot_num, int target_dollars) {
+    const bool en = koto_is_lang_en(ctx, api) != 0;
     long long chat_id = api->chat_id ? api->chat_id(ctx) : 0;
     int status_msg_id = static_cast<int>(api->msg_id ? api->msg_id(ctx) : 0);
     if (!buffs_only && !check_only && chat_id >= 0) {
         api->c_reset(ctx);
-        api->c_text(ctx, "❌ Запускай .bakufarm в группе, где добавлен бот Mafia Baku!");
+        api->c_text(ctx, en ? "❌ Run .bakufarm in a group where the Mafia Baku bot is added!"
+                            : "❌ Запускай .bakufarm в группе, где добавлен бот Mafia Baku!");
         api->c_edit(ctx, KOTO_NO_LINK_PREVIEW);
         return;
     }
@@ -1442,7 +1499,7 @@ static void start_fsm_session(koto_ctx* ctx, const koto_api* api, bool check_onl
     auto accounts = get_online_accounts(ctx, api, include_main);
     if (accounts.empty()) {
         api->c_reset(ctx);
-        api->c_text(ctx, "❌ Нет онлайн-аккаунтов.");
+        api->c_text(ctx, en ? "❌ No online accounts found." : "❌ Нет онлайн-аккаунтов.");
         api->c_edit(ctx, KOTO_NO_LINK_PREVIEW);
         return;
     }
@@ -1464,7 +1521,9 @@ static void start_fsm_session(koto_ctx* ctx, const koto_api* api, bool check_onl
     }
     if (!check_only && !buffs_only && in_chat_cnt < 4) {
         api->c_reset(ctx);
-        std::string msg = "❌ В этой группе нужно минимум 4 наших аккаунта-участника, найдено: " + std::to_string(in_chat_cnt);
+        std::string msg = (en ? "❌ At least 4 of your accounts must be in this group, found: "
+                              : "❌ В этой группе нужно минимум 4 наших аккаунта-участника, найдено: ")
+            + std::to_string(in_chat_cnt);
         api->c_text(ctx, msg.c_str());
         api->c_edit(ctx, KOTO_NO_LINK_PREVIEW);
         return;
@@ -1478,6 +1537,7 @@ static void start_fsm_session(koto_ctx* ctx, const koto_api* api, bool check_onl
         g_fsm.check_only = check_only;
         g_fsm.buffs_only = buffs_only;
         g_fsm.disable_buffs = disable_buffs;
+        g_fsm.lang_en = en;
         g_fsm.phase = Phase::PREP_START;
         g_fsm.chat_id = chat_id;
         g_fsm.status_msg_id = status_msg_id;
@@ -1489,7 +1549,9 @@ static void start_fsm_session(koto_ctx* ctx, const koto_api* api, bool check_onl
         g_fsm.bot_cd_ms = get_cfg_int(ctx, api, "bot_action_delay_ms", 5200, 2000, 15000);
         g_fsm.round_delay_ms = get_cfg_int(ctx, api, "round_delay_sec", 5, 3, 60) * 1000;
         g_fsm.accounts = accounts;
-        g_fsm.status_line = buffs_only ? "Асинхронное отключение баффов..." : "Асинхронный запуск (юзербот свободен!)...";
+        g_fsm.status_line = buffs_only
+            ? (en ? "Disabling buffs asynchronously..." : "Асинхронное отключение баффов...")
+            : (en ? "Starting asynchronously (userbot remains free!)..." : "Асинхронный запуск (юзербот свободен!)...");
         add_trace_locked("async v" + std::string(MODULE_VERSION) + " bot=@" + bot_user + " admin=" + std::to_string(admin_uid));
     }
 
@@ -1499,9 +1561,10 @@ static void start_fsm_session(koto_ctx* ctx, const koto_api* api, bool check_onl
 
 static void cmd_bakufarm(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_OWNER)) return;
+    const bool en = koto_is_lang_en(ctx, api) != 0;
     if (!koto::services::available(ctx, api, 122)) {
         api->c_reset(ctx);
-        api->c_text(ctx, "❌ Нужен KoteLoader v0.4.25+ (Host 122).");
+        api->c_text(ctx, en ? "❌ KoteLoader v0.4.25+ (Host 122) is required." : "❌ Нужен KoteLoader v0.4.25+ (Host 122).");
         api->c_edit(ctx, KOTO_NO_LINK_PREVIEW);
         return;
     }
@@ -1509,7 +1572,8 @@ static void cmd_bakufarm(koto_ctx* ctx, const koto_api* api) {
         std::lock_guard<std::mutex> lk(g_mtx);
         if (g_fsm.running) {
             api->c_reset(ctx);
-            api->c_text(ctx, "⚠️ BakuFarm уже работает в фоне! Статус: .bakufarmstat | Остановить: .stopbakufarm");
+            api->c_text(ctx, en ? "⚠️ BakuFarm is already running in the background! Status: .bakufarmstat | Stop: .stopbakufarm"
+                                : "⚠️ BakuFarm уже работает в фоне! Статус: .bakufarmstat | Остановить: .stopbakufarm");
             api->c_edit(ctx, KOTO_NO_LINK_PREVIEW);
             return;
         }
@@ -1538,9 +1602,10 @@ static void cmd_bakufarm(koto_ctx* ctx, const koto_api* api) {
 
 static void cmd_bakubuffs(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_OWNER)) return;
+    const bool en = koto_is_lang_en(ctx, api) != 0;
     if (!koto::services::available(ctx, api, 122)) {
         api->c_reset(ctx);
-        api->c_text(ctx, "❌ Нужен KoteLoader v0.4.25+ (Host 122).");
+        api->c_text(ctx, en ? "❌ KoteLoader v0.4.25+ (Host 122) is required." : "❌ Нужен KoteLoader v0.4.25+ (Host 122).");
         api->c_edit(ctx, KOTO_NO_LINK_PREVIEW);
         return;
     }
@@ -1548,7 +1613,8 @@ static void cmd_bakubuffs(koto_ctx* ctx, const koto_api* api) {
         std::lock_guard<std::mutex> lk(g_mtx);
         if (g_fsm.running) {
             api->c_reset(ctx);
-            api->c_text(ctx, "⚠️ BakuFarm уже работает в фоне! Остановить: .stopbakufarm");
+            api->c_text(ctx, en ? "⚠️ BakuFarm is already running in the background! Stop: .stopbakufarm"
+                                : "⚠️ BakuFarm уже работает в фоне! Остановить: .stopbakufarm");
             api->c_edit(ctx, KOTO_NO_LINK_PREVIEW);
             return;
         }
@@ -1561,27 +1627,32 @@ static void cmd_bakubuffs(koto_ctx* ctx, const koto_api* api) {
 
 static void cmd_stopbakufarm(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_OWNER)) return;
+    const bool en = koto_is_lang_en(ctx, api) != 0;
     cancel_tick(ctx, api);
     {
         std::lock_guard<std::mutex> lk(g_mtx);
         g_fsm.running = false;
         g_fsm.phase = Phase::IDLE;
-        g_fsm.status_line = "Остановлено пользователем ⏹";
+        g_fsm.lang_en = en;
+        g_fsm.status_line = en ? "Stopped by user ⏹" : "Остановлено пользователем ⏹";
         add_trace_locked("stopped by user");
     }
     push_status_edit(ctx, api);
     api->c_reset(ctx);
-    api->c_text(ctx, "⏹ BakuFarm остановлен.");
+    api->c_text(ctx, en ? "⏹ BakuFarm stopped." : "⏹ BakuFarm остановлен.");
     if (api->is_outgoing && api->is_outgoing(ctx)) api->c_edit(ctx, KOTO_NO_LINK_PREVIEW);
     else api->c_reply(ctx, KOTO_NO_LINK_PREVIEW);
 }
 
 static void cmd_bakufarmstat(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_OWNER)) return;
+    const bool en = koto_is_lang_en(ctx, api) != 0;
     std::string html;
     {
         std::lock_guard<std::mutex> lk(g_mtx);
-        html = g_fsm.accounts.empty() ? "ℹ️ BakuFarm ещё не запускался." : build_status_html_locked();
+        html = g_fsm.accounts.empty()
+            ? (en ? "ℹ️ BakuFarm has not been started yet." : "ℹ️ BakuFarm ещё не запускался.")
+            : build_status_html_locked(en);
     }
     long long cid = api->chat_id ? api->chat_id(ctx) : 0;
     int mid = static_cast<int>(api->msg_id ? api->msg_id(ctx) : 0);
@@ -1597,15 +1668,15 @@ static void cmd_bakufarmstat(koto_ctx* ctx, const koto_api* api) {
 static const koto_setting_field SETTINGS[] = {
     {"target_dollars", "[ru] Целевой баланс долларов (по умолч. 20) [en] Target dollar balance (default 20)", KOTO_FIELD_INT, "20", nullptr},
     {"include_main", "[ru] Участвовать основой вместе с твинками [en] Include main account", KOTO_FIELD_BOOL, "1", nullptr},
-    {"disable_buffs", "[ru] Отключать баффы во время .bakufarm (по умолч. 0 — используй .bakubuffs) [en] Disable buffs during .bakufarm (default 0)", KOTO_FIELD_BOOL, "0", nullptr},
+    {"disable_buffs", "[ru] Отключать баффы во время .bakufarm (по умолч. 0 — используй .bakubuffs) [en] Disable buffs during .bakufarm (default 0 — use .bakubuffs)", KOTO_FIELD_BOOL, "0", nullptr},
     {"cmd_delay_ms", "[ru] Пауза перед командами боту в мс (по умолч. 3300) [en] Delay before bot commands in ms (default 3300)", KOTO_FIELD_INT, "3300", nullptr},
     {"bot_action_delay_ms", "[ru] Пауза между действиями в ЛС бота в мс (по умолч. 5200) [en] Delay between bot DM actions in ms (default 5200)", KOTO_FIELD_INT, "5200", nullptr},
     {"round_delay_sec", "[ru] Пауза между раундами в сек (по умолч. 5) [en] Delay between rounds in sec (default 5)", KOTO_FIELD_INT, "5", nullptr}
 };
 
 static const koto_command COMMANDS[] = {
-    {"bakufarm",     &cmd_bakufarm,     KOTO_LEVEL_OWNER, "[ru] Асинхронный автофарм Mafia Baku 1/2 (не блокирует юзербот!) [en] Non-blocking Mafia Baku 1/2 auto-farm", "[1|2] [цель_$]"},
-    {"bfarm",        &cmd_bakufarm,     KOTO_LEVEL_OWNER, "[ru] Алиас для .bakufarm [en] Alias for .bakufarm", "[1|2] [цель_$]"},
+    {"bakufarm",     &cmd_bakufarm,     KOTO_LEVEL_OWNER, "[ru] Асинхронный автофарм Mafia Baku 1/2 (не блокирует юзербот!) [en] Non-blocking Mafia Baku 1/2 auto-farm", "[1|2] [target]"},
+    {"bfarm",        &cmd_bakufarm,     KOTO_LEVEL_OWNER, "[ru] Алиас для .bakufarm [en] Alias for .bakufarm", "[1|2] [target]"},
     {"bakubuffs",    &cmd_bakubuffs,    KOTO_LEVEL_OWNER, "[ru] Асинхронно отключить зелёные баффы (🟢 ON) на всех аккаунтах [en] Async disable green buffs on all accounts", "[1|2]"},
     {"bbuffs",       &cmd_bakubuffs,    KOTO_LEVEL_OWNER, "[ru] Алиас для .bakubuffs [en] Alias for .bakubuffs", "[1|2]"},
     {"stopbakufarm", &cmd_stopbakufarm, KOTO_LEVEL_OWNER, "[ru] Остановить автофарм BakuFarm [en] Stop BakuFarm", nullptr},
@@ -1618,7 +1689,7 @@ static const koto_command COMMANDS[] = {
 static const koto_module MODULE = {
     KOTO_MODULE_ABI,
     MODULE_NAME,
-    "[ru] BakuFarm v2.0.1 — полностью асинхронный автофарм Mafia Baku Black 1 & 2 на таймерах хоста (не блокирует остальные команды юзербота!). [en] Fully async non-blocking Mafia Baku Black 1 & 2 twin auto-farm.",
+    "[ru] BakuFarm — полностью асинхронный автофарм Mafia Baku Black 1 & 2 на таймерах хоста (не блокирует остальные команды юзербота!). [en] BakuFarm — fully async non-blocking Mafia Baku Black 1 & 2 twin auto-farm on host timers.",
     MODULE_VERSION,
     122,
     KOTO_MOD_NO_TWIN,

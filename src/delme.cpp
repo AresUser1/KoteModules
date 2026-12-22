@@ -11,6 +11,21 @@
 
 using json = nlohmann::json;
 
+static std::string format_delme_count(int count, bool en) {
+    if (en) {
+        return std::to_string(count) + (count == 1 ? " message will be deleted!" : " messages will be deleted!");
+    }
+    int n = std::abs(count);
+    int m10 = n % 10, m100 = n % 100;
+    if (m10 == 1 && m100 != 11) {
+        return std::to_string(count) + " сообщение будет удалено!";
+    }
+    if (m10 >= 2 && m10 <= 4 && !(m100 >= 12 && m100 <= 14)) {
+        return std::to_string(count) + " сообщения будут удалены!";
+    }
+    return std::to_string(count) + " сообщений будет удалено!";
+}
+
 static void send_result(koto_ctx* ctx, const koto_api* api) {
     if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
     else api->c_reply(ctx, 0);
@@ -105,7 +120,7 @@ static void cmd_delme(koto_ctx* ctx, const koto_api* api) {
     api->c_reset(ctx);
     std::string notice;
     if (total_count >= 0) {
-        notice = std::to_string(total_count) + (en ? " messages will be deleted!" : " сообщений будет удалено!");
+        notice = format_delme_count(total_count, en);
     } else {
         notice = en ? "Deleting messages..." : "Сообщения удаляются...";
     }
@@ -177,8 +192,8 @@ static const koto_command COMMANDS[] = {
 static const koto_module MODULE = {
     KOTO_MODULE_ABI,
     "delme",
-    "[ru] Удаляет все сообщения от вас в текущем чате (KeyZenD port). [en] Deletes all your messages in the current chat (KeyZenD port).",
-    "1.1.0",
+    "[ru] Удаляет все сообщения от вас в текущем чате (порт KeyZenD). [en] Deletes all your messages in the current chat (KeyZenD port).",
+    "1.1.1",
     71,
     0,
     COMMANDS,

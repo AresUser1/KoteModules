@@ -793,7 +793,7 @@ static void cmd_quotes_cfg(koto_ctx* ctx, const koto_api* api) {
         api->c_fmt(ctx, cfg.emoji_brand.c_str(), KOTO_ENT_CODE);
         api->c_text(ctx, en ? "\n• Size: " : "\n• Размер: ");
         api->c_fmt(ctx, (std::to_string(cfg.width) + "x" + std::to_string(cfg.height)).c_str(), KOTO_ENT_CODE);
-        api->c_text(ctx, "\n• Scale: ");
+        api->c_text(ctx, en ? "\n• Scale: " : "\n• Масштаб: ");
         api->c_fmt(ctx, std::to_string(cfg.scale).c_str(), KOTO_ENT_CODE);
         api->c_text(ctx, en ? "\n• Max messages: " : "\n• Макс. сообщений: ");
         api->c_fmt(ctx, std::to_string(cfg.max_messages).c_str(), KOTO_ENT_CODE);
@@ -843,7 +843,7 @@ static const koto_command COMMANDS[] = {
         "q",
         &cmd_quote,
         KOTO_LEVEL_TRUSTED,
-        "[ru] Создать цитату-стикер из реплая (.q [count] [color] [!file]). [en] Create a quote sticker from reply (.q [count] [color] [!file]).",
+        "[ru] Создать цитату-стикер из реплая (поддержка кол-ва, цвета и !file). [en] Create a quote sticker from reply (supports count, color, and !file).",
         "[count] [color] [!file]"
     },
     {
@@ -866,7 +866,7 @@ static const koto_module MODULE = {
     KOTO_MODULE_ABI,
     "quotes",
     "[ru] Создание стикеров-цитат и фейк-цитат из сообщений Telegram через сервис Quotes API. C++ ABI 3. [en] Create quote stickers and fake quotes from Telegram messages via Quotes API. C++ ABI 3.",
-    "1.2.0",
+    "1.2.1",
     24,
     0,
     COMMANDS,
@@ -878,6 +878,6 @@ static const koto_module MODULE = {
     "https://raw.githubusercontent.com/AresUser1/KoteModules/main/modules/quotes.so"
 };
 
-extern "C" const koto_module* koto_module_register(void) {
+extern "C" __attribute__((visibility("default"))) const koto_module* koto_module_register(void) {
     return &MODULE;
 }

@@ -17,7 +17,7 @@ namespace {
 
 using json = nlohmann::json;
 
-constexpr const char* VERSION = "1.0.0";
+constexpr const char* VERSION = "1.0.1";
 
 static std::string trim(const std::string& s) {
     auto start = s.find_first_not_of(" \t\n\r");
@@ -118,7 +118,7 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
 }
 
 const koto_command COMMANDS[] = {
-    {"r34", cmd_r34, KOTO_LEVEL_TRUSTED, "[ru] Поиск артов на Rule34 по тегам (by kote) [en] Search Rule34 art by tags (by kote).", "<теги>"}
+    {"r34", cmd_r34, KOTO_LEVEL_TRUSTED, "[ru] Поиск артов на Rule34 по тегам (by kote). [en] Search Rule34 art by tags (by kote).", "<tags>"}
 };
 
 const koto_module MODULE = {

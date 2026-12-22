@@ -202,7 +202,7 @@ static void cmd_pm(koto_ctx* ctx, const koto_api* api) {
             api->db_set(ctx, "working_hours", "Always");
             api->c_reset(ctx);
             api->c_emoji(ctx, "⏰", ICON_TIME);
-            api->c_fmt(ctx, en ? " Mode: 24/7 (Always)" : " Режим: 24/7 (Always)", KOTO_ENT_BOLD);
+            api->c_fmt(ctx, en ? " Mode: 24/7 (Always)" : " Режим: 24/7 (Всегда)", KOTO_ENT_BOLD);
         } else {
             api->db_set(ctx, "working_hours", sub_arg.c_str());
             api->c_reset(ctx);
@@ -256,7 +256,9 @@ static void cmd_pm(koto_ctx* ctx, const koto_api* api) {
 
     // .pm block [on/off]
     if (sub_cmd == "block") {
-        bool b_state = (!sub_arg.empty() && sub_arg == "on");
+        std::string arg_low = sub_arg;
+        for (auto& c : arg_low) c = (char)std::tolower((unsigned char)c);
+        bool b_state = (!arg_low.empty() && (arg_low == "on" || arg_low == "1" || arg_low == "вкл" || arg_low == "ВКЛ"));
         if (sub_arg.empty()) {
             char bbuf[32] = {0};
             int len = api->db_get(ctx, "action_block", bbuf, sizeof(bbuf) - 1);
@@ -279,7 +281,9 @@ static void cmd_pm(koto_ctx* ctx, const koto_api* api) {
 
         bool new_read = current_read;
         if (!sub_arg.empty()) {
-            bool arg_on = (sub_arg == "on");
+            std::string arg_low = sub_arg;
+            for (auto& c : arg_low) c = (char)std::tolower((unsigned char)c);
+            bool arg_on = (arg_low == "on" || arg_low == "1" || arg_low == "вкл" || arg_low == "ВКЛ");
             new_read = (sub_cmd == "read") ? arg_on : !arg_on;
         } else {
             new_read = !current_read;
@@ -300,7 +304,7 @@ static void cmd_pm(koto_ctx* ctx, const koto_api* api) {
 
     char txt_buf[4096] = {0};
     int txt_len = api->db_get(ctx, "message_text", txt_buf, sizeof(txt_buf) - 1);
-    std::string text_norm = (txt_len > 0) ? std::string(txt_buf, txt_len) : "Auto-reply";
+    std::string text_norm = (txt_len > 0) ? std::string(txt_buf, txt_len) : (en ? "Auto-reply" : "Автоответ");
 
     char ptxt_buf[4096] = {0};
     int ptxt_len = api->db_get(ctx, "message_text_prem", ptxt_buf, sizeof(ptxt_buf) - 1);
@@ -333,13 +337,13 @@ static void cmd_pm(koto_ctx* ctx, const koto_api* api) {
 
     api->c_reset(ctx);
     api->c_emoji(ctx, "🤖", ICON_BOT);
-    api->c_fmt(ctx, " AutoResponder Config\n\n", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? " AutoResponder Config\n\n" : " Настройки автоответчика\n\n", KOTO_ENT_BOLD);
 
     api->c_emoji(ctx, is_enabled ? "✅" : "❌", is_enabled ? ICON_ON : ICON_OFF);
     api->c_fmt(ctx, is_enabled ? (en ? " Status: ON\n" : " Статус: ВКЛ\n") : (en ? " Status: OFF\n" : " Статус: ВЫКЛ\n"), KOTO_ENT_BOLD);
 
     api->c_emoji(ctx, is_premium ? "💎" : "🤖", is_premium ? ICON_PREM : ICON_BOT);
-    api->c_fmt(ctx, is_premium ? (en ? " Account: Premium\n\n" : " Аккаунт: Premium\n\n") : (en ? " Account: Basic\n\n" : " Аккаунт: Basic\n\n"), KOTO_ENT_BOLD);
+    api->c_fmt(ctx, is_premium ? (en ? " Account: Premium\n\n" : " Аккаунт: Premium\n\n") : (en ? " Account: Basic\n\n" : " Аккаунт: Обычный\n\n"), KOTO_ENT_BOLD);
 
     api->c_fmt(ctx, (active_mode == "NORM" ? "✅ " : "◽️ "), KOTO_ENT_BOLD);
     api->c_fmt(ctx, en ? "Regular text:\n" : "Обычный текст:\n", KOTO_ENT_BOLD);
@@ -360,10 +364,11 @@ static void cmd_pm(koto_ctx* ctx, const koto_api* api) {
     api->c_fmt(ctx, is_block ? (en ? " Block: YES  " : " Блок: ДА  ") : (en ? " Block: NO  " : " Блок: НЕТ  "), KOTO_ENT_BOLD);
 
     api->c_emoji(ctx, is_read ? "👁" : "👻", is_read ? ICON_READ : ICON_GHOST);
-    api->c_fmt(ctx, is_read ? (en ? " Read: YES\n" : " Чтение: ДА\n") : (en ? " Read: NO (Ghost)\n" : " Чтение: НЕТ (Ghost)\n"), KOTO_ENT_BOLD);
+    api->c_fmt(ctx, is_read ? (en ? " Read: YES\n" : " Чтение: ДА\n") : (en ? " Read: NO (Ghost)\n" : " Чтение: НЕТ (Призрак)\n"), KOTO_ENT_BOLD);
 
     api->c_emoji(ctx, "⏰", ICON_TIME);
-    api->c_fmt(ctx, ((en ? " Working hours: " : " Время работы: ") + hours).c_str(), KOTO_ENT_BOLD);
+    std::string hours_disp = (hours == "Always" && !en) ? "Всегда (24/7)" : hours;
+    api->c_fmt(ctx, ((en ? " Working hours: " : " Время работы: ") + hours_disp).c_str(), KOTO_ENT_BOLD);
 
     send_result(ctx, api);
 }
@@ -429,11 +434,12 @@ static int on_watch(koto_ctx* ctx, const koto_api* api) {
     g_cooldown_cache[sid] = now;
 
     // Выбираем текст ответа (обычный или Premium)
+    bool en = koto_is_lang_en(ctx, api) != 0;
     bool is_premium = check_is_premium(ctx, api);
 
     char txt_buf[4096] = {0};
     int txt_len = api->db_get(ctx, "message_text", txt_buf, sizeof(txt_buf) - 1);
-    std::string text_norm = (txt_len > 0) ? std::string(txt_buf, txt_len) : "Auto-reply";
+    std::string text_norm = (txt_len > 0) ? std::string(txt_buf, txt_len) : (en ? "Auto-reply" : "Автоответ");
 
     char ptxt_buf[4096] = {0};
     int ptxt_len = api->db_get(ctx, "message_text_prem", ptxt_buf, sizeof(ptxt_buf) - 1);
@@ -533,7 +539,7 @@ static const koto_module MODULE = {
     KOTO_MODULE_ABI,
     "autoresponder",
     "[ru] Продвинутый автоответчик для ЛС с Rich Text, медиа и кулдауном (C++ ABI 3). [en] Advanced PM auto-responder with Rich Text, media, and cooldown (C++ ABI 3).",
-    "2.5.0", 60,
+    "2.5.1", 60,
     0,
     COMMANDS,
     sizeof(COMMANDS) / sizeof(COMMANDS[0]),

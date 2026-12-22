@@ -33,7 +33,7 @@ static const int DEFAULT_COOLDOWN_SECONDS = 300;
 
 // ── Вспомогательные функции ───────────────────────────────────────────────────
 
-static std::string format_time_diff(long long start_time) {
+static std::string format_time_diff(long long start_time, bool en) {
     if (start_time <= 0) return "0:00:00";
     long long now = (long long)time(nullptr);
     long long diff = now - start_time;
@@ -46,9 +46,19 @@ static std::string format_time_diff(long long start_time) {
     long long mins = rem / 60;
     long long secs = rem % 60;
 
-    char buf[64];
+    char buf[96];
     if (days > 0) {
-        snprintf(buf, sizeof(buf), "%lld days, %lld:%02lld:%02lld", days, hours, mins, secs);
+        const char* day_word;
+        if (en) {
+            day_word = (days == 1) ? "day" : "days";
+        } else {
+            long long d10 = days % 10;
+            long long d100 = days % 100;
+            if (d10 == 1 && d100 != 11) day_word = "день";
+            else if (d10 >= 2 && d10 <= 4 && (d100 < 12 || d100 > 14)) day_word = "дня";
+            else day_word = "дней";
+        }
+        snprintf(buf, sizeof(buf), "%lld %s, %lld:%02lld:%02lld", days, day_word, hours, mins, secs);
     } else {
         snprintf(buf, sizeof(buf), "%lld:%02lld:%02lld", hours, mins, secs);
     }
@@ -153,7 +163,7 @@ static void cmd_afk(koto_ctx* ctx, const koto_api* api) {
     if (is_active) {
         // Уже в AFK — выводим текущее состояние
         long long start_time = api->db_get_int(ctx, "time", (long long)time(nullptr));
-        std::string diff_str = format_time_diff(start_time);
+        std::string diff_str = format_time_diff(start_time, en);
 
         api->c_reset(ctx);
         api->c_emoji(ctx, "😴", EMOJI_SLEEP);
@@ -211,7 +221,7 @@ static void cmd_unafk(koto_ctx* ctx, const koto_api* api) {
     api->db_set(ctx, "state", "0");
     api->db_set_int(ctx, "time", 0);
 
-    std::string diff_str = (start_time > 0) ? format_time_diff(start_time) : (en ? "unknown" : "неизвестно");
+    std::string diff_str = (start_time > 0) ? format_time_diff(start_time, en) : (en ? "unknown" : "неизвестно");
 
     api->c_reset(ctx);
     api->c_emoji(ctx, "✅", EMOJI_OFF);
@@ -292,7 +302,7 @@ static void cmd_afkexc(koto_ctx* ctx, const koto_api* api) {
         if (api->user_name(ctx, target_id, name_buf, sizeof(name_buf)) > 0 && name_buf[0]) {
             target_name = name_buf;
         } else {
-            target_name = "User " + std::to_string(target_id);
+            target_name = (en ? "User " : "Пользователь ") + std::to_string(target_id);
         }
     } else if (tokens.size() > 1) {
         std::string raw_target = tokens[1];
@@ -558,8 +568,8 @@ static int on_watch(koto_ctx* ctx, const koto_api* api) {
     api->db_set_int(ctx, cd_key.c_str(), now);
 
     long long start_time = api->db_get_int(ctx, "time", now);
-    std::string diff_str = format_time_diff(start_time);
     bool en = koto_is_lang_en(ctx, api) != 0;
+    std::string diff_str = format_time_diff(start_time, en);
 
     api->c_reset(ctx);
     api->c_emoji(ctx, "😴", EMOJI_SLEEP);
@@ -633,7 +643,7 @@ static const koto_module MODULE = {
     KOTO_MODULE_ABI,
     "afk",
     "[ru] Модуль автоматического ответа (AFK). Включает в себя кулдаун ответов в ЛС и систему исключений. [en] Automatic AFK responder with per-chat cooldown and exemptions.",
-    "2.2.0", 60, // min_host_version (требует v0.3.6+ для api->set_name)
+    "2.2.1", 60, // min_host_version (требует v0.3.6+ для api->set_name)
     0,
     COMMANDS,
     sizeof(COMMANDS) / sizeof(COMMANDS[0]),

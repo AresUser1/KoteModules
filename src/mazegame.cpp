@@ -25,7 +25,7 @@ using json = nlohmann::json;
 
 namespace {
 
-constexpr const char* VERSION = "5.1.0";
+constexpr const char* VERSION = "5.1.1";
 
 // Кастомные Telegram Premium эмодзи из MazeGame.py v5.1
 constexpr long long EMOJI_WALL       = 5231249189907761291LL; // ⬛️
@@ -874,10 +874,10 @@ const koto_setting_field SETTINGS[] = {
 };
 
 const koto_command COMMANDS[] = {
-    {"maze", cmd_maze, KOTO_LEVEL_ALL, "[ru] Игра Лабиринт v5.1: одному или реплаем на игрока [en] Maze game v5.1: solo or reply to player", "[размер]"},
-    {"mg", cmd_maze, KOTO_LEVEL_ALL, "[ru] Быстрый алиас для .maze [en] Fast alias for .maze", "[размер]"},
-    {"mazegame", cmd_maze, KOTO_LEVEL_ALL, "[ru] Быстрый алиас для .maze [en] Fast alias for .maze", "[размер]"},
-    {"лабиринт", cmd_maze, KOTO_LEVEL_ALL, "[ru] Быстрый алиас для .maze [en] Fast alias for .maze", "[размер]"},
+    {"maze", cmd_maze, KOTO_LEVEL_ALL, "[ru] Игра Лабиринт v5.1: одному или реплаем на игрока [en] Maze game v5.1: solo or reply to player", "[size]"},
+    {"mg", cmd_maze, KOTO_LEVEL_ALL, "[ru] Быстрый алиас для .maze [en] Fast alias for .maze", "[size]"},
+    {"mazegame", cmd_maze, KOTO_LEVEL_ALL, "[ru] Быстрый алиас для .maze [en] Fast alias for .maze", "[size]"},
+    {"лабиринт", cmd_maze, KOTO_LEVEL_ALL, "[ru] Быстрый алиас для .maze [en] Fast alias for .maze", "[size]"},
     {"mazestop", cmd_mazestop, KOTO_LEVEL_ALL, "[ru] Завершить текущую игру в лабиринт [en] Stop active maze game", nullptr}
 };
 

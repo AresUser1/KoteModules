@@ -321,18 +321,18 @@ static void cmd_tt(koto_ctx* ctx, const koto_api* api) {
         if (mode == "full") {
             if (api->cfg_set) api->cfg_set(ctx, "caption_full", "1");
             api->db_set_int(ctx, "caption_full", 1);
-            edit_msg(ctx, api, en ? "\xE2\x9C\x85 Caption mode: full (title + credits)" : "\xE2\x9C\x85 \xD0\xA0\xD0\xB5\xD0\xB6\xD0\xB8\xD0\xBC \xD0\xBF\xD0\xBE\xD0\xB4\xD0\xBF\xD0\xB8\xD1\x81\xD0\xB8: \xD0\xBF\xD0\xBE\xD0\xBB\xD0\xBD\xD1\x8B\xD0\xB9 (\xD0\xBD\xD0\xB0\xD0\xB7\xD0\xB2\xD0\xB0\xD0\xBD\xD0\xB8\xD0\xB5 + \xD0\xBA\xD1\x80\xD0\xB5\xD0\xB4\xD0\xB8\xD1\x82\xD1\x8B)", KOTO_ENT_BOLD);
+            edit_msg(ctx, api, en ? "✅ Caption mode: full (title + credits)" : "✅ Режим подписи: полный (название + авторство)", KOTO_ENT_BOLD);
             return;
         } else if (mode == "short") {
             if (api->cfg_set) api->cfg_set(ctx, "caption_full", "0");
             api->db_set_int(ctx, "caption_full", 0);
-            edit_msg(ctx, api, en ? "\xE2\x9C\x85 Caption mode: short (credits only)" : "\xE2\x9C\x85 \xD0\xA0\xD0\xB5\xD0\xB6\xD0\xB8\xD0\xBC \xD0\xBF\xD0\xBE\xD0\xB4\xD0\xBF\xD0\xB8\xD1\x81\xD0\xB8: \xD0\xBA\xD1\x80\xD0\xB0\xD1\x82\xD0\xBA\xD0\xB8\xD0\xB9 (\xD1\x82\xD0\xBE\xD0\xBB\xD1\x8C\xD0\xBA\xD0\xBE \xD0\xBA\xD1\x80\xD0\xB5\xD0\xB4\xD0\xB8\xD1\x82\xD1\x8B)", KOTO_ENT_BOLD);
+            edit_msg(ctx, api, en ? "✅ Caption mode: short (credits only)" : "✅ Режим подписи: краткий (только авторство)", KOTO_ENT_BOLD);
             return;
         } else {
             std::string cur = caption_full(ctx, api) ? "full" : "short";
             std::string msg = en
-                ? ("\xE2\x84\xB9\xEF\xB8\x8F Current mode: " + cur + "\nUsage: .tt caption full / short")
-                : ("\xE2\x84\xB9\xEF\xB8\x8F \xD0\xA2\xD0\xB5\xD0\xBA\xD1\x83\xD1\x89\xD0\xB8\xD0\xB9 \xD1\x80\xD0\xB5\xD0\xB6\xD0\xB8\xD0\xBC: " + cur + "\n\xD0\x98\xD1\x81\xD0\xBF\xD0\xBE\xD0\xBB\xD1\x83\xD1\x87\xD0\xB0\xD1\x8E: .tt caption full / short");
+                ? ("ℹ️ Current mode: " + cur + "\nUsage: .tt caption full / short")
+                : ("ℹ️ Текущий режим: " + cur + "\nИспользование: .tt caption full / short");
             edit_msg(ctx, api, msg.c_str(), KOTO_ENT_ITALIC);
             return;
         }
@@ -444,7 +444,7 @@ static const koto_module MODULE = {
     KOTO_MODULE_ABI,
     "tt_dl",
     "[ru] Скачивание видео из TikTok (видео, гифки, фото-альбомы). C++ ABI 3. [en] Download TikTok content (video, GIF, photo albums). C++ ABI 3.", // "Скачивание видео из TikTok (видео, гифки, фото-альбомы). C++ ABI 3."
-    "1.7.1",
+    "1.7.2",
     24,
     0,
     COMMANDS,
@@ -456,6 +456,6 @@ static const koto_module MODULE = {
     "https://raw.githubusercontent.com/AresUser1/KoteModules/main/modules/tt_dl.so"
 };
 
-extern "C" const koto_module* koto_module_register(void) {
+extern "C" __attribute__((visibility("default"))) const koto_module* koto_module_register(void) {
     return &MODULE;
 }

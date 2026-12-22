@@ -21,7 +21,7 @@ using json = nlohmann::json;
 
 namespace {
 
-constexpr const char* VERSION = "1.3.3";
+constexpr const char* VERSION = "1.3.4";
 
 // ── Встроенный словарь 5-буквенных существительных ─────────────────────────
 const char* const DICTIONARY[] = {
@@ -48,6 +48,43 @@ const char* const DICTIONARY[] = {
 };
 
 constexpr size_t DICT_SIZE = sizeof(DICTIONARY) / sizeof(DICTIONARY[0]);
+
+// ── Built-in 5-letter English dictionary for EN mode ───────────────────────
+const char* const DICTIONARY_EN[] = {
+    "apple", "angel", "arrow", "badge", "baker", "beach", "berry", "blade", "block", "board",
+    "brain", "bread", "brick", "brush", "cabin", "camel", "candy", "chair", "chalk", "charm",
+    "chess", "chest", "chief", "child", "clock", "cloud", "clown", "coach", "coast", "coral",
+    "couch", "craft", "crane", "cream", "creek", "crown", "dance", "delta", "diary", "dream",
+    "dress", "drift", "drink", "eagle", "earth", "ember", "fairy", "feast", "field", "flame",
+    "flash", "flock", "floor", "flute", "focus", "force", "frame", "frost", "fruit", "ghost",
+    "giant", "glass", "globe", "glory", "grain", "grape", "grass", "guard", "guest", "guide",
+    "heart", "honey", "horse", "hotel", "house", "image", "index", "ivory", "jewel", "joker",
+    "juice", "knife", "laser", "lemon", "level", "light", "lilac", "lotus", "magic", "mango",
+    "maple", "medal", "melon", "metal", "metro", "model", "money", "month", "moose", "motor",
+    "mount", "mouse", "movie", "music", "nerve", "night", "north", "novel", "nurse", "oasis",
+    "ocean", "olive", "onion", "opera", "orbit", "organ", "otter", "paint", "panda", "panel",
+    "paper", "party", "pasta", "patch", "peace", "peach", "pearl", "pedal", "penny", "petal",
+    "phone", "photo", "piano", "pilot", "pixel", "pizza", "place", "plane", "plant", "plate",
+    "plaza", "point", "porch", "pouch", "power", "price", "pride", "prime", "prize", "pulse",
+    "queen", "quest", "quilt", "radar", "radio", "ranch", "raven", "realm", "ridge", "river",
+    "robin", "robot", "route", "salad", "scale", "scarf", "scene", "scent", "scope", "score",
+    "scout", "shade", "shape", "shark", "sheep", "sheet", "shelf", "shell", "shine", "shirt",
+    "shore", "sight", "siren", "skate", "skill", "skirt", "skull", "slice", "slide", "slope",
+    "smile", "smoke", "snack", "snail", "snake", "sound", "south", "space", "spade", "spark",
+    "spear", "speed", "spell", "spice", "spike", "spine", "spoon", "sport", "spray", "stack",
+    "staff", "stage", "stair", "stamp", "stand", "steak", "steam", "steel", "stick", "stock",
+    "stone", "stool", "store", "stork", "storm", "story", "stove", "strap", "straw", "style",
+    "sugar", "suite", "sushi", "swamp", "swarm", "swing", "swirl", "sword", "syrup", "table",
+    "tango", "taste", "tempo", "theme", "thorn", "thumb", "tiger", "title", "toast", "token",
+    "tooth", "topaz", "topic", "torch", "totem", "towel", "tower", "trace", "track", "trade",
+    "trail", "train", "trait", "trend", "trial", "tribe", "trick", "trout", "truck", "trunk",
+    "trust", "truth", "tulip", "tunic", "tutor", "twist", "uncle", "union", "unity", "value",
+    "valve", "vapor", "vault", "venom", "venue", "verse", "villa", "vinyl", "viola", "viper",
+    "visor", "vista", "voice", "voter", "vowel", "wafer", "wagon", "waist", "waltz", "watch",
+    "water", "whale", "wheat", "wheel", "world", "wrist", "yacht", "yeast", "youth", "zebra"
+};
+
+constexpr size_t DICT_EN_SIZE = sizeof(DICTIONARY_EN) / sizeof(DICTIONARY_EN[0]);
 
 // ── UTF-8 утилиты ──────────────────────────────────────────────────────────
 std::vector<std::string> utf8_split_letters(const std::string& str) {
@@ -133,8 +170,12 @@ std::string format_spaced_upper(const std::vector<std::string>& letters) {
     return res;
 }
 
-std::string get_random_word() {
+std::string get_random_word(bool en) {
     static std::mt19937 rng((unsigned)std::time(nullptr));
+    if (en) {
+        std::uniform_int_distribution<size_t> dist(0, DICT_EN_SIZE - 1);
+        return DICTIONARY_EN[dist(rng)];
+    }
     std::uniform_int_distribution<size_t> dist(0, DICT_SIZE - 1);
     std::string raw = DICTIONARY[dist(rng)];
     while (!raw.empty() && raw.back() == ' ') raw.pop_back();
@@ -526,7 +567,7 @@ void render_game(koto_ctx* ctx, const koto_api* api, const Game& g) {
         info += std::string(en ? "📏 Word length: " : "📏 Длина слова: ") + std::to_string(g.target_len) + "\n";
         info += std::string(en ? "🎯 Attempts: " : "🎯 Число попыток: ") + std::to_string(g.max_attempts) + "\n\n";
         api->c_text(ctx, info.c_str());
-        api->c_fmt(ctx, en ? "Press «Join» to accept the challenge!\nby kote"
+        api->c_fmt(ctx, en ? "Press \"Join\" to accept the challenge!\nby kote"
                            : "Нажмите кнопку «Присоединиться», чтобы принять вызов!\nby kote", KOTO_ENT_ITALIC);
         add_game_buttons(ctx, api, g);
         return;
@@ -536,7 +577,7 @@ void render_game(koto_ctx* ctx, const koto_api* api, const Game& g) {
         if (g.is_won) {
             std::string win_str = std::string(en ? "🎉 VICTORY! Word guessed: " : "🎉 ПОБЕДА! Слово отгадано: ") + format_spaced_upper(g.target_letters) + "\n";
             win_str += std::string(en ? "👑 Winner: " : "👑 Победитель: ") + g.winner_name +
-                       (en ? (" (in " + std::to_string(g.attempts.size()) + " attempts)!\n\n")
+                       (en ? (" (in " + std::to_string(g.attempts.size()) + (g.attempts.size() == 1 ? " attempt)!\n\n" : " attempts)!\n\n"))
                            : (" (с " + std::to_string(g.attempts.size()) + "-й попытки)!\n\n"));
             api->c_fmt(ctx, win_str.c_str(), KOTO_ENT_BOLD);
         } else {
@@ -562,10 +603,12 @@ void render_game(koto_ctx* ctx, const koto_api* api, const Game& g) {
             }
         } else if (!g.is_custom) {
             if (g.attempts.size() >= 4 && g.target_letters.size() > 1) {
-                std::string h_str = std::string(en ? "💡 Hint: Last letter — «" : "💡 Подсказка: Последняя буква — «") + utf8_to_upper_letter(g.target_letters.back()) + "»\n\n";
+                std::string h_str = std::string(en ? "💡 Hint: Last letter — \"" : "💡 Подсказка: Последняя буква — «")
+                                  + utf8_to_upper_letter(g.target_letters.back()) + (en ? "\"\n\n" : "»\n\n");
                 api->c_fmt(ctx, h_str.c_str(), KOTO_ENT_ITALIC);
             } else if (g.attempts.size() >= 2 && !g.target_letters.empty()) {
-                std::string h_str = std::string(en ? "💡 Hint: First letter — «" : "💡 Подсказка: Первая буква — «") + utf8_to_upper_letter(g.target_letters.front()) + "»\n\n";
+                std::string h_str = std::string(en ? "💡 Hint: First letter — \"" : "💡 Подсказка: Первая буква — «")
+                                  + utf8_to_upper_letter(g.target_letters.front()) + (en ? "\"\n\n" : "»\n\n");
                 api->c_fmt(ctx, h_str.c_str(), KOTO_ENT_ITALIC);
             }
         }
@@ -751,14 +794,14 @@ void cmd_wordle(koto_ctx* ctx, const koto_api* api) {
             // Если в группе и нет заготовки — предлагаем запустить случайное
             g.is_custom = false;
             g.creator_name = en ? "Bot (random)" : "Бот (случайное)";
-            g.target_word = get_random_word();
+            g.target_word = get_random_word(en);
             g.target_letters = utf8_split_letters(g.target_word);
             g.target_len = (int)g.target_letters.size();
         }
     } else if (args == "rnd" || args == "rand" || args == "random" || args == "рандом" || args == "случ") {
         g.is_custom = false;
         g.creator_name = en ? "Bot (random)" : "Бот (случайное)";
-        g.target_word = get_random_word();
+        g.target_word = get_random_word(en);
         g.target_letters = utf8_split_letters(g.target_word);
         g.target_len = (int)g.target_letters.size();
     } else {
@@ -842,11 +885,11 @@ bool process_guess(koto_ctx* ctx, const koto_api* api, int64_t cid, int64_t send
     if (g.is_lobby) {
         if (api->is_outgoing(ctx)) {
             api->c_reset(ctx);
-            api->c_fmt(ctx, en ? "⏳ Game is waiting for an opponent! Press «Join» on the board."
-                               : "⏳ Игра ждет оппонента! Нажмите «Присоединиться» на табло.", KOTO_ENT_ITALIC);
+            api->c_fmt(ctx, en ? "⏳ Game is waiting for an opponent! Press \"Join\" on the board."
+                               : "⏳ Игра ждёт оппонента! Нажмите «Присоединиться» на табло.", KOTO_ENT_ITALIC);
             api->c_edit(ctx, 0);
         } else if (g.msg_id != 0) {
-            g.status_msg = "⏳ " + sender_name + (en ? ": game is waiting for an opponent! Press «Join»." : ": игра ждет оппонента! Нажмите «Присоединиться».");
+            g.status_msg = "⏳ " + sender_name + (en ? ": game is waiting for an opponent! Press \"Join\"." : ": игра ждёт оппонента! Нажмите «Присоединиться».");
             save_wordle_game_db(ctx, api, g);
             render_game(ctx, api, g);
             api->c_edit_message(ctx, target_chat, g.msg_id, 0);
@@ -920,7 +963,7 @@ bool process_guess(koto_ctx* ctx, const koto_api* api, int64_t cid, int64_t send
     for (const auto& att : g.attempts) {
         if (att.word_raw == lower_guess) {
             std::string err = en
-                ? ("⚠️ " + sender_name + ": word «" + lower_guess + "» was already tried!")
+                ? ("⚠️ " + sender_name + ": word \"" + lower_guess + "\" was already tried!")
                 : ("⚠️ " + sender_name + ": слово «" + lower_guess + "» уже проверялось!");
             if (api->is_outgoing(ctx)) {
                 api->c_reset(ctx);
@@ -1035,7 +1078,8 @@ void cmd_whint(koto_ctx* ctx, const koto_api* api) {
     std::string h = g.hint;
     if (h.empty()) {
         if (!g.target_letters.empty()) {
-            h = std::string(en ? "First letter — «" : "Первая буква слова — «") + utf8_to_upper_letter(g.target_letters.front()) + "»";
+            h = std::string(en ? "First letter — \"" : "Первая буква слова — «")
+              + utf8_to_upper_letter(g.target_letters.front()) + (en ? "\"" : "»");
         } else {
             h = en ? "No hint available." : "Подсказка отсутствует.";
         }
@@ -1179,7 +1223,7 @@ void on_callback(koto_ctx* ctx, const koto_api* api) {
     if (data.rfind("wrd:help", 0) == 0) {
         api->cb_answer(ctx, en
             ? "🎮 Submit words with: .g <word>\nor reply directly to the game board!\n\n🟩 Green — right spot\n🟦 Blue — wrong spot\n🟥 Red — not in word"
-            : "🎮 Отправляйте слова командой: .g <слово>\nили просто ответом на табло игры!\n\n🟩 Зеленый — буква на месте\n🟦 Синий — есть не там\n🟥 Красный — нет в слове", 1);
+            : "🎮 Отправляйте слова командой: .g <слово>\nили просто ответом на табло игры!\n\n🟩 Зелёный — буква на месте\n🟦 Синий — есть не там\n🟥 Красный — нет в слове", 1);
         return;
     }
 
@@ -1266,10 +1310,10 @@ void on_callback(koto_ctx* ctx, const koto_api* api) {
             std::string h = g.hint;
             if (h.empty()) {
                 if (g.target_letters.size() > 1 && g.attempts.size() >= 4) {
-                    h = std::string(en ? "First: «" : "Первая: «") + utf8_to_upper_letter(g.target_letters.front()) +
-                        (en ? "», last: «" : "», последняя: «") + utf8_to_upper_letter(g.target_letters.back()) + "»";
+                    h = std::string(en ? "First: \"" : "Первая: «") + utf8_to_upper_letter(g.target_letters.front()) +
+                        (en ? "\", last: \"" : "», последняя: «") + utf8_to_upper_letter(g.target_letters.back()) + (en ? "\"" : "»");
                 } else if (!g.target_letters.empty()) {
-                    h = std::string(en ? "First letter: «" : "Первая буква: «") + utf8_to_upper_letter(g.target_letters.front()) + "»";
+                    h = std::string(en ? "First letter: \"" : "Первая буква: «") + utf8_to_upper_letter(g.target_letters.front()) + (en ? "\"" : "»");
                 } else {
                     h = en ? "Hint is not available yet." : "Подсказка пока недоступна.";
                 }
@@ -1311,7 +1355,7 @@ void on_callback(koto_ctx* ctx, const koto_api* api) {
         new_g.creator_id = sender;
         new_g.creator_name = en ? "Bot (random)" : "Бот (случайное)";
         new_g.is_custom = false;
-        new_g.target_word = get_random_word();
+        new_g.target_word = get_random_word(en);
         new_g.target_letters = utf8_split_letters(new_g.target_word);
         new_g.target_len = (int)new_g.target_letters.size();
         new_g.max_attempts = g.max_attempts;
@@ -1337,13 +1381,13 @@ void on_callback(koto_ctx* ctx, const koto_api* api) {
 
 // ── Описание модуля и команд ───────────────────────────────────────────────
 const koto_command COMMANDS[] = {
-    {"wordle", cmd_wordle, KOTO_LEVEL_ALL, "[ru] Игра Отгадай слово (.w, .w rnd, .w <слово> [-a 6]) [en] Wordle game (.w, .w rnd, .w <word>)", "[слово]"},
-    {"w", cmd_wordle, KOTO_LEVEL_ALL, "[ru] Быстрый алиас для .wordle [en] Fast alias for .wordle", "[слово]"},
-    {"word", cmd_wordle, KOTO_LEVEL_ALL, "[ru] Быстрый алиас для .wordle [en] Fast alias for .wordle", "[слово]"},
-    {"wset", cmd_wset, KOTO_LEVEL_ALL, "[ru] Загадать секретное слово для игры (.wset <слово> [подсказка] [-a 6]) [en] Stage custom secret word", "<слово> [подсказка]"},
-    {"wordleset", cmd_wset, KOTO_LEVEL_ALL, "[ru] Быстрый алиас для .wset [en] Fast alias for .wset", "<слово> [подсказка]"},
-    {"guess", cmd_guess, KOTO_LEVEL_ALL, "[ru] Отправить догадку в текущую игру Wordle (.g <слово>) [en] Submit Wordle guess", "<слово>"},
-    {"g", cmd_guess, KOTO_LEVEL_ALL, "[ru] Быстрый алиас для .guess (.g <слово>) [en] Fast alias for .guess", "<слово>"},
+    {"wordle", cmd_wordle, KOTO_LEVEL_ALL, "[ru] Игра Отгадай слово (.w, .w rnd, .w <слово>, -a 6) [en] Wordle word guessing game (.w, .w rnd, .w <word>, -a 6)", "[word|rnd] [-a 6]"},
+    {"w", cmd_wordle, KOTO_LEVEL_ALL, "[ru] Быстрый алиас для .wordle [en] Fast alias for .wordle", "[word|rnd] [-a 6]"},
+    {"word", cmd_wordle, KOTO_LEVEL_ALL, "[ru] Быстрый алиас для .wordle [en] Fast alias for .wordle", "[word|rnd] [-a 6]"},
+    {"wset", cmd_wset, KOTO_LEVEL_ALL, "[ru] Загадать секретное слово для игры (.wset <слово> <подсказка>, -a 6) [en] Stage a custom secret word (.wset <word> <hint>, -a 6)", "<word> [hint] [-a 6]"},
+    {"wordleset", cmd_wset, KOTO_LEVEL_ALL, "[ru] Быстрый алиас для .wset [en] Fast alias for .wset", "<word> [hint] [-a 6]"},
+    {"guess", cmd_guess, KOTO_LEVEL_ALL, "[ru] Отправить догадку в текущую игру Wordle (.g <слово>) [en] Submit a Wordle guess (.g <word>)", "<word>"},
+    {"g", cmd_guess, KOTO_LEVEL_ALL, "[ru] Быстрый алиас для .guess (.g <слово>) [en] Fast alias for .guess (.g <word>)", "<word>"},
     {"whint", cmd_whint, KOTO_LEVEL_ALL, "[ru] Показать подсказку к текущему слову [en] Show Wordle hint", nullptr},
     {"hint", cmd_whint, KOTO_LEVEL_ALL, "[ru] Алиас для .whint [en] Alias for .whint", nullptr},
     {"wclear", cmd_wclear, KOTO_LEVEL_ALL, "[ru] Завершить активную игру Wordle в чате [en] Stop active Wordle game", nullptr},

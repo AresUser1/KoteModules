@@ -83,16 +83,16 @@ static void cmd_d(koto_ctx* ctx, const koto_api* api) {
 }
 
 static const koto_command COMMANDS[] = {
-    { "d",     &cmd_d, KOTO_LEVEL_TRUSTED, "[ru] Быстрое удаление сообщений: по ответу или по кол-ву (.d, .d 5). [en] Fast message deletion: by reply or count (.d, .d 5).", "[кол-во]" },
-    { "del",   &cmd_d, KOTO_LEVEL_TRUSTED, "[ru] Алиас для команды .d. [en] Alias for .d.", "[кол-во]" },
-    { "kodel", &cmd_d, KOTO_LEVEL_TRUSTED, "[ru] Алиас для команды .d. [en] Alias for .d.", "[кол-во]" },
+    { "d",     &cmd_d, KOTO_LEVEL_TRUSTED, "[ru] Быстрое удаление сообщений: по ответу или по кол-ву (.d, .d 5). [en] Fast message deletion: by reply or count (.d, .d 5).", "[count]" },
+    { "del",   &cmd_d, KOTO_LEVEL_TRUSTED, "[ru] Алиас для команды .d. [en] Alias for .d.", "[count]" },
+    { "kodel", &cmd_d, KOTO_LEVEL_TRUSTED, "[ru] Алиас для команды .d. [en] Alias for .d.", "[count]" },
 };
 
 static const koto_module MODULE = {
     KOTO_MODULE_ABI,
     "kodel",
     "[ru] Быстрое удаление сообщений командой .d (по ответу или по количеству). [en] Fast message deletion via .d (by reply or count).",
-    "1.1.0",
+    "1.1.1",
     0,
     KOTO_MOD_TWINS,
     COMMANDS,

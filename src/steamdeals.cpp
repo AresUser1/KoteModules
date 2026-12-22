@@ -198,6 +198,7 @@ static bool send_rich_or_html(koto_ctx* ctx, const koto_api* api,
 
 static void cmd_steamcfg(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_OWNER)) return;
+    const bool en = koto_is_lang_en(ctx, api) != 0;
     load_cfg(ctx, api);
     auto parts = split_ws_str(api->cmd_args ? api->cmd_args(ctx) : "");
     if (parts.size() >= 2) {
@@ -209,16 +210,21 @@ static void cmd_steamcfg(koto_ctx* ctx, const koto_api* api) {
         } else if (k == "max") {
             try { g_cfg.max_results = std::clamp(std::stoi(v), 1, 20); } catch (...) {}
         } else if (k == "discounts" || k == "d") {
-            g_cfg.only_discounts = (v == "1" || v == "true" || v == "on");
+            g_cfg.only_discounts = (v == "1" || v == "true" || v == "on" || v == "yes" || v == "да");
         }
         save_cfg(ctx, api);
     }
     SteamCfg snap;
     { std::lock_guard<std::mutex> lk(g_mu); snap = g_cfg; }
-    reply_html(ctx, api, "⚙️ <b>SteamDeals</b>\n• Регион: <code>" + esc(snap.cc) +
-               "</code>\n• Макс. игр: <code>" + std::to_string(snap.max_results) +
-               "</code>\n• Только со скидкой: <code>" + (snap.only_discounts ? "ON" : "OFF") +
-               "</code>\n\n<code>.steamcfg region kz</code> | <code>.steamcfg max 10</code>");
+    reply_html(ctx, api, en
+        ? ("⚙️ <b>SteamDeals</b>\n• Region: <code>" + esc(snap.cc) +
+           "</code>\n• Max games: <code>" + std::to_string(snap.max_results) +
+           "</code>\n• Discounts only: <code>" + (snap.only_discounts ? "ON" : "OFF") +
+           "</code>\n\n<code>.steamcfg region us</code> | <code>.steamcfg max 10</code>")
+        : ("⚙️ <b>SteamDeals</b>\n• Регион: <code>" + esc(snap.cc) +
+           "</code>\n• Макс. игр: <code>" + std::to_string(snap.max_results) +
+           "</code>\n• Только со скидкой: <code>" + (snap.only_discounts ? "ВКЛ" : "ВЫКЛ") +
+           "</code>\n\n<code>.steamcfg region kz</code> | <code>.steamcfg max 10</code>"));
 }
 
 static void cmd_steamdeals(koto_ctx* ctx, const koto_api* api) {
@@ -278,17 +284,17 @@ static void cmd_steamdeals(koto_ctx* ctx, const koto_api* api) {
     try {
         Json hr = Json::parse(hraw);
         if (!hr.value("ok", false)) {
-            reply_html(ctx, api, "❌ <b>Steam API error:</b> <code>" + esc(hr.value("error", "http_error")) + "</code>");
+            reply_html(ctx, api, (en ? "❌ <b>Steam API error:</b> <code>" : "❌ <b>Ошибка Steam API:</b> <code>") + esc(hr.value("error", "http_error")) + "</code>");
             return;
         }
         int status = hr.value("status", 0);
         if (status != 200) {
-            reply_html(ctx, api, "❌ <b>Steam API HTTP " + std::to_string(status) + "</b>");
+            reply_html(ctx, api, (en ? "❌ <b>Steam API HTTP " : "❌ <b>Ошибка Steam API HTTP ") + std::to_string(status) + "</b>");
             return;
         }
         data = Json::parse(hr.value("body", "{}"));
     } catch (const std::exception& e) {
-        reply_html(ctx, api, "❌ <b>Steam API parse error:</b> <code>" + esc(e.what()) + "</code>");
+        reply_html(ctx, api, (en ? "❌ <b>Steam API parse error:</b> <code>" : "❌ <b>Ошибка разбора ответа Steam API:</b> <code>") + esc(e.what()) + "</code>");
         return;
     }
 
@@ -352,10 +358,14 @@ static void cmd_steamdeals(koto_ctx* ctx, const koto_api* api) {
             reply_html(ctx, api, en
                 ? "ℹ️ <b>No discounted games found for</b> <code>" + esc(query) + "</code>."
                 : "ℹ️ <b>По запросу</b> <code>" + esc(query) + "</code> <b>сейчас нет скидок.</b>");
+        } else if (query.empty()) {
+            reply_html(ctx, api, en
+                ? "❌ <b>No Steam discounts found</b> (" + cc_up + ")."
+                : "❌ <b>Скидки Steam не найдены</b> (" + cc_up + ").");
         } else {
             reply_html(ctx, api, en
                 ? "❌ <b>No games found for</b> <code>" + esc(query) + "</code> (" + cc_up + ")."
-                : "❌ <b>Ничего не найдено</b> (" + cc_up + ").");
+                : "❌ <b>Ничего не найдено по запросу</b> <code>" + esc(query) + "</code> (" + cc_up + ").");
         }
         return;
     }
@@ -434,13 +444,13 @@ static void cmd_steamdeals(koto_ctx* ctx, const koto_api* api) {
 
 extern "C" __attribute__((visibility("default"))) const koto_module* koto_module_register(void) {
     static const koto_command CMDS[] = {
-        {"steamdeals", &cmd_steamdeals, KOTO_LEVEL_TRUSTED, "[ru] Топ скидок Steam или поиск игры с региональными ценами. [en] Top Steam discounts or game search.", "[-d] [-c region] [query]"},
-        {"steamcfg", &cmd_steamcfg, KOTO_LEVEL_OWNER, "[ru] Настройки SteamDeals (region/max/discounts). [en] SteamDeals settings.", "[region|max|discounts] [val]"},
+        {"steamdeals", &cmd_steamdeals, KOTO_LEVEL_TRUSTED, "[ru] Топ скидок Steam или поиск игры с региональными ценами. [en] Top Steam discounts or game search with regional prices.", "[-d] [-c region] [query]"},
+        {"steamcfg", &cmd_steamcfg, KOTO_LEVEL_OWNER, "[ru] Настройки SteamDeals (region/max/discounts). [en] SteamDeals settings (region/max/discounts).", "[region|max|discounts] [val]"},
     };
     static const koto_module MOD = {
         KOTO_MODULE_ABI, "steamdeals",
-        "[ru] Поиск игр и актуальных скидок Steam с региональными ценами и Rich-таблицами (by @pixelazer_modules). [en] Search Steam games and track regional discounts.",
-        "1.0.0", 121, 0,
+        "[ru] Поиск игр и актуальных скидок Steam с региональными ценами и Rich-таблицами (by @pixelazer_modules). [en] Search Steam games and track regional discounts with Rich tables (by @pixelazer_modules).",
+        "1.0.1", 121, 0,
         CMDS, 2,
         nullptr, 0, nullptr, nullptr, 0, nullptr
     };

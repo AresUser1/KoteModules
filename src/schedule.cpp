@@ -53,10 +53,43 @@ static bool g_loaded = false;
 static const char* DAY_RU[7] = {"Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота", "Воскресенье"};
 static const char* DAY_SHORT_RU[7] = {"Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"};
 static const char* DAY_EN[7] = {"Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"};
+static const char* DAY_SHORT_EN[7] = {"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"};
 
 static std::string to_lower_ascii(std::string s) {
     for (char& c : s) if (c >= 'A' && c <= 'Z') c = char(c - 'A' + 'a');
     return s;
+}
+static std::string to_lower_utf8(const std::string& s) {
+    std::string out;
+    out.reserve(s.size());
+    size_t i = 0, n = s.size();
+    while (i < n) {
+        unsigned char c = static_cast<unsigned char>(s[i]);
+        if (c < 0x80) {
+            out.push_back((c >= 'A' && c <= 'Z') ? char(c - 'A' + 'a') : char(c));
+            ++i;
+        } else if (c == 0xD0 && i + 1 < n) {
+            unsigned char d = static_cast<unsigned char>(s[i + 1]);
+            if (d >= 0x90 && d <= 0x9F) {
+                out.push_back(char(0xD0));
+                out.push_back(char(d + 0x20));
+            } else if (d >= 0xA0 && d <= 0xAF) {
+                out.push_back(char(0xD1));
+                out.push_back(char(d - 0x20));
+            } else if (d == 0x81) {
+                out.push_back(char(0xD1));
+                out.push_back(char(0x91));
+            } else {
+                out.push_back(char(c));
+                out.push_back(char(d));
+            }
+            i += 2;
+        } else {
+            out.push_back(char(c));
+            ++i;
+        }
+    }
+    return out;
 }
 static std::vector<std::string> split_ws_str(const std::string& s) {
     std::vector<std::string> out;
@@ -135,7 +168,7 @@ static int today_wday() {
 }
 
 static int parse_day(const std::string& raw) {
-    std::string s = to_lower_ascii(koto_utils::trim(raw));
+    std::string s = to_lower_utf8(koto_utils::trim(raw));
     if (s == "today" || s == "сегодня") return today_wday();
     if (s == "tomorrow" || s == "завтра") return (today_wday() + 1) % 7;
     if (s == "mon" || s == "monday" || s == "пн" || s == "понедельник" || s == "1") return 0;
@@ -240,7 +273,7 @@ static std::string render_day(const ScheduleData& data, int d, bool en, bool com
             ? l.custom_time
             : (fmt_hhmm(cur) + "–" + fmt_hhmm(cur + dur));
         out += "<code>" + std::to_string(i + 1) + ".</code> <code>" + esc(tstr) + "</code> <b>" + esc(l.subject) + "</b>";
-        if (!l.room.empty()) out += " [каб. " + esc(l.room) + "]";
+        if (!l.room.empty()) out += (en ? " [room " : " [каб. ") + esc(l.room) + "]";
         if (!l.teacher.empty() && !compact) out += " — " + esc(l.teacher);
         if (!l.note.empty()) out += " <i>(" + esc(l.note) + ")</i>";
         out += "\n";
@@ -268,19 +301,22 @@ static void show_week(koto_ctx* ctx, const koto_api* api) {
         out += render_day(snap, d, en, true) + "\n";
     }
     out += "⏱ <code>" + fmt_hhmm(snap.start_min) + "</code> | " +
-           std::to_string(snap.dur_min) + "m / " + std::to_string(snap.break_min) + "m";
+           std::to_string(snap.dur_min) + (en ? "m / " : " мин / ") + std::to_string(snap.break_min) + (en ? "m" : " мин");
     reply_html(ctx, api, out);
 }
 
 static void cmd_sched(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
-    std::string arg = api->cmd_args ? to_lower_ascii(koto_utils::trim(api->cmd_args(ctx))) : "";
+    const bool en = koto_is_lang_en(ctx, api) != 0;
+    std::string arg = api->cmd_args ? to_lower_utf8(koto_utils::trim(api->cmd_args(ctx))) : "";
     if (arg.empty() || arg == "today" || arg == "сегодня") { show_day(ctx, api, today_wday()); return; }
     if (arg == "tomorrow" || arg == "завтра") { show_day(ctx, api, (today_wday() + 1) % 7); return; }
     if (arg == "week" || arg == "неделя") { show_week(ctx, api); return; }
     int d = parse_day(arg);
     if (d >= 0) { show_day(ctx, api, d); return; }
-    reply_html(ctx, api, "❌ Использование: <code>.sched [today|tomorrow|week|mon..sun]</code>");
+    reply_html(ctx, api, en
+        ? "❌ Usage: <code>.sched [today|tomorrow|week|mon..sun]</code>"
+        : "❌ Использование: <code>.sched [today|tomorrow|week|mon..sun]</code>");
 }
 
 static void cmd_today(koto_ctx* ctx, const koto_api* api) {
@@ -300,15 +336,23 @@ static void cmd_week(koto_ctx* ctx, const koto_api* api) {
 
 static void cmd_add(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_OWNER)) return;
+    const bool en = koto_is_lang_en(ctx, api) != 0;
     load_data(ctx, api);
     std::string raw = api->cmd_args ? koto_utils::trim(api->cmd_args(ctx)) : "";
     size_t sp = raw.find(' ');
     if (sp == std::string::npos) {
-        reply_html(ctx, api, "❌ Использование: <code>.schedadd &lt;day&gt; &lt;subject&gt; [| note]</code>");
+        reply_html(ctx, api, en
+            ? "❌ Usage: <code>.schedadd &lt;day&gt; &lt;subject&gt; [| note]</code>"
+            : "❌ Использование: <code>.schedadd &lt;day&gt; &lt;subject&gt; [| note]</code>");
         return;
     }
     int d = parse_day(raw.substr(0, sp));
-    if (d < 0) { reply_html(ctx, api, "❌ Неверный день (mon..sun / пн..вс)."); return; }
+    if (d < 0) {
+        reply_html(ctx, api, en
+            ? "❌ Invalid day (mon..sun)."
+            : "❌ Неверный день (mon..sun / пн..вс).");
+        return;
+    }
     std::string rest = koto_utils::trim(raw.substr(sp + 1));
     Lesson l;
     size_t bar = rest.find('|');
@@ -318,7 +362,10 @@ static void cmd_add(koto_ctx* ctx, const koto_api* api) {
     } else {
         l.subject = rest;
     }
-    if (l.subject.empty()) { reply_html(ctx, api, "❌ Укажи название предмета."); return; }
+    if (l.subject.empty()) {
+        reply_html(ctx, api, en ? "❌ Specify the subject name." : "❌ Укажи название предмета.");
+        return;
+    }
     size_t num = 0;
     {
         std::lock_guard<std::mutex> lk(g_mu);
@@ -327,44 +374,58 @@ static void cmd_add(koto_ctx* ctx, const koto_api* api) {
         num = g_data.days[d].lessons.size();
     }
     save_data(ctx, api);
-    reply_html(ctx, api, "✅ Добавлен урок #" + std::to_string(num) + " на <b>" +
-               std::string(DAY_SHORT_RU[d]) + "</b>: <b>" + esc(l.subject) + "</b>");
+    reply_html(ctx, api, en
+        ? ("✅ Added lesson #" + std::to_string(num) + " for <b>" + std::string(DAY_SHORT_EN[d]) + "</b>: <b>" + esc(l.subject) + "</b>")
+        : ("✅ Добавлен урок #" + std::to_string(num) + " на <b>" + std::string(DAY_SHORT_RU[d]) + "</b>: <b>" + esc(l.subject) + "</b>"));
 }
 
 static void cmd_del(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_OWNER)) return;
+    const bool en = koto_is_lang_en(ctx, api) != 0;
     load_data(ctx, api);
     auto parts = split_ws_str(api->cmd_args ? api->cmd_args(ctx) : "");
     if (parts.size() < 2) {
-        reply_html(ctx, api, "❌ Использование: <code>.scheddel &lt;day&gt; &lt;number&gt;</code>");
+        reply_html(ctx, api, en
+            ? "❌ Usage: <code>.scheddel &lt;day&gt; &lt;number&gt;</code>"
+            : "❌ Использование: <code>.scheddel &lt;day&gt; &lt;number&gt;</code>");
         return;
     }
     int d = parse_day(parts[0]);
     int idx = 0;
     try { idx = std::stoi(parts[1]); } catch (...) { idx = 0; }
-    if (d < 0 || idx <= 0) { reply_html(ctx, api, "❌ Неверный день или номер урока."); return; }
+    if (d < 0 || idx <= 0) {
+        reply_html(ctx, api, en ? "❌ Invalid day or lesson number." : "❌ Неверный день или номер урока.");
+        return;
+    }
     std::string removed;
     {
         std::lock_guard<std::mutex> lk(g_mu);
         auto& vec = g_data.days[d].lessons;
         if (static_cast<size_t>(idx) > vec.size()) {
-            reply_html(ctx, api, "❌ Урока #" + std::to_string(idx) + " нет.");
+            reply_html(ctx, api, en
+                ? ("❌ Lesson #" + std::to_string(idx) + " does not exist.")
+                : ("❌ Урока #" + std::to_string(idx) + " нет."));
             return;
         }
         removed = vec[idx - 1].subject;
         vec.erase(vec.begin() + (idx - 1));
     }
     save_data(ctx, api);
-    reply_html(ctx, api, "🗑 Удалён урок #" + std::to_string(idx) + " (<b>" + esc(removed) + "</b>).");
+    reply_html(ctx, api, en
+        ? ("🗑 Removed lesson #" + std::to_string(idx) + " (<b>" + esc(removed) + "</b>).")
+        : ("🗑 Удалён урок #" + std::to_string(idx) + " (<b>" + esc(removed) + "</b>)."));
 }
 
 static void cmd_edit(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_OWNER)) return;
+    const bool en = koto_is_lang_en(ctx, api) != 0;
     load_data(ctx, api);
     std::string raw = api->cmd_args ? koto_utils::trim(api->cmd_args(ctx)) : "";
     auto parts = split_ws_str(raw);
     if (parts.size() < 4) {
-        reply_html(ctx, api, "❌ Использование: <code>.schededit &lt;day&gt; &lt;num&gt; &lt;subject|note|room|teacher|time&gt; &lt;value&gt;</code>");
+        reply_html(ctx, api, en
+            ? "❌ Usage: <code>.schededit &lt;day&gt; &lt;num&gt; &lt;subject|note|room|teacher|time&gt; &lt;value&gt;</code>"
+            : "❌ Использование: <code>.schededit &lt;day&gt; &lt;num&gt; &lt;subject|note|room|teacher|time&gt; &lt;value&gt;</code>");
         return;
     }
     int d = parse_day(parts[0]);
@@ -377,40 +438,59 @@ static void cmd_edit(koto_ctx* ctx, const koto_api* api) {
         val += parts[i];
     }
     if (val == "-") val.clear();
-    if (d < 0 || idx <= 0) { reply_html(ctx, api, "❌ Неверный день или номер."); return; }
+    if (d < 0 || idx <= 0) {
+        reply_html(ctx, api, en ? "❌ Invalid day or lesson number." : "❌ Неверный день или номер.");
+        return;
+    }
     {
         std::lock_guard<std::mutex> lk(g_mu);
         auto& vec = g_data.days[d].lessons;
-        if (static_cast<size_t>(idx) > vec.size()) { reply_html(ctx, api, "❌ Нет такого урока."); return; }
+        if (static_cast<size_t>(idx) > vec.size()) {
+            reply_html(ctx, api, en ? "❌ Lesson not found." : "❌ Нет такого урока.");
+            return;
+        }
         auto& l = vec[idx - 1];
         if (field == "subject" || field == "name") l.subject = val;
         else if (field == "note") l.note = val;
         else if (field == "room" || field == "cab") l.room = val;
         else if (field == "teacher") l.teacher = val;
         else if (field == "time") l.custom_time = val;
-        else { reply_html(ctx, api, "❌ Поле: <code>subject|note|room|teacher|time</code>"); return; }
+        else {
+            reply_html(ctx, api, en
+                ? "❌ Field: <code>subject|note|room|teacher|time</code>"
+                : "❌ Поле: <code>subject|note|room|teacher|time</code>");
+            return;
+        }
     }
     save_data(ctx, api);
-    reply_html(ctx, api, "✅ Урок #" + std::to_string(idx) + " обновлён.");
+    reply_html(ctx, api, en
+        ? ("✅ Lesson #" + std::to_string(idx) + " updated.")
+        : ("✅ Урок #" + std::to_string(idx) + " обновлён."));
 }
 
 static void cmd_move(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_OWNER)) return;
+    const bool en = koto_is_lang_en(ctx, api) != 0;
     load_data(ctx, api);
     auto parts = split_ws_str(api->cmd_args ? api->cmd_args(ctx) : "");
     if (parts.size() < 3) {
-        reply_html(ctx, api, "❌ Использование: <code>.schedmove &lt;day&gt; &lt;from&gt; &lt;to&gt;</code>");
+        reply_html(ctx, api, en
+            ? "❌ Usage: <code>.schedmove &lt;day&gt; &lt;from&gt; &lt;to&gt;</code>"
+            : "❌ Использование: <code>.schedmove &lt;day&gt; &lt;from&gt; &lt;to&gt;</code>");
         return;
     }
     int d = parse_day(parts[0]);
     int a = 0, b = 0;
     try { a = std::stoi(parts[1]); b = std::stoi(parts[2]); } catch (...) {}
-    if (d < 0 || a <= 0 || b <= 0) { reply_html(ctx, api, "❌ Неверные параметры."); return; }
+    if (d < 0 || a <= 0 || b <= 0) {
+        reply_html(ctx, api, en ? "❌ Invalid parameters." : "❌ Неверные параметры.");
+        return;
+    }
     {
         std::lock_guard<std::mutex> lk(g_mu);
         auto& vec = g_data.days[d].lessons;
         if (static_cast<size_t>(a) > vec.size() || static_cast<size_t>(b) > vec.size()) {
-            reply_html(ctx, api, "❌ Номера вне диапазона.");
+            reply_html(ctx, api, en ? "❌ Lesson numbers out of range." : "❌ Номера вне диапазона.");
             return;
         }
         Lesson item = vec[a - 1];
@@ -418,19 +498,27 @@ static void cmd_move(koto_ctx* ctx, const koto_api* api) {
         vec.insert(vec.begin() + (b - 1), std::move(item));
     }
     save_data(ctx, api);
-    reply_html(ctx, api, "✅ Урок #" + std::to_string(a) + " перемещён на #" + std::to_string(b) + ".");
+    reply_html(ctx, api, en
+        ? ("✅ Lesson #" + std::to_string(a) + " moved to #" + std::to_string(b) + ".")
+        : ("✅ Урок #" + std::to_string(a) + " перемещён на #" + std::to_string(b) + "."));
 }
 
 static void cmd_day(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_OWNER)) return;
+    const bool en = koto_is_lang_en(ctx, api) != 0;
     load_data(ctx, api);
     auto parts = split_ws_str(api->cmd_args ? api->cmd_args(ctx) : "");
     if (parts.size() < 2) {
-        reply_html(ctx, api, "❌ Использование: <code>.schedday &lt;day&gt; &lt;off|on|clear|start|dur|break&gt; [val]</code>");
+        reply_html(ctx, api, en
+            ? "❌ Usage: <code>.schedday &lt;day&gt; &lt;off|on|clear|start|dur|break&gt; [val]</code>"
+            : "❌ Использование: <code>.schedday &lt;day&gt; &lt;off|on|clear|start|dur|break&gt; [val]</code>");
         return;
     }
     int d = parse_day(parts[0]);
-    if (d < 0) { reply_html(ctx, api, "❌ Неверный день."); return; }
+    if (d < 0) {
+        reply_html(ctx, api, en ? "❌ Invalid day." : "❌ Неверный день.");
+        return;
+    }
     std::string act = to_lower_ascii(parts[1]);
     {
         std::lock_guard<std::mutex> lk(g_mu);
@@ -439,31 +527,49 @@ static void cmd_day(koto_ctx* ctx, const koto_api* api) {
         else if (act == "clear") g_data.days[d].lessons.clear();
         else if (act == "start" && parts.size() >= 3) {
             int m = parse_hhmm(parts[2]);
-            if (m < 0) { reply_html(ctx, api, "❌ Формат времени: HH:MM"); return; }
+            if (m < 0) {
+                reply_html(ctx, api, en ? "❌ Time format: HH:MM" : "❌ Формат времени: HH:MM");
+                return;
+            }
             g_data.days[d].start_min = m;
         } else if (act == "dur" && parts.size() >= 3) {
-            g_data.days[d].dur_min = std::max(5, std::stoi(parts[2]));
+            try { g_data.days[d].dur_min = std::max(5, std::stoi(parts[2])); } catch (...) {
+                reply_html(ctx, api, en ? "❌ Invalid duration." : "❌ Неверная длительность.");
+                return;
+            }
         } else if (act == "break" && parts.size() >= 3) {
-            g_data.days[d].break_min = std::max(0, std::stoi(parts[2]));
+            try { g_data.days[d].break_min = std::max(0, std::stoi(parts[2])); } catch (...) {
+                reply_html(ctx, api, en ? "❌ Invalid break duration." : "❌ Неверная длительность перемены.");
+                return;
+            }
         } else {
-            reply_html(ctx, api, "❌ Действия: <code>off|on|clear|start HH:MM|dur MIN|break MIN</code>");
+            reply_html(ctx, api, en
+                ? "❌ Actions: <code>off|on|clear|start HH:MM|dur MIN|break MIN</code>"
+                : "❌ Действия: <code>off|on|clear|start HH:MM|dur MIN|break MIN</code>");
             return;
         }
     }
     save_data(ctx, api);
-    reply_html(ctx, api, "✅ Настройки дня <b>" + std::string(DAY_RU[d]) + "</b> обновлены.");
+    reply_html(ctx, api, en
+        ? ("✅ Settings for <b>" + std::string(DAY_EN[d]) + "</b> updated.")
+        : ("✅ Настройки дня <b>" + std::string(DAY_RU[d]) + "</b> обновлены."));
 }
 
 static void cmd_time(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_OWNER)) return;
+    const bool en = koto_is_lang_en(ctx, api) != 0;
     load_data(ctx, api);
     auto parts = split_ws_str(api->cmd_args ? api->cmd_args(ctx) : "");
     if (parts.empty()) {
         ScheduleData snap;
         { std::lock_guard<std::mutex> lk(g_mu); snap = g_data; }
-        reply_html(ctx, api, "⏱ <b>Звонки:</b>\n• Начало: <code>" + fmt_hhmm(snap.start_min) +
-                   "</code>\n• Урок: <code>" + std::to_string(snap.dur_min) +
-                   " мин</code>\n• Перемена: <code>" + std::to_string(snap.break_min) + " мин</code>");
+        reply_html(ctx, api, en
+            ? ("⏱ <b>Bell settings:</b>\n• Start: <code>" + fmt_hhmm(snap.start_min) +
+               "</code>\n• Lesson: <code>" + std::to_string(snap.dur_min) +
+               " min</code>\n• Break: <code>" + std::to_string(snap.break_min) + " min</code>")
+            : ("⏱ <b>Звонки:</b>\n• Начало: <code>" + fmt_hhmm(snap.start_min) +
+               "</code>\n• Урок: <code>" + std::to_string(snap.dur_min) +
+               " мин</code>\n• Перемена: <code>" + std::to_string(snap.break_min) + " мин</code>"));
         return;
     }
     for (size_t i = 0; i + 1 < parts.size(); i += 2) {
@@ -474,7 +580,9 @@ static void cmd_time(koto_ctx* ctx, const koto_api* api) {
         else if (k == "break") { try { g_data.break_min = std::max(0, std::stoi(parts[i + 1])); } catch (...) {} }
     }
     save_data(ctx, api);
-    reply_html(ctx, api, "✅ Глобальные настройки звонков сохранены.");
+    reply_html(ctx, api, en
+        ? "✅ Global bell settings saved."
+        : "✅ Глобальные настройки звонков сохранены.");
 }
 
 static bool import_json_str(const std::string& raw, ScheduleData& out) {
@@ -524,6 +632,7 @@ static bool import_json_str(const std::string& raw, ScheduleData& out) {
 
 static void cmd_import(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_OWNER)) return;
+    const bool en = koto_is_lang_en(ctx, api) != 0;
     load_data(ctx, api);
     std::string arg = api->cmd_args ? koto_utils::trim(api->cmd_args(ctx)) : "";
     std::string payload;
@@ -534,12 +643,12 @@ static void cmd_import(koto_ctx* ctx, const koto_api* api) {
         try {
             Json rj = Json::parse(rraw);
             if (!rj.value("ok", false)) {
-                reply_html(ctx, api, "❌ Ошибка загрузки URL: <code>" + esc(rj.value("error", "http_error")) + "</code>");
+                reply_html(ctx, api, (en ? "❌ URL download error: <code>" : "❌ Ошибка загрузки URL: <code>") + esc(rj.value("error", "http_error")) + "</code>");
                 return;
             }
             payload = rj.value("body", "");
         } catch (...) {
-            reply_html(ctx, api, "❌ Ошибка ответа HTTP.");
+            reply_html(ctx, api, en ? "❌ HTTP response error." : "❌ Ошибка ответа HTTP.");
             return;
         }
     } else if (!arg.empty() && arg[0] == '{') {
@@ -570,7 +679,9 @@ static void cmd_import(koto_ctx* ctx, const koto_api* api) {
     }
 
     if (payload.empty()) {
-        reply_html(ctx, api, "❌ Ответь на JSON-файл/текст или передай URL: <code>.schedimport https://...</code>");
+        reply_html(ctx, api, en
+            ? "❌ Reply to a JSON file/text or provide a URL: <code>.schedimport https://...</code>"
+            : "❌ Ответь на JSON-файл/текст или передай URL: <code>.schedimport https://...</code>");
         return;
     }
     bool ok = false;
@@ -579,15 +690,18 @@ static void cmd_import(koto_ctx* ctx, const koto_api* api) {
         try { ok = import_json_str(payload, g_data); } catch (...) { ok = false; }
     }
     if (!ok) {
-        reply_html(ctx, api, "❌ Не удалось разобрать JSON расписания.");
+        reply_html(ctx, api, en ? "❌ Failed to parse schedule JSON." : "❌ Не удалось разобрать JSON расписания.");
         return;
     }
     save_data(ctx, api);
-    reply_html(ctx, api, "✅ Расписание успешно импортировано! Посмотреть: <code>.week</code>");
+    reply_html(ctx, api, en
+        ? "✅ Schedule imported successfully! View it with: <code>.week</code>"
+        : "✅ Расписание успешно импортировано! Посмотреть: <code>.week</code>");
 }
 
 static void cmd_clear(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_OWNER)) return;
+    const bool en = koto_is_lang_en(ctx, api) != 0;
     load_data(ctx, api);
     {
         std::lock_guard<std::mutex> lk(g_mu);
@@ -596,7 +710,7 @@ static void cmd_clear(koto_ctx* ctx, const koto_api* api) {
         g_data.days[6].enabled = false;
     }
     save_data(ctx, api);
-    reply_html(ctx, api, "🗑 Расписание очищено.");
+    reply_html(ctx, api, en ? "🗑 Schedule cleared." : "🗑 Расписание очищено.");
 }
 
 } // namespace
@@ -618,8 +732,8 @@ extern "C" __attribute__((visibility("default"))) const koto_module* koto_module
     };
     static const koto_module MOD = {
         KOTO_MODULE_ABI, "schedule",
-        "[ru] Расписание уроков/пар с настройкой звонков и импортом SchoolTools JSON (by @pixelazer_modules). [en] School/college schedule manager.",
-        "1.0.0", 121, 0,
+        "[ru] Расписание уроков/пар с настройкой звонков и импортом SchoolTools JSON (by @pixelazer_modules). [en] School/college schedule manager with bell settings and SchoolTools JSON import (by @pixelazer_modules).",
+        "1.0.1", 121, 0,
         CMDS, 12,
         nullptr, 0, nullptr, nullptr, 0, nullptr
     };

@@ -315,16 +315,17 @@ static bool process_giveaway(koto_ctx* ctx, const koto_api* api, long long chat_
         try {
             auto qres = json::parse(std::string(call_buf, qlen));
             if (qres.value("ok", false)) {
+                bool en = koto_is_lang_en(ctx, api) != 0;
                 participating = qres.value("participating", false);
                 if (!participating) {
                     if (qres.value("joined_too_early_date", 0) > 0) {
-                        reject_reason = "Слишком ранняя подписка";
+                        reject_reason = en ? "Joined too early" : "Слишком ранняя подписка";
                     } else if (qres.value("admin_disallowed_chat_id", 0LL) != 0) {
-                        reject_reason = "Канал запретил участие этому аккаунту";
+                        reject_reason = en ? "Channel disallowed participation for this account" : "Канал запретил участие этому аккаунту";
                     } else if (!qres.value("disallowed_country", "").empty()) {
-                        reject_reason = "Недоступно для страны " + qres.value("disallowed_country", "");
+                        reject_reason = (en ? "Unavailable for country " : "Недоступно для страны ") + qres.value("disallowed_country", "");
                     } else if (qres.value("preparing_results", false)) {
-                        reject_reason = "Telegram уже подводит итоги";
+                        reject_reason = en ? "Telegram is already preparing results" : "Telegram уже подводит итоги";
                     }
                 }
             }
@@ -434,7 +435,7 @@ static void cmd_gwst(koto_ctx* ctx, const koto_api* api) {
         api->c_fmt(ctx, rem_line.c_str(), KOTO_ENT_CODE);
 
         api->c_fmt(ctx, en ? "  📢 Sponsors: " : "  📢 Спонсоров: ", KOTO_ENT_NONE);
-        std::string ch_line = std::to_string(ch_count) + (en ? " channels\n" : " каналов\n");
+        std::string ch_line = std::to_string(ch_count) + (en ? (ch_count == 1 ? " channel\n" : " channels\n") : " каналов\n");
         api->c_fmt(ctx, ch_line.c_str(), KOTO_ENT_NONE);
 
         std::string link;
@@ -738,7 +739,7 @@ static const koto_module MODULE = {
     KOTO_MODULE_ABI,
     "giveaways",
     "[ru] Автоматическое участие в Telegram-розыгрышах (Premium & Stars) с отпиской от спонсоров. [en] Automatic participation in Telegram giveaways (Premium & Stars) with auto-leave from sponsor channels.",
-    "2.0.0", 87,
+    "2.0.1", 87,
     0,
     COMMANDS,
     sizeof(COMMANDS) / sizeof(COMMANDS[0]),
@@ -750,6 +751,6 @@ static const koto_module MODULE = {
     "https://raw.githubusercontent.com/AresUser1/KoteModules/main/modules/giveaways.so"
 };
 
-extern "C" const koto_module* koto_module_register(void) {
+extern "C" __attribute__((visibility("default"))) const koto_module* koto_module_register(void) {
     return &MODULE;
 }

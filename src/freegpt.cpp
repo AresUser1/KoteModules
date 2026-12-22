@@ -16,7 +16,7 @@
 
 namespace {
 
-constexpr const char* VERSION = "1.3.0";
+constexpr const char* VERSION = "1.3.1";
 
 static std::string base64_encode(const unsigned char* data, size_t len) {
     static const char* T = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
@@ -150,13 +150,14 @@ void cmd_gf(koto_ctx* ctx, const koto_api* api) {
         }
         std::string ctx_block;
         if (!ocr_text.empty()) {
-            ctx_block += "[Текст, распознанный с прикреплённого изображения]:\n" + ocr_text + "\n\n";
+            ctx_block += (en ? "[Text recognized from attached image]:\n"
+                             : "[Текст, распознанный с прикреплённого изображения]:\n") + ocr_text + "\n\n";
         }
         if (!reply_txt.empty() && reply_txt != query) {
-            ctx_block += "[Подпись к изображению]: " + reply_txt + "\n\n";
+            ctx_block += (en ? "[Image caption]: " : "[Подпись к изображению]: ") + reply_txt + "\n\n";
         }
         if (!ctx_block.empty()) {
-            effective_query = ctx_block + "[Вопрос пользователя]: " + query;
+            effective_query = ctx_block + (en ? "[User question]: " : "[Вопрос пользователя]: ") + query;
         }
     }
 
@@ -208,7 +209,7 @@ void cmd_gf(koto_ctx* ctx, const koto_api* api) {
             };
             std::string body_str = payload.dump();
             if (send_vision && has_reply_img && api->http_post) {
-                std::string hdrs = "Content-Type: application/json\r\nUser-Agent: KoteLoader-FreeGPT/1.3.0\r\n";
+                std::string hdrs = "Content-Type: application/json\r\nUser-Agent: KoteLoader-FreeGPT/1.3.1\r\n";
                 if (!key.empty()) hdrs += "Authorization: Bearer " + key + "\r\n";
                 std::vector<unsigned char> rbuf(512 * 1024, 0);
                 long long rn = api->http_post(ctx, url.c_str(), body_str.c_str(), hdrs.c_str(), rbuf.data(), static_cast<int>(rbuf.size()) - 1);
@@ -233,7 +234,7 @@ void cmd_gf(koto_ctx* ctx, const koto_api* api) {
             }
             nlohmann::json headers = {
                 {"Content-Type", "application/json"},
-                {"User-Agent", "KoteLoader-FreeGPT/1.3.0"}
+                {"User-Agent", "KoteLoader-FreeGPT/1.3.1"}
             };
             if (!key.empty()) {
                 headers["Authorization"] = "Bearer " + key;
@@ -458,14 +459,14 @@ static const koto_setting_field SETTINGS[] = {
     },
     {
         "base_url",
-        "[ru] Свой OpenAI-совместимый URL (пусто = авто YQCloud -> llm7 -> Pollinations) [en] Custom OpenAI-compatible URL (empty = auto)",
+        "[ru] Свой OpenAI-совместимый URL (пусто = авто YQCloud -> llm7 -> Pollinations) [en] Custom OpenAI-compatible URL (empty = auto YQCloud -> llm7 -> Pollinations)",
         KOTO_FIELD_STR,
         "",
         nullptr
     },
     {
         "api_key",
-        "[ru] Опциональный Bearer API-ключ (llm7/openrouter/groq) [en] Optional Bearer API key",
+        "[ru] Опциональный Bearer API-ключ (llm7/openrouter/groq) [en] Optional Bearer API key (llm7/openrouter/groq)",
         KOTO_FIELD_STR,
         "",
         nullptr
@@ -480,8 +481,8 @@ static const koto_setting_field SETTINGS[] = {
 };
 
 static const koto_command COMMANDS[] = {
-    {"gf", cmd_gf, KOTO_LEVEL_TRUSTED, "[ru] Задать вопрос ChatGPT (БЕЗ API, БЕЗ ботов) (by kote) [en] Ask ChatGPT (FREE, no API key, no bots).", "<вопрос>"},
-    {"gfi", cmd_gfi, KOTO_LEVEL_TRUSTED, "[ru] Сгенерировать изображение через Flux AI (by kote) [en] Generate AI image via Flux (FREE).", "<промпт>"}
+    {"gf", cmd_gf, KOTO_LEVEL_TRUSTED, "[ru] Задать вопрос ChatGPT (текст или реплай на фото, без API и ботов) (by kote). [en] Ask ChatGPT (text or reply to a photo, free, no API key or bots) (by kote).", "<question>"},
+    {"gfi", cmd_gfi, KOTO_LEVEL_TRUSTED, "[ru] Сгенерировать изображение через Flux AI (by kote). [en] Generate an AI image via Flux (free) (by kote).", "<prompt>"}
 };
 
 const koto_module MODULE = {

@@ -27,7 +27,7 @@ using Json = nlohmann::json;
 
 namespace {
 
-constexpr const char* VERSION = "5.0.0";
+constexpr const char* VERSION = "5.0.1";
 constexpr const char* KV_KEY  = "fucksnoschat_cfg_v5";
 
 struct ChatLimitCfg {
@@ -477,10 +477,12 @@ static void add_strike(koto_ctx* ctx, const koto_api* api, long long cid, long l
             }
             save_state(ctx, api);
             bool bot = is_user_bot(ctx, api, admin_id);
-            std::string msg = "⚠️ " + std::string(bot ? "🤖 Бот " : "👤 ") + user_label(ctx, api, admin_id)
-                + " лишён прав администратора.\nСтрайков в этом чате: <code>"
+            const bool en = koto_is_lang_en(ctx, api) != 0;
+            std::string msg = "⚠️ " + std::string(bot ? (en ? "🤖 Bot " : "🤖 Бот ") : "👤 ") + user_label(ctx, api, admin_id)
+                + (en ? " has been demoted from admin.\nStrikes in this chat: <code>"
+                      : " лишён прав администратора.\nСтрайков в этом чате: <code>")
                 + std::to_string(count) + "/" + std::to_string(limit) + "</code>";
-            if (!reason.empty()) msg += "\nПричина: " + html_escape(reason);
+            if (!reason.empty()) msg += (en ? "\nReason: " : "\nПричина: ") + html_escape(reason);
             send_alert(ctx, api, cid, msg);
         }
     }
@@ -501,6 +503,8 @@ static void handle_kick(koto_ctx* ctx, const koto_api* api, long long cid, long 
         if (it != g_dedup_kick.end() && (now - it->second) <= 10) return;
         g_dedup_kick[dk] = now;
     }
+
+    const bool en = koto_is_lang_en(ctx, api) != 0;
 
     if (is_user_bot(ctx, api, actor_id)) {
         int burst_window = cfg_int(ctx, api, "bot_burst_window", 30);
@@ -538,11 +542,14 @@ static void handle_kick(koto_ctx* ctx, const koto_api* api, long long cid, long 
             }
             if (demote_admin(ctx, api, cid, actor_id)) {
                 send_alert(ctx, api, cid,
-                    "🚨 Бот " + user_label(ctx, api, actor_id) + " снят с должности.\nПричина: бот-рейд (" +
-                    std::to_string(burst_count) + " банов за " + std::to_string(burst_window) + " сек).");
+                    en ? ("🚨 Bot " + user_label(ctx, api, actor_id) + " has been demoted.\nReason: bot raid (" +
+                          std::to_string(burst_count) + " bans in " + std::to_string(burst_window) + " sec).")
+                       : ("🚨 Бот " + user_label(ctx, api, actor_id) + " снят с должности.\nПричина: бот-рейд (" +
+                          std::to_string(burst_count) + " банов за " + std::to_string(burst_window) + " сек)."));
             }
             if (promoter_id > 0 && promoter_id != me) {
-                add_strike(ctx, api, cid, promoter_id, "бот-рейд через " + user_label(ctx, api, actor_id));
+                add_strike(ctx, api, cid, promoter_id,
+                    (en ? "bot raid via " : "бот-рейд через ") + user_label(ctx, api, actor_id));
             }
         } else if (!has_pending) {
             // Если бота поставил владелец — на одиночный кик без команды не трогаем (нормальная модерация Iris/Rose и т.д.)
@@ -550,21 +557,24 @@ static void handle_kick(koto_ctx* ctx, const koto_api* api, long long cid, long 
             // Сторонний бот кикнул без команды -> снимаем бота + страйк промоутеру
             if (demote_admin(ctx, api, cid, actor_id)) {
                 send_alert(ctx, api, cid,
-                    "🚨 Бот " + user_label(ctx, api, actor_id) + " снят с должности.\nПричина: кик без команды от администратора.");
+                    en ? ("🚨 Bot " + user_label(ctx, api, actor_id) + " has been demoted.\nReason: kick without an admin command.")
+                       : ("🚨 Бот " + user_label(ctx, api, actor_id) + " снят с должности.\nПричина: кик без команды от администратора."));
             }
             if (promoter_id > 0 && promoter_id != me) {
-                add_strike(ctx, api, cid, promoter_id, "бот " + user_label(ctx, api, actor_id) + " кикнул без команды");
+                add_strike(ctx, api, cid, promoter_id,
+                    en ? ("bot " + user_label(ctx, api, actor_id) + " kicked without a command")
+                       : ("бот " + user_label(ctx, api, actor_id) + " кикнул без команды"));
             }
         } else {
             // Одиночный /ban через бота по команде админа -> страйк человеку (если это не владелец)
             if (pend.admin_id > 0 && pend.admin_id != me) {
-                add_strike(ctx, api, cid, pend.admin_id, "бан через бота");
+                add_strike(ctx, api, cid, pend.admin_id, en ? "ban via bot" : "бан через бота");
             }
         }
     } else {
         // Человек-админ кикнул напрямую
         if (!is_chat_admin(ctx, api, cid, actor_id)) return;
-        add_strike(ctx, api, cid, actor_id, "кик/бан участника");
+        add_strike(ctx, api, cid, actor_id, en ? "member kick/ban" : "кик/бан участника");
     }
 }
 
@@ -675,15 +685,17 @@ static long long resolve_user_arg(koto_ctx* ctx, const koto_api* api, const std:
 static void cmd_fucks(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_OWNER)) return;
     load_state(ctx, api);
+    const bool en = koto_is_lang_en(ctx, api) != 0;
     std::string arg = api->cmd_args ? utf8_lower(trim(api->cmd_args(ctx))) : "";
 
-    if (arg == "on") {
+    if (arg == "on" || arg == "вкл") {
         {
             std::lock_guard<std::mutex> lk(g_mu);
             g_st.enabled = true;
         }
         save_state(ctx, api);
-        reply_html(ctx, api, "🔍 <b>Сканирую чаты, где ты владелец...</b>");
+        reply_html(ctx, api, en ? "🔍 <b>Scanning chats where you are the owner...</b>"
+                                : "🔍 <b>Сканирую чаты, где ты владелец...</b>");
         auto chats = refresh_owner_chats(ctx, api, true);
         int lim = 3, dec = 12;
         {
@@ -692,52 +704,60 @@ static void cmd_fucks(koto_ctx* ctx, const koto_api* api) {
             dec = g_st.decay_hours;
         }
         reply_html(ctx, api,
-            "🟢 <b>FuckSnosChat v" + std::string(VERSION) + " включён.</b>\n\n"
-            "• Отслеживается чатов (owner): <code>" + std::to_string(chats.size()) + "</code>\n"
-            "• Глобальный лимит: <code>" + std::to_string(lim) + "</code> страйков | Decay: <code>" + std::to_string(dec) + "ч</code>");
+            en ? ("🟢 <b>FuckSnosChat v" + std::string(VERSION) + " enabled.</b>\n\n"
+                  "• Monitored owner chats: <code>" + std::to_string(chats.size()) + "</code>\n"
+                  "• Global limit: <code>" + std::to_string(lim) + "</code> strikes | Decay: <code>" + std::to_string(dec) + "h</code>")
+               : ("🟢 <b>FuckSnosChat v" + std::string(VERSION) + " включён.</b>\n\n"
+                  "• Отслеживается чатов (владелец): <code>" + std::to_string(chats.size()) + "</code>\n"
+                  "• Глобальный лимит: <code>" + std::to_string(lim) + "</code> страйков | Сброс: <code>" + std::to_string(dec) + "ч</code>"));
         return;
     }
-    if (arg == "off") {
+    if (arg == "off" || arg == "выкл") {
         {
             std::lock_guard<std::mutex> lk(g_mu);
             g_st.enabled = false;
         }
         save_state(ctx, api);
-        reply_html(ctx, api, "🔴 <b>FuckSnosChat выключен.</b>");
+        reply_html(ctx, api, en ? "🔴 <b>FuckSnosChat disabled.</b>" : "🔴 <b>FuckSnosChat выключен.</b>");
         return;
     }
-    reply_html(ctx, api, "❌ Использование:\n<code>.fucks on</code>\n<code>.fucks off</code>");
+    reply_html(ctx, api, en ? "❌ Usage:\n<code>.fucks on</code>\n<code>.fucks off</code>"
+                            : "❌ Использование:\n<code>.fucks on</code>\n<code>.fucks off</code>");
 }
 
 // ── .fuckslimit <count> [chat_id] ─────────────────────────────────────────────
 static void cmd_fuckslimit(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_OWNER)) return;
     load_state(ctx, api);
+    const bool en = koto_is_lang_en(ctx, api) != 0;
     std::string raw = api->cmd_args ? trim(api->cmd_args(ctx)) : "";
     std::istringstream iss(raw);
     std::string a1, a2;
     iss >> a1 >> a2;
     int count = a1.empty() ? 0 : std::atoi(a1.c_str());
     if (count < 1) {
-        reply_html(ctx, api, "❌ Укажи число ≥ 1.\nПримеры:\n<code>.fuckslimit 5</code>\n<code>.fuckslimit 10 -100123456789</code>");
+        reply_html(ctx, api, en ? "❌ Specify a number ≥ 1.\nExamples:\n<code>.fuckslimit 5</code>\n<code>.fuckslimit 10 -100123456789</code>"
+                                : "❌ Укажи число ≥ 1.\nПримеры:\n<code>.fuckslimit 5</code>\n<code>.fuckslimit 10 -100123456789</code>");
         return;
     }
     if (!a2.empty()) {
         long long cid = norm_channel_id(std::strtoll(a2.c_str(), nullptr, 10));
-        if (cid == 0) { reply_html(ctx, api, "❌ Неверный chat_id."); return; }
+        if (cid == 0) { reply_html(ctx, api, en ? "❌ Invalid chat_id." : "❌ Неверный ID чата."); return; }
         {
             std::lock_guard<std::mutex> lk(g_mu);
             g_st.chat_limits[cid].ban_limit = count;
         }
         save_state(ctx, api);
-        reply_html(ctx, api, "✅ Лимит для чата <code>" + std::to_string(cid) + "</code>: <b>" + std::to_string(count) + "</b> страйков.");
+        reply_html(ctx, api, en ? ("✅ Limit for chat <code>" + std::to_string(cid) + "</code>: <b>" + std::to_string(count) + "</b> strikes.")
+                                : ("✅ Лимит для чата <code>" + std::to_string(cid) + "</code>: <b>" + std::to_string(count) + "</b> страйков."));
     } else {
         {
             std::lock_guard<std::mutex> lk(g_mu);
             g_st.ban_limit = count;
         }
         save_state(ctx, api);
-        reply_html(ctx, api, "✅ Глобальный лимит: <b>" + std::to_string(count) + "</b> страйков.");
+        reply_html(ctx, api, en ? ("✅ Global limit: <b>" + std::to_string(count) + "</b> strikes.")
+                                : ("✅ Глобальный лимит: <b>" + std::to_string(count) + "</b> страйков."));
     }
 }
 
@@ -745,31 +765,35 @@ static void cmd_fuckslimit(koto_ctx* ctx, const koto_api* api) {
 static void cmd_fucksdecay(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_OWNER)) return;
     load_state(ctx, api);
+    const bool en = koto_is_lang_en(ctx, api) != 0;
     std::string raw = api->cmd_args ? trim(api->cmd_args(ctx)) : "";
     std::istringstream iss(raw);
     std::string a1, a2;
     iss >> a1 >> a2;
     int hours = a1.empty() ? 0 : std::atoi(a1.c_str());
     if (hours < 1) {
-        reply_html(ctx, api, "❌ Укажи часы ≥ 1.\nПримеры:\n<code>.fucksdecay 12</code>\n<code>.fucksdecay 24 -100123456789</code>");
+        reply_html(ctx, api, en ? "❌ Specify hours ≥ 1.\nExamples:\n<code>.fucksdecay 12</code>\n<code>.fucksdecay 24 -100123456789</code>"
+                                : "❌ Укажи часы ≥ 1.\nПримеры:\n<code>.fucksdecay 12</code>\n<code>.fucksdecay 24 -100123456789</code>");
         return;
     }
     if (!a2.empty()) {
         long long cid = norm_channel_id(std::strtoll(a2.c_str(), nullptr, 10));
-        if (cid == 0) { reply_html(ctx, api, "❌ Неверный chat_id."); return; }
+        if (cid == 0) { reply_html(ctx, api, en ? "❌ Invalid chat_id." : "❌ Неверный ID чата."); return; }
         {
             std::lock_guard<std::mutex> lk(g_mu);
             g_st.chat_limits[cid].decay_hours = hours;
         }
         save_state(ctx, api);
-        reply_html(ctx, api, "✅ Decay для чата <code>" + std::to_string(cid) + "</code>: <b>" + std::to_string(hours) + "ч</b>.");
+        reply_html(ctx, api, en ? ("✅ Strike decay for chat <code>" + std::to_string(cid) + "</code>: <b>" + std::to_string(hours) + "h</b>.")
+                                : ("✅ Сброс страйка для чата <code>" + std::to_string(cid) + "</code>: <b>" + std::to_string(hours) + "ч</b>."));
     } else {
         {
             std::lock_guard<std::mutex> lk(g_mu);
             g_st.decay_hours = hours;
         }
         save_state(ctx, api);
-        reply_html(ctx, api, "✅ Глобальный decay: <b>" + std::to_string(hours) + "ч</b>.");
+        reply_html(ctx, api, en ? ("✅ Global strike decay: <b>" + std::to_string(hours) + "h</b>.")
+                                : ("✅ Глобальный сброс страйка: <b>" + std::to_string(hours) + "ч</b>."));
     }
 }
 
@@ -777,26 +801,30 @@ static void cmd_fucksdecay(koto_ctx* ctx, const koto_api* api) {
 static void cmd_fuckschats(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_OWNER)) return;
     load_state(ctx, api);
-    reply_html(ctx, api, "🔍 Сканирую чаты...");
+    const bool en = koto_is_lang_en(ctx, api) != 0;
+    reply_html(ctx, api, en ? "🔍 Scanning chats..." : "🔍 Сканирую чаты...");
     auto chats = refresh_owner_chats(ctx, api, true);
     if (chats.empty()) {
-        reply_html(ctx, api, "⚠️ Нет чатов, где ты владелец.");
+        reply_html(ctx, api, en ? "⚠️ No chats found where you are the owner." : "⚠️ Нет чатов, где ты владелец.");
         return;
     }
     std::string out;
     {
         std::lock_guard<std::mutex> lk(g_mu);
-        out = "👁 <b>Мониторинг: " + std::to_string(chats.size()) + " чат(ов)</b>\n"
-              "Глобально: лимит <code>" + std::to_string(g_st.ban_limit) +
-              "</code> | decay <code>" + std::to_string(g_st.decay_hours) + "ч</code>\n\n";
+        out = en ? ("👁 <b>Monitoring: " + std::to_string(chats.size()) + " chat(s)</b>\n"
+                    "Global: limit <code>" + std::to_string(g_st.ban_limit) +
+                    "</code> | decay <code>" + std::to_string(g_st.decay_hours) + "h</code>\n\n")
+                 : ("👁 <b>Мониторинг: " + std::to_string(chats.size()) + " чат(ов)</b>\n"
+                    "Глобально: лимит <code>" + std::to_string(g_st.ban_limit) +
+                    "</code> | сброс <code>" + std::to_string(g_st.decay_hours) + "ч</code>\n\n");
         for (const auto& [cid, title] : chats) {
             out += "• " + html_escape(title) + " (<code>" + std::to_string(cid) + "</code>)";
             auto it = g_st.chat_limits.find(cid);
             if (it != g_st.chat_limits.end() && (it->second.ban_limit > 0 || it->second.decay_hours > 0)) {
                 out += " [";
-                if (it->second.ban_limit > 0) out += "лимит: " + std::to_string(it->second.ban_limit);
+                if (it->second.ban_limit > 0) out += (en ? "limit: " : "лимит: ") + std::to_string(it->second.ban_limit);
                 if (it->second.ban_limit > 0 && it->second.decay_hours > 0) out += ", ";
-                if (it->second.decay_hours > 0) out += "decay: " + std::to_string(it->second.decay_hours) + "ч";
+                if (it->second.decay_hours > 0) out += (en ? "decay: " : "сброс: ") + std::to_string(it->second.decay_hours) + (en ? "h" : "ч");
                 out += "]";
             }
             out += "\n";
@@ -809,12 +837,13 @@ static void cmd_fuckschats(koto_ctx* ctx, const koto_api* api) {
 static void cmd_fucksstats(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_OWNER)) return;
     load_state(ctx, api);
+    const bool en = koto_is_lang_en(ctx, api) != 0;
     std::string arg = api->cmd_args ? trim(api->cmd_args(ctx)) : "";
     long long target_uid = 0;
     if (!arg.empty()) {
         target_uid = resolve_user_arg(ctx, api, arg);
         if (target_uid <= 0) {
-            reply_html(ctx, api, "❌ Не найден: <code>" + html_escape(arg) + "</code>");
+            reply_html(ctx, api, (en ? "❌ Not found: <code>" : "❌ Не найден: <code>") + html_escape(arg) + "</code>");
             return;
         }
     }
@@ -828,11 +857,11 @@ static void cmd_fucksstats(koto_ctx* ctx, const koto_api* api) {
     save_state(ctx, api);
 
     if (snap.empty()) {
-        reply_html(ctx, api, "⚠️ История нарушений пуста.");
+        reply_html(ctx, api, en ? "⚠️ Strike history is empty." : "⚠️ История нарушений пуста.");
         return;
     }
 
-    std::string out = "📊 <b>История нарушений (per-chat)</b>\n\n";
+    std::string out = en ? "📊 <b>Strike history (per-chat)</b>\n\n" : "📊 <b>История нарушений (по чатам)</b>\n\n";
     int shown = 0;
     for (const auto& [uid, cmap] : snap) {
         if (target_uid > 0 && uid != target_uid) continue;
@@ -853,12 +882,12 @@ static void cmd_fucksstats(koto_ctx* ctx, const koto_api* api) {
                 std::strftime(tbuf, sizeof(tbuf), "%d.%m %H:%M UTC", &tm_val);
             }
             out += "  • <code>" + std::to_string(cid) + "</code>: <b>" + std::to_string(se.count) + "/" +
-                   std::to_string(lim) + "</b> | сброс: " + std::string(tbuf) + "\n";
+                   std::to_string(lim) + (en ? "</b> | reset: " : "</b> | сброс: ") + std::string(tbuf) + "\n";
         }
         out += "\n";
     }
     if (shown == 0) {
-        reply_html(ctx, api, "⚠️ Нарушений нет для <code>" + html_escape(arg) + "</code>.");
+        reply_html(ctx, api, (en ? "⚠️ No strikes recorded for <code>" : "⚠️ Нарушений нет для <code>") + html_escape(arg) + "</code>.");
         return;
     }
     reply_html(ctx, api, out);
@@ -868,10 +897,11 @@ static void cmd_fucksstats(koto_ctx* ctx, const koto_api* api) {
 static void cmd_fucksreset(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_OWNER)) return;
     load_state(ctx, api);
+    const bool en = koto_is_lang_en(ctx, api) != 0;
     std::string arg = api->cmd_args ? trim(api->cmd_args(ctx)) : "";
     if (!arg.empty()) {
         long long uid = resolve_user_arg(ctx, api, arg);
-        if (uid <= 0) { reply_html(ctx, api, "❌ Не найден: <code>" + html_escape(arg) + "</code>"); return; }
+        if (uid <= 0) { reply_html(ctx, api, (en ? "❌ Not found: <code>" : "❌ Не найден: <code>") + html_escape(arg) + "</code>"); return; }
         bool erased = false;
         {
             std::lock_guard<std::mutex> lk(g_mu);
@@ -879,9 +909,11 @@ static void cmd_fucksreset(koto_ctx* ctx, const koto_api* api) {
         }
         if (erased) {
             save_state(ctx, api);
-            reply_html(ctx, api, "✅ История для <code>" + html_escape(arg) + "</code> очищена.");
+            reply_html(ctx, api, en ? ("✅ Strike history cleared for <code>" + html_escape(arg) + "</code>.")
+                                    : ("✅ История для <code>" + html_escape(arg) + "</code> очищена."));
         } else {
-            reply_html(ctx, api, "⚠️ Записей нет для <code>" + html_escape(arg) + "</code>.");
+            reply_html(ctx, api, en ? ("⚠️ No records found for <code>" + html_escape(arg) + "</code>.")
+                                    : ("⚠️ Записей нет для <code>" + html_escape(arg) + "</code>."));
         }
         return;
     }
@@ -890,35 +922,39 @@ static void cmd_fucksreset(koto_ctx* ctx, const koto_api* api) {
         g_st.history.clear();
     }
     save_state(ctx, api);
-    reply_html(ctx, api, "✅ Вся история нарушений очищена.");
+    reply_html(ctx, api, en ? "✅ All strike history cleared." : "✅ Вся история нарушений очищена.");
 }
 
 // ── .fucksunban @admin [chat_id] (с пагинацией до 1000 событий!) ─────────────
 static void cmd_fucksunban(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_OWNER)) return;
     load_state(ctx, api);
+    const bool en = koto_is_lang_en(ctx, api) != 0;
     std::string raw = api->cmd_args ? trim(api->cmd_args(ctx)) : "";
     std::istringstream iss(raw);
     std::string a1, a2;
     iss >> a1 >> a2;
     if (a1.empty()) {
-        reply_html(ctx, api, "❌ Укажи админа.\nПримеры:\n<code>.fucksunban @username</code>\n<code>.fucksunban 123456 -100987654321</code>");
+        reply_html(ctx, api, en ? "❌ Specify an admin.\nExamples:\n<code>.fucksunban @username</code>\n<code>.fucksunban 123456 -100987654321</code>"
+                                : "❌ Укажи админа.\nПримеры:\n<code>.fucksunban @username</code>\n<code>.fucksunban 123456 -100987654321</code>");
         return;
     }
     long long target_admin = resolve_user_arg(ctx, api, a1);
     if (target_admin <= 0) {
-        reply_html(ctx, api, "❌ Не найден: <code>" + html_escape(a1) + "</code>");
+        reply_html(ctx, api, (en ? "❌ Not found: <code>" : "❌ Не найден: <code>") + html_escape(a1) + "</code>");
         return;
     }
     long long cid = 0;
     if (!a2.empty()) cid = norm_channel_id(std::strtoll(a2.c_str(), nullptr, 10));
     else cid = api->chat_id ? norm_channel_id(api->chat_id(ctx)) : 0;
     if (cid > -1000000000000LL) {
-        reply_html(ctx, api, "❌ Укажи ID супергруппы (<code>-100...</code>) или вызови команду в супергруппе.");
+        reply_html(ctx, api, en ? "❌ Specify a supergroup ID (<code>-100...</code>) or run the command inside a supergroup."
+                                : "❌ Укажи ID супергруппы (<code>-100...</code>) или вызови команду в супергруппе.");
         return;
     }
 
-    reply_html(ctx, api, "🔍 Ищу всех, кого забанил этот администратор (до 1000 событий лога)...");
+    reply_html(ctx, api, en ? "🔍 Searching for everyone banned by this admin (up to 1000 log events)..."
+                            : "🔍 Ищу всех, кого забанил этот администратор (до 1000 событий лога)...");
 
     std::set<long long> banned_uids;
     long long max_id = 0;
@@ -959,11 +995,13 @@ static void cmd_fucksunban(koto_ctx* ctx, const koto_api* api) {
     }
 
     if (banned_uids.empty()) {
-        reply_html(ctx, api, "⚠️ В логах не найдено банов от этого администратора.");
+        reply_html(ctx, api, en ? "⚠️ No bans by this admin were found in the admin log."
+                                : "⚠️ В логах не найдено банов от этого администратора.");
         return;
     }
 
-    reply_html(ctx, api, "🔓 Снимаю бан с <b>" + std::to_string(banned_uids.size()) + "</b> пользователей...");
+    reply_html(ctx, api, en ? ("🔓 Unbanning <b>" + std::to_string(banned_uids.size()) + "</b> users...")
+                            : ("🔓 Снимаю бан с <b>" + std::to_string(banned_uids.size()) + "</b> пользователей..."));
 
     int unbanned = 0, failed = 0;
     for (long long uid : banned_uids) {
@@ -977,21 +1015,22 @@ static void cmd_fucksunban(koto_ctx* ctx, const koto_api* api) {
         std::this_thread::sleep_for(std::chrono::milliseconds(350));
     }
 
-    std::string out = "✅ Разбанено: <b>" + std::to_string(unbanned) + "/" + std::to_string(banned_uids.size()) +
-                      "</b> от " + user_label(ctx, api, target_admin);
-    if (failed > 0) out += "\n⚠️ Не удалось: <code>" + std::to_string(failed) + "</code>";
-    out += "\n\nℹ️ <i>Пользователи разбанены, для возврата в чат нужно приглашение.</i>";
+    std::string out = (en ? "✅ Unbanned: <b>" : "✅ Разбанено: <b>") + std::to_string(unbanned) + "/" + std::to_string(banned_uids.size()) +
+                      (en ? "</b> banned by " : "</b> от ") + user_label(ctx, api, target_admin);
+    if (failed > 0) out += (en ? "\n⚠️ Failed: <code>" : "\n⚠️ Не удалось: <code>") + std::to_string(failed) + "</code>";
+    out += en ? "\n\nℹ️ <i>Users have been unbanned; an invite is needed for them to rejoin the chat.</i>"
+              : "\n\nℹ️ <i>Пользователи разбанены, для возврата в чат нужно приглашение.</i>";
     reply_html(ctx, api, out);
 }
 
 static const koto_command COMMANDS[] = {
-    {"fucks",      cmd_fucks,      KOTO_LEVEL_OWNER, "[ru] Включить/выключить защиту чатов от сноса [en] Toggle anti-nuke protection", "<on|off>"},
-    {"fuckslimit", cmd_fuckslimit, KOTO_LEVEL_OWNER, "[ru] Лимит страйков до снятия админа (глобально или для chat_id) [en] Strike limit", "<count> [chat_id]"},
-    {"fucksdecay", cmd_fucksdecay, KOTO_LEVEL_OWNER, "[ru] Время сброса -1 страйка в часах (глобально или для chat_id) [en] Strike decay hours", "<hours> [chat_id]"},
-    {"fuckschats", cmd_fuckschats, KOTO_LEVEL_OWNER, "[ru] Список отслеживаемых чатов владельца с лимитами [en] Monitored owner chats", nullptr},
-    {"fucksstats", cmd_fucksstats, KOTO_LEVEL_OWNER, "[ru] История страйков per-chat [en] Strike history per-chat", "[@user|id]"},
+    {"fucks",      cmd_fucks,      KOTO_LEVEL_OWNER, "[ru] Включить/выключить защиту чатов от сноса [en] Toggle anti-nuke chat protection", "<on|off>"},
+    {"fuckslimit", cmd_fuckslimit, KOTO_LEVEL_OWNER, "[ru] Лимит страйков до снятия админа (глобально или для ID чата) [en] Strike limit before demoting an admin (global or per chat_id)", "<count> [chat_id]"},
+    {"fucksdecay", cmd_fucksdecay, KOTO_LEVEL_OWNER, "[ru] Время сброса -1 страйка в часах (глобально или для ID чата) [en] Strike decay time in hours (global or per chat_id)", "<hours> [chat_id]"},
+    {"fuckschats", cmd_fuckschats, KOTO_LEVEL_OWNER, "[ru] Список отслеживаемых чатов владельца с лимитами [en] List monitored owner chats and limits", nullptr},
+    {"fucksstats", cmd_fucksstats, KOTO_LEVEL_OWNER, "[ru] История страйков по чатам [en] Per-chat strike history", "[@user|id]"},
     {"fucksreset", cmd_fucksreset, KOTO_LEVEL_OWNER, "[ru] Сбросить историю страйков [en] Reset strike history", "[@user|id]"},
-    {"fucksunban", cmd_fucksunban, KOTO_LEVEL_OWNER, "[ru] Разбанить всех, кого забанил указанный админ (до 1000 событий) [en] Unban all users banned by admin", "@admin [chat_id]"},
+    {"fucksunban", cmd_fucksunban, KOTO_LEVEL_OWNER, "[ru] Разбанить всех, кого забанил указанный админ (до 1000 событий) [en] Unban all users banned by an admin (up to 1000 log events)", "@admin [chat_id]"},
 };
 
 static const koto_setting_field SETTINGS[] = {
@@ -1003,7 +1042,7 @@ static const koto_setting_field SETTINGS[] = {
 const koto_module MODULE = {
     KOTO_MODULE_ABI,
     "fucksnoschat",
-    "[ru] Защита чатов от сноса (массовых банов/киков и бот-рейдов) с per-chat лимитами и .fucksunban. [en] Anti-nuke chat protection.",
+    "[ru] Защита чатов от сноса (массовых банов/киков и бот-рейдов) с индивидуальными лимитами для чатов и .fucksunban. [en] Anti-nuke chat protection against mass bans/kicks and bot raids, with per-chat limits and .fucksunban.",
     VERSION,
     121,
     0,

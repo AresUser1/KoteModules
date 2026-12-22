@@ -123,13 +123,105 @@ static std::pair<std::string, std::string> wmo_code_info(int code, bool en) {
         case 71: return {"❄️", en ? "Light snow" : "Небольшой снег"};
         case 73: return {"❄️", en ? "Moderate snow" : "Умеренный снег"};
         case 75: return {"❄️", en ? "Heavy snow" : "Сильный снегопад"};
-        case 77: return {"🌨️", en ? "Snow grains" : "Снежные зерна"};
+        case 77: return {"🌨️", en ? "Snow grains" : "Снежные зёрна"};
         case 80: case 81: case 82: return {"🌧️", en ? "Rain showers" : "Ливень"};
         case 85: case 86: return {"🌨️", en ? "Snow showers" : "Снегопад"};
         case 95: return {"🌩️", en ? "Thunderstorm" : "Гроза"};
         case 96: case 99: return {"⛈️", en ? "Thunderstorm with hail" : "Гроза с градом"};
         default: return {"🌦️", en ? "Partly cloudy" : "Переменная облачность"};
     }
+}
+
+static std::string wwo_code_desc(int code, bool en) {
+    switch (code) {
+        case 113: return en ? "Clear" : "Ясно";
+        case 116: return en ? "Partly cloudy" : "Переменная облачность";
+        case 119: return en ? "Cloudy" : "Облачно";
+        case 122: return en ? "Overcast" : "Пасмурно";
+        case 143: return en ? "Mist" : "Дымка";
+        case 176: return en ? "Patchy rain nearby" : "Местами дождь";
+        case 179: return en ? "Patchy snow nearby" : "Местами снег";
+        case 182: return en ? "Patchy sleet nearby" : "Местами мокрый снег";
+        case 185: return en ? "Patchy freezing drizzle" : "Местами ледяная морось";
+        case 200: return en ? "Thundery outbreaks" : "Местами гроза";
+        case 227: return en ? "Blowing snow" : "Позёмка";
+        case 230: return en ? "Blizzard" : "Метель";
+        case 248: return en ? "Fog" : "Туман";
+        case 260: return en ? "Freezing fog" : "Ледяной туман";
+        case 263: return en ? "Patchy light drizzle" : "Местами слабая морось";
+        case 266: return en ? "Light drizzle" : "Слабая морось";
+        case 281: return en ? "Freezing drizzle" : "Ледяная морось";
+        case 284: return en ? "Heavy freezing drizzle" : "Сильная ледяная морось";
+        case 293: return en ? "Patchy light rain" : "Местами небольшой дождь";
+        case 296: return en ? "Light rain" : "Небольшой дождь";
+        case 299: return en ? "Moderate rain at times" : "Временами умеренный дождь";
+        case 302: return en ? "Moderate rain" : "Умеренный дождь";
+        case 305: return en ? "Heavy rain at times" : "Временами сильный дождь";
+        case 308: return en ? "Heavy rain" : "Сильный дождь";
+        case 311: return en ? "Light freezing rain" : "Небольшой ледяной дождь";
+        case 314: return en ? "Moderate or heavy freezing rain" : "Сильный ледяной дождь";
+        case 317: return en ? "Light sleet" : "Небольшой мокрый снег";
+        case 320: return en ? "Moderate or heavy sleet" : "Мокрый снег";
+        case 323: return en ? "Patchy light snow" : "Местами небольшой снег";
+        case 326: return en ? "Light snow" : "Небольшой снег";
+        case 329: return en ? "Patchy moderate snow" : "Местами умеренный снег";
+        case 332: return en ? "Moderate snow" : "Умеренный снег";
+        case 335: return en ? "Patchy heavy snow" : "Местами сильный снег";
+        case 338: return en ? "Heavy snow" : "Сильный снегопад";
+        case 350: return en ? "Ice pellets" : "Ледяная крупа";
+        case 353: return en ? "Light rain shower" : "Небольшой ливень";
+        case 356: return en ? "Moderate or heavy rain shower" : "Ливень";
+        case 359: return en ? "Torrential rain shower" : "Сильный ливень";
+        case 362: return en ? "Light sleet showers" : "Небольшой мокрый снег";
+        case 365: return en ? "Moderate or heavy sleet showers" : "Сильный мокрый снег";
+        case 368: return en ? "Light snow showers" : "Небольшой снегопад";
+        case 371: return en ? "Moderate or heavy snow showers" : "Сильный снегопад";
+        case 374: return en ? "Light showers of ice pellets" : "Небольшой град";
+        case 377: return en ? "Moderate or heavy showers of ice pellets" : "Град";
+        case 386: return en ? "Patchy light rain with thunder" : "Небольшой дождь с грозой";
+        case 389: return en ? "Moderate or heavy rain with thunder" : "Дождь с грозой";
+        case 392: return en ? "Patchy light snow with thunder" : "Небольшой снег с грозой";
+        case 395: return en ? "Moderate or heavy snow with thunder" : "Снег с грозой";
+        default:  return en ? "Partly cloudy" : "Переменная облачность";
+    }
+}
+
+static bool has_non_ascii(const std::string& s) {
+    for (unsigned char c : s) {
+        if (c >= 0x80) return true;
+    }
+    return false;
+}
+
+static std::string extract_wttr_desc(const nlohmann::json& obj, int code, bool en) {
+    if (!en) {
+        if (obj.contains("lang_ru") && !obj["lang_ru"].empty()) {
+            std::string ru = obj["lang_ru"][0].value("value", "");
+            if (!ru.empty() && has_non_ascii(ru)) return ru;
+        }
+        return wwo_code_desc(code, false);
+    }
+    if (obj.contains("weatherDesc") && !obj["weatherDesc"].empty()) {
+        std::string d = obj["weatherDesc"][0].value("value", "");
+        if (!d.empty()) return d;
+    }
+    return wwo_code_desc(code, true);
+}
+
+static std::string localize_wind_dir(const std::string& dir, bool en) {
+    if (en || dir.empty()) return dir;
+    std::string out;
+    out.reserve(dir.size() * 2);
+    for (char c : dir) {
+        switch (std::toupper(static_cast<unsigned char>(c))) {
+            case 'N': out += "С"; break;
+            case 'S': out += "Ю"; break;
+            case 'E': out += "В"; break;
+            case 'W': out += "З"; break;
+            default: out.push_back(c); break;
+        }
+    }
+    return out;
 }
 
 static std::string format_date_label(int day_idx, const std::string& date_iso, bool en) {
@@ -478,35 +570,25 @@ static void show_detailed_forecast(koto_ctx* ctx, const koto_api* api, const nlo
             if (day.contains("hourly") && !day["hourly"].empty()) {
                 const auto& hourly = day["hourly"];
                 const auto& noon = (hourly.size() > 4) ? hourly[4] : hourly[0];
-                std::string noon_desc = en ? "Clear" : "Ясно";
-                if (!en && noon.contains("lang_ru") && !noon["lang_ru"].empty()) {
-                    noon_desc = noon["lang_ru"][0].value("value", "Ясно");
-                } else if (noon.contains("weatherDesc") && !noon["weatherDesc"].empty()) {
-                    noon_desc = noon["weatherDesc"][0].value("value", en ? "Clear" : "Ясно");
-                }
                 int noon_code = 113;
                 if (noon.contains("weatherCode")) {
                     if (noon["weatherCode"].is_number()) noon_code = noon["weatherCode"].get<int>();
                     else if (noon["weatherCode"].is_string()) noon_code = std::atoi(noon["weatherCode"].get<std::string>().c_str());
                 }
+                std::string noon_desc = extract_wttr_desc(noon, noon_code, en);
                 std::string noon_emoji = get_condition_emoji(noon_code);
                 std::string noon_rain = noon.value("chanceofrain", "0");
 
                 const auto& night = hourly[0];
-                std::string night_desc = en ? "Clear" : "Ясно";
-                if (!en && night.contains("lang_ru") && !night["lang_ru"].empty()) {
-                    night_desc = night["lang_ru"][0].value("value", "Ясно");
-                } else if (night.contains("weatherDesc") && !night["weatherDesc"].empty()) {
-                    night_desc = night["weatherDesc"][0].value("value", en ? "Clear" : "Ясно");
-                }
                 int night_code = 113;
                 if (night.contains("weatherCode")) {
                     if (night["weatherCode"].is_number()) night_code = night["weatherCode"].get<int>();
                     else if (night["weatherCode"].is_string()) night_code = std::atoi(night["weatherCode"].get<std::string>().c_str());
                 }
+                std::string night_desc = extract_wttr_desc(night, night_code, en);
                 std::string night_emoji = get_condition_emoji(night_code);
                 std::string wind_speed = noon.value("windspeedKmph", "0");
-                std::string wind_dir = noon.value("winddir16Point", "");
+                std::string wind_dir = localize_wind_dir(noon.value("winddir16Point", ""), en);
                 std::string humidity = noon.value("humidity", "0");
 
                 api->c_text(ctx, "  ");
@@ -522,7 +604,8 @@ static void show_detailed_forecast(koto_ctx* ctx, const koto_api* api, const nlo
                 api->c_emoji(ctx, "🌙", EMO_MOON);
                 api->c_fmt(ctx, en ? " Night: " : " Ночью: ", KOTO_ENT_BOLD);
                 api->c_fmt(ctx, (min_c + " (" + night_desc + ")").c_str(), KOTO_ENT_CODE);
-                api->c_text(ctx, (" · 💨 " + wind_speed + (en ? " km/h (" : " км/ч (") + wind_dir + ") · 💧 " + humidity + "%\n\n").c_str());
+                std::string wdir_part = wind_dir.empty() ? "" : (" (" + wind_dir + ")");
+                api->c_text(ctx, (" · 💨 " + wind_speed + (en ? " km/h" : " км/ч") + wdir_part + " · 💧 " + humidity + "%\n\n").c_str());
             } else {
                 api->c_text(ctx, "  ");
                 api->c_fmt(ctx, (min_c + " ... " + max_c + "\n\n").c_str(), KOTO_ENT_CODE);
@@ -547,7 +630,7 @@ struct WeatherQuery {
     int want_days = 3;
 };
 
-static WeatherQuery parse_weather_query(koto_ctx* ctx, const koto_api* api, const std::string& raw_args) {
+static WeatherQuery parse_weather_query(koto_ctx* ctx, const koto_api* api, const std::string& raw_args, bool en) {
     WeatherQuery q;
     std::string trimmed = koto_utils::trim(raw_args);
 
@@ -571,7 +654,8 @@ static WeatherQuery parse_weather_query(koto_ctx* ctx, const koto_api* api, cons
 
     // Распознаём намерения пользователя
     if (low_full.find(" 7") != std::string::npos || low_full.find("7 дней") != std::string::npos ||
-        low_full.find("7дней") != std::string::npos || low_full.find("недел") != std::string::npos ||
+        low_full.find("7дней") != std::string::npos || low_full.find("7 days") != std::string::npos ||
+        low_full.find("7days") != std::string::npos || low_full.find("недел") != std::string::npos ||
         low_full.find("week") != std::string::npos) {
         q.want_days = 7;
         q.want_forecast = true;
@@ -579,7 +663,8 @@ static WeatherQuery parse_weather_query(koto_ctx* ctx, const koto_api* api, cons
                low_full.find("+1") != std::string::npos) {
         q.want_tomorrow = true;
     } else if (low_full.find("прогноз") != std::string::npos || low_full.find("forecast") != std::string::npos ||
-               low_full.find(" 3") != std::string::npos || low_full.find("3 дня") != std::string::npos) {
+               low_full.find(" 3") != std::string::npos || low_full.find("3 дня") != std::string::npos ||
+               low_full.find("3 days") != std::string::npos || low_full.find("3days") != std::string::npos) {
         q.want_forecast = true;
     }
 
@@ -591,9 +676,9 @@ static WeatherQuery parse_weather_query(koto_ctx* ctx, const koto_api* api, cons
     static const std::unordered_set<std::string> stop_words = {
         "погода", "погоду", "погоде", "прогноз", "прогноза", "weather", "forecast",
         "завтра", "tomorrow", "+1",
-        "7", "7дней", "неделя", "недели", "неделю", "week",
-        "3", "3дня",
-        "на", "в", "во", "для", "по"
+        "7", "7дней", "7days", "неделя", "недели", "неделю", "week",
+        "3", "3дня", "3days", "дней", "дня", "days", "day",
+        "на", "в", "во", "для", "по", "for", "in"
     };
 
     while (iss >> token) {
@@ -618,7 +703,7 @@ static WeatherQuery parse_weather_query(koto_ctx* ctx, const koto_api* api, cons
         if (api->db_get && api->db_get(ctx, "default_city", def_city, sizeof(def_city)) > 0 && def_city[0] != '\0') {
             loc = def_city;
         } else if (q.want_tomorrow || q.want_forecast) {
-            loc = "Москва";
+            loc = en ? "London" : "Москва";
         }
     }
 
@@ -635,7 +720,7 @@ static void cmd_weather(koto_ctx* ctx, const koto_api* api) {
     const char* raw = api->cmd_args(ctx);
     std::string args = raw ? raw : "";
 
-    WeatherQuery q = parse_weather_query(ctx, api, args);
+    WeatherQuery q = parse_weather_query(ctx, api, args, en);
 
     if (q.is_set_command) {
         if (q.set_location.empty()) {
@@ -723,24 +808,18 @@ static void cmd_weather(koto_ctx* ctx, const koto_api* api) {
         std::string area_name = nearest["areaName"][0].value("value", q.location);
         std::string country = nearest["country"][0].value("value", "");
 
-        std::string desc_text = en ? "Clear" : "Ясно";
-        if (!en && current.contains("lang_ru") && !current["lang_ru"].empty()) {
-            desc_text = current["lang_ru"][0].value("value", "Ясно");
-        } else if (current.contains("weatherDesc") && !current["weatherDesc"].empty()) {
-            desc_text = current["weatherDesc"][0].value("value", en ? "Clear" : "Ясно");
-        }
-
         int weather_code = 113;
         if (current.contains("weatherCode")) {
             if (current["weatherCode"].is_number()) weather_code = current["weatherCode"].get<int>();
             else if (current["weatherCode"].is_string()) weather_code = std::atoi(current["weatherCode"].get<std::string>().c_str());
         }
+        std::string desc_text = extract_wttr_desc(current, weather_code, en);
 
         std::string cond_emoji = get_condition_emoji(weather_code);
         std::string temp_c = format_temp(current.value("temp_C", "0"));
         std::string feels_c = format_temp(current.value("FeelsLikeC", "0"));
         std::string wind_kmph = current.value("windspeedKmph", "0");
-        std::string wind_dir = current.value("winddir16Point", "");
+        std::string wind_dir = localize_wind_dir(current.value("winddir16Point", ""), en);
         std::string humidity = current.value("humidity", "0");
 
         api->c_reset(ctx);
@@ -794,15 +873,11 @@ static void cmd_weather(koto_ctx* ctx, const koto_api* api) {
 
                 if (wd.contains("hourly") && !wd["hourly"].empty()) {
                     const auto& h_mid = (wd["hourly"].size() > 4) ? wd["hourly"][4] : wd["hourly"][0];
-                    if (!en && h_mid.contains("lang_ru") && !h_mid["lang_ru"].empty()) {
-                        d_desc = h_mid["lang_ru"][0].value("value", "Ясно");
-                    } else if (h_mid.contains("weatherDesc") && !h_mid["weatherDesc"].empty()) {
-                        d_desc = h_mid["weatherDesc"][0].value("value", en ? "Clear" : "Ясно");
-                    }
                     if (h_mid.contains("weatherCode")) {
                         if (h_mid["weatherCode"].is_number()) d_code = h_mid["weatherCode"].get<int>();
                         else if (h_mid["weatherCode"].is_string()) d_code = std::atoi(h_mid["weatherCode"].get<std::string>().c_str());
                     }
+                    d_desc = extract_wttr_desc(h_mid, d_code, en);
                     d_rain = h_mid.value("chanceofrain", "0");
                 }
 
@@ -846,7 +921,7 @@ static void cmd_forecast(koto_ctx* ctx, const koto_api* api) {
     const char* raw = api->cmd_args(ctx);
     std::string args = raw ? raw : "";
 
-    WeatherQuery q = parse_weather_query(ctx, api, args);
+    WeatherQuery q = parse_weather_query(ctx, api, args, en);
 
     if (q.location.empty()) {
         char pbuf[32] = ".";
@@ -929,7 +1004,7 @@ const koto_module MODULE = {
     KOTO_MODULE_ABI,
     "weather",
     "[ru] Текущая погода и прогноз наперёд через wttr.in и Open-Meteo (C++ ABI 3). [en] Current weather and forecast via wttr.in and Open-Meteo (C++ ABI 3).",
-    "1.2.0",
+    "1.2.1",
     26,
     0,
     COMMANDS,
@@ -942,6 +1017,6 @@ const koto_module MODULE = {
 
 } // namespace
 
-extern "C" const koto_module* koto_module_register(void) {
+extern "C" __attribute__((visibility("default"))) const koto_module* koto_module_register(void) {
     return &MODULE;
 }

@@ -23,6 +23,8 @@ using Json = nlohmann::json;
 namespace {
 
 constexpr const char* KV_CUSTOM = "cmp_custom_list_v1";
+constexpr const char* DEFAULT_FINAL_RU = "И САМАЯ ЛУЧШАЯ НА СВЕТЕ ❤️";
+constexpr const char* DEFAULT_FINAL_EN = "AND THE VERY BEST IN THE WORLD ❤️";
 
 static const std::vector<std::string> DEFAULT_COMPLIMENTS = {
     "🌺 красивая", "🪴 заботливая", "👐 добрая", "🎓 умная",
@@ -33,6 +35,20 @@ static const std::vector<std::string> DEFAULT_COMPLIMENTS = {
     "💘 шикарная", "⭐ незабываемая", "😎 неповторимая", "🧸 очаровательная",
     "🥺 милая", "🍬 привлекательная"
 };
+
+static const std::vector<std::string> DEFAULT_COMPLIMENTS_EN = {
+    "🌺 beautiful", "🪴 caring", "👐 kind", "🎓 smart",
+    "💫 touching", "✨ amazing", "🌹 lovely", "☁️ dreamy",
+    "🫂 understanding", "🗣 friendly", "🤍 sincere", "🌸 flawless",
+    "😊 affectionate", "😻 cute", "🦄 magical", "🎨 creative",
+    "☀️ cheerful", "🔥 stunning", "⚡ radiant", "🕊 angelic",
+    "💘 gorgeous", "⭐ unforgettable", "😎 one of a kind", "🧸 charming",
+    "🥺 sweet", "🍬 attractive"
+};
+
+static const std::vector<std::string>& default_compliments(bool en) {
+    return en ? DEFAULT_COMPLIMENTS_EN : DEFAULT_COMPLIMENTS;
+}
 
 static std::mutex g_anim_mu;
 static std::unordered_map<std::string, bool> g_running;
@@ -143,16 +159,16 @@ static void cmd_ilike(koto_ctx* ctx, const koto_api* api) {
 
     api->c_reset(ctx);
     if (is_all) {
-        api->c_fmt(ctx, "Я должен кое-что сказать...", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "I have something to say..." : "Я должен кое-что сказать...", KOTO_ENT_BOLD);
     } else {
         std::string url = "tg://user?id=" + std::to_string(target_uid);
         api->c_url(ctx, target_name.c_str(), url.c_str());
-        api->c_text(ctx, ", я должен кое-что сказать...");
+        api->c_text(ctx, en ? ", I have something to say..." : ", я должен кое-что сказать...");
     }
 
     std::string cb = "cmp:open:" + std::to_string(is_all ? 0LL : target_uid) + ":" + std::to_string(sender_uid);
     if (api->c_button) {
-        api->c_button(ctx, "💌 Открыть", cb.c_str(), 1);
+        api->c_button(ctx, en ? "💌 Open" : "💌 Открыть", cb.c_str(), 1);
     }
     send_self(ctx, api);
 }
@@ -161,7 +177,7 @@ static void render_cmp_panel(koto_ctx* ctx, const koto_api* api) {
     bool en = koto_is_lang_en(ctx, api) != 0;
     auto custom = load_custom_list(ctx, api);
     bool is_custom = !custom.empty();
-    size_t count = is_custom ? custom.size() : DEFAULT_COMPLIMENTS.size();
+    size_t count = is_custom ? custom.size() : default_compliments(en).size();
     std::string mode = get_cfg_str(ctx, api, "mode", "append");
     std::string delay = get_cfg_str(ctx, api, "delay", "1.2");
 
@@ -173,7 +189,7 @@ static void render_cmp_panel(koto_ctx* ctx, const koto_api* api) {
     api->c_text(ctx, en ? "• Mode: " : "• Режим: ");
     api->c_fmt(ctx, mode.c_str(), KOTO_ENT_CODE);
     api->c_text(ctx, en ? " | Delay: " : " | Задержка: ");
-    api->c_fmt(ctx, (delay + "s\n\n").c_str(), KOTO_ENT_CODE);
+    api->c_fmt(ctx, (delay + (en ? "s\n\n" : "с\n\n")).c_str(), KOTO_ENT_CODE);
     api->c_text(ctx, en
         ? "Commands:\n• .cmp set — reply to text or .txt\n• .cmp add <text> — add line(s)\n• .cmp del <num> — delete line\n• .cmp list — show numbered list\n• .cmp export — export to .txt\n• .cmp reset — restore default"
         : "Команды:\n• .cmp set — реплай на текст или .txt\n• .cmp add <текст> — добавить строки\n• .cmp del <номер> — удалить строку\n• .cmp list — показать список\n• .cmp export — экспорт в .txt\n• .cmp reset — вернуть стандартный");
@@ -270,14 +286,14 @@ static void cmd_cmp(koto_ctx* ctx, const koto_api* api) {
         if (api->db_del) api->db_del(ctx, KV_CUSTOM);
         api->c_reset(ctx);
         api->c_fmt(ctx, ((en ? "♻️ Restored default list (" : "♻️ Возвращён стандартный список (") +
-                         std::to_string(DEFAULT_COMPLIMENTS.size()) + (en ? " lines)." : " строк).")).c_str(), KOTO_ENT_BOLD);
+                         std::to_string(default_compliments(en).size()) + (en ? " lines)." : " строк).")).c_str(), KOTO_ENT_BOLD);
         send_self(ctx, api);
         return;
     }
 
     if (sub == "list") {
         auto custom = load_custom_list(ctx, api);
-        const auto& active = custom.empty() ? DEFAULT_COMPLIMENTS : custom;
+        const auto& active = custom.empty() ? default_compliments(en) : custom;
         api->c_reset(ctx);
         api->c_fmt(ctx, ((en ? "📋 Compliments (" : "📋 Комплименты (") +
                          std::string(custom.empty() ? (en ? "default" : "стандартный") : (en ? "custom" : "свой")) +
@@ -295,7 +311,7 @@ static void cmd_cmp(koto_ctx* ctx, const koto_api* api) {
 
     if (sub == "export") {
         auto custom = load_custom_list(ctx, api);
-        const auto& active = custom.empty() ? DEFAULT_COMPLIMENTS : custom;
+        const auto& active = custom.empty() ? default_compliments(en) : custom;
         std::string content;
         for (const auto& l : active) content += l + "\n";
         long long cid = api->chat_id ? api->chat_id(ctx) : 0;
@@ -340,18 +356,18 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
         }
         if (parts[2] == "reset") {
             if (api->db_del) api->db_del(ctx, KV_CUSTOM);
-            if (api->cb_answer) api->cb_answer(ctx, "♻️ Reset", 0);
+            if (api->cb_answer) api->cb_answer(ctx, en ? "♻️ Reset" : "♻️ Сброшено", 0);
             render_cmp_panel(ctx, api);
             if (api->c_edit) api->c_edit(ctx, 0);
             return;
         }
         if (parts[2] == "export") {
             auto custom = load_custom_list(ctx, api);
-            const auto& active = custom.empty() ? DEFAULT_COMPLIMENTS : custom;
+            const auto& active = custom.empty() ? default_compliments(en) : custom;
             std::string content;
             for (const auto& l : active) content += l + "\n";
             long long cid = api->chat_id ? api->chat_id(ctx) : 0;
-            if (api->cb_answer) api->cb_answer(ctx, "📄 Exported", 0);
+            if (api->cb_answer) api->cb_answer(ctx, en ? "📄 Exported" : "📄 Экспортировано", 0);
             if (api->c_send_bytes && cid != 0) {
                 api->c_reset(ctx);
                 api->c_text(ctx, "📄 compliments.txt");
@@ -408,14 +424,17 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
     if (api->cb_answer) api->cb_answer(ctx, "💌", 0);
 
     auto custom = load_custom_list(ctx, api);
-    std::vector<std::string> items = custom.empty() ? DEFAULT_COMPLIMENTS : custom;
+    std::vector<std::string> items = custom.empty() ? default_compliments(en) : custom;
     std::string mode = to_lower_s(get_cfg_str(ctx, api, "mode", "append"));
     double delay_s = std::clamp(std::atof(get_cfg_str(ctx, api, "delay", "1.2").c_str()), 0.5, 4.0);
     int delay_ms = (int)(delay_s * 1000.0);
     bool do_shuffle = get_cfg_str(ctx, api, "shuffle", "0") == "1";
     int max_items = std::atoi(get_cfg_str(ctx, api, "max_items", "0").c_str());
     bool allow_skip = get_cfg_str(ctx, api, "allow_skip", "1") != "0";
-    std::string final_line = get_cfg_str(ctx, api, "final_line", "И САМАЯ ЛУЧШАЯ НА СВЕТЕ ❤️");
+    std::string final_line = get_cfg_str(ctx, api, "final_line", "");
+    if (final_line.empty() || (en && final_line == DEFAULT_FINAL_RU)) {
+        final_line = en ? DEFAULT_FINAL_EN : DEFAULT_FINAL_RU;
+    }
 
     if (do_shuffle) {
         std::mt19937 rng((unsigned)std::chrono::steady_clock::now().time_since_epoch().count());
@@ -427,9 +446,12 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
 
     bool is_all = (target_uid == 0);
     const char* intro[3] = {
-        is_all ? "Каждая девушка в этом чате..." : "Ты...",
-        is_all ? "Каждая девушка в этом чате прекрасна..." : "Ты... прекрасная...",
-        is_all ? "Каждая девушка в этом чате прекрасна, а ещё каждая из них:" : "Ты... прекрасная, а ещё..."
+        en ? (is_all ? "Every girl in this chat..." : "You...")
+           : (is_all ? "Каждая девушка в этом чате..." : "Ты..."),
+        en ? (is_all ? "Every girl in this chat is wonderful..." : "You... are wonderful...")
+           : (is_all ? "Каждая девушка в этом чате прекрасна..." : "Ты... прекрасная..."),
+        en ? (is_all ? "Every girl in this chat is wonderful, and also each of them is:" : "You... are wonderful, and also...")
+           : (is_all ? "Каждая девушка в этом чате прекрасна, а ещё каждая из них:" : "Ты... прекрасная, а ещё...")
     };
     const std::string header = intro[2];
     std::string skip_cb = "cmp:skip:" + std::to_string(target_uid) + ":" + std::to_string(sender_uid);
@@ -483,11 +505,11 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
 
 static const koto_setting_field SETTINGS[] = {
     {"mode", "[ru] Режим анимации (append / replace) [en] Animation mode (append / replace)", KOTO_FIELD_STR, "append", nullptr},
-    {"delay", "[ru] Задержка между кадрами в сек (0.5–4.0) [en] Delay between frames in sec", KOTO_FIELD_STR, "1.2", nullptr},
+    {"delay", "[ru] Задержка между кадрами в сек (0.5–4.0) [en] Delay between frames in sec (0.5–4.0)", KOTO_FIELD_STR, "1.2", nullptr},
     {"shuffle", "[ru] Перемешивать список (0/1) [en] Shuffle list (0/1)", KOTO_FIELD_STR, "0", nullptr},
     {"max_items", "[ru] Макс. строк за анимацию (0 = все) [en] Max lines (0 = all)", KOTO_FIELD_INT, "0", nullptr},
     {"allow_skip", "[ru] Кнопка пропуска ⏩ (0/1) [en] Show skip button (0/1)", KOTO_FIELD_STR, "1", nullptr},
-    {"final_line", "[ru] Финальная строка [en] Final line", KOTO_FIELD_STR, "И САМАЯ ЛУЧШАЯ НА СВЕТЕ ❤️", nullptr},
+    {"final_line", "[ru] Финальная строка (пусто = стандартная) [en] Final line (empty = default)", KOTO_FIELD_STR, "", nullptr},
 };
 
 static const koto_command COMMANDS[] = {
@@ -499,7 +521,7 @@ static const koto_module MODULE = {
     KOTO_MODULE_ABI,
     "compliments",
     "[ru] Инлайн-комплименты для девушек с защитой от флуда и управлением списком (by @Scp079Modules). [en] Inline compliments with animation, flood protection, and list manager.",
-    "4.0.0",
+    "4.0.1",
     121,
     0,
     COMMANDS,

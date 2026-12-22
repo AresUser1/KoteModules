@@ -10,7 +10,7 @@
 namespace {
 using json = nlohmann::json;
 
-constexpr const char* VERSION = "1.0.0";
+constexpr const char* VERSION = "1.0.1";
 constexpr const char* GOOGLE_STT_KEY = "AIzaSyBOti4mM-6x9WDnZIjIeyEU21OpBXqWBgw";
 
 std::string trim(const std::string& s) {
@@ -202,7 +202,7 @@ const koto_setting_field SETTINGS[] = {
 };
 
 const koto_command COMMANDS[] = {
-    {"v2t", cmd_v2t, KOTO_LEVEL_TRUSTED, "[ru] Перевести голосовое или видео-кружок в текст (by kote) [en] Transcribe voice/video to text (by kote).", "reply на голосовое [ru|en]"},
+    {"v2t", cmd_v2t, KOTO_LEVEL_TRUSTED, "[ru] Перевести голосовое или видео-кружок в текст (by kote) [en] Transcribe voice/video to text (by kote).", "<reply> [ru|en]"},
     {"v2tauto", cmd_v2tauto, KOTO_LEVEL_TRUSTED, "[ru] Включить/выключить авто-перевод голосовых в чате [en] Toggle auto-transcription in chat.", "[on|off]"}
 };
 

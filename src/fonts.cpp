@@ -27,7 +27,7 @@
 namespace {
 
 constexpr const char* MODULE_NAME    = "fonts";
-constexpr const char* MODULE_VERSION = "1.2.2";
+constexpr const char* MODULE_VERSION = "1.2.3";
 constexpr size_t FONTS_PER_PAGE      = 10;
 
 struct SavedEntity {
@@ -126,6 +126,17 @@ static std::string trim_str(const std::string& s) {
     return s.substr(a, b - a);
 }
 
+static std::string to_lower_utf8(const std::string& s) {
+    std::string out;
+    out.reserve(s.size());
+    size_t i = 0;
+    while (i < s.size()) {
+        uint32_t cp = utf8_next(s, i);
+        utf8_append(out, to_lower_cp(cp));
+    }
+    return out;
+}
+
 static std::string to_lower_ascii(std::string s) {
     for (char& c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
     return s;
@@ -151,7 +162,7 @@ static const FontDef FONTS[] = {
     {"dots",      "dot",   "Точки ·",              "Dotted ·",         true},
     {"brackets",  "jp",    "Рамки 『』",            "Brackets 『』",     true},
     {"box",       "sq",    "В квадратах ⃞",        "Boxed ⃞",          true},
-    {"rucirc",    "rc",    "В кружках ⃝",          "Circled RU ⃝",     true},
+    {"rucirc",    "rc",    "В кружках ⃝",          "Circled ⃝",        true},
     {"vapor",     "wide",  "Разрядка",             "Aesthetic Wide",   true},
     {"strike",    "st",    "Зачёркнутый",          "Strikethrough",    true},
     {"slash",     "sl",    "Косой штрих",          "Slashed",          true},
@@ -179,33 +190,42 @@ static const FontDef FONTS[] = {
 static constexpr size_t NUM_FONTS = sizeof(FONTS) / sizeof(FONTS[0]);
 
 static const FontDef* find_font(const std::string& query) {
-    std::string q = to_lower_ascii(trim_str(query));
+    std::string q = to_lower_utf8(trim_str(query));
     if (q.empty()) return nullptr;
     for (const auto& f : FONTS) {
         if (q == f.id || q == f.alias) return &f;
     }
-    if (q == "капитель" || q == "маленький" || q == "мелкий") return &FONTS[0];
-    if (q == "мягкий" || q == "греческий") return &FONTS[1];
-    if (q == "декор" || q == "красивый") return &FONTS[2];
-    if (q == "старославянский" || q == "славянский" || q == "русь") return &FONTS[3];
-    if (q == "сердечки" || q == "сердца") return &FONTS[4];
-    if (q == "точки") return &FONTS[5];
-    if (q == "рамка" || q == "рамки") return &FONTS[6];
-    if (q == "квадрат" || q == "квадраты") return &FONTS[7];
-    if (q == "кружки" || q == "кружочки") return &FONTS[8];
-    if (q == "разрядка" || q == "широкий" || q == "эстетик") return &FONTS[9];
-    if (q == "зачеркнутый" || q == "зачёркнутый") return &FONTS[10];
-    if (q == "косой" || q == "слэш") return &FONTS[11];
-    if (q == "подчеркнутый" || q == "подчёркнутый") return &FONTS[12];
-    if (q == "двойной_подч") return &FONTS[13];
-    if (q == "надчеркнутый" || q == "надчёркнутый") return &FONTS[14];
-    if (q == "волна" || q == "тильда") return &FONTS[15];
-    if (q == "умляут" || q == "точки_сверху") return &FONTS[16];
-    if (q == "глюк" || q == "залгo" || q == "залго") return &FONTS[17];
-    if (q == "забор" || q == "заборчик") return &FONTS[18];
-    if (q == "перевернутый" || q == "перевёрнутый") return &FONTS[19];
-    if (q == "зеркало" || q == "задом") return &FONTS[20];
-    if (q == "лит" || q == "литспик") return &FONTS[21];
+    // Russian + English aliases
+    if (q == "капитель" || q == "маленький" || q == "мелкий" || q == "small" || q == "caps" || q == "small_caps") return &FONTS[0];
+    if (q == "мягкий" || q == "греческий" || q == "soft_greek") return &FONTS[1];
+    if (q == "декор" || q == "красивый" || q == "decorative" || q == "cyrillic") return &FONTS[2];
+    if (q == "старославянский" || q == "славянский" || q == "русь" || q == "slavic" || q == "old_slavic") return &FONTS[3];
+    if (q == "сердечки" || q == "сердца" || q == "heart") return &FONTS[4];
+    if (q == "точки" || q == "dotted") return &FONTS[5];
+    if (q == "рамка" || q == "рамки" || q == "bracket" || q == "frame" || q == "frames") return &FONTS[6];
+    if (q == "квадрат" || q == "квадраты" || q == "boxed" || q == "square" || q == "squares") return &FONTS[7];
+    if (q == "кружки" || q == "кружочки" || q == "circled_ru" || q == "circle_ru") return &FONTS[8];
+    if (q == "разрядка" || q == "широкий" || q == "эстетик" || q == "aesthetic" || q == "vaporwave" || q == "fullwidth") return &FONTS[9];
+    if (q == "зачеркнутый" || q == "зачёркнутый" || q == "strikethrough" || q == "crossed") return &FONTS[10];
+    if (q == "косой" || q == "слэш" || q == "slashed") return &FONTS[11];
+    if (q == "подчеркнутый" || q == "подчёркнутый" || q == "underlined") return &FONTS[12];
+    if (q == "двойной_подч" || q == "double_underline" || q == "doubleul") return &FONTS[13];
+    if (q == "надчеркнутый" || q == "надчёркнутый" || q == "overlined") return &FONTS[14];
+    if (q == "волна" || q == "тильда" || q == "wavy") return &FONTS[15];
+    if (q == "умляут" || q == "точки_сверху" || q == "diaeresis") return &FONTS[16];
+    if (q == "глюк" || q == "залгo" || q == "залго" || q == "cursed") return &FONTS[17];
+    if (q == "забор" || q == "заборчик" || q == "alternating" || q == "mock") return &FONTS[18];
+    if (q == "перевернутый" || q == "перевёрнутый" || q == "upsidedown" || q == "upside_down" || q == "inverted") return &FONTS[19];
+    if (q == "зеркало" || q == "задом" || q == "reverse" || q == "reversed") return &FONTS[20];
+    if (q == "лит" || q == "литспик" || q == "leetspeak") return &FONTS[21];
+    if (q == "жирный") return &FONTS[22];
+    if (q == "курсив") return &FONTS[23];
+    if (q == "рукописный" || q == "cursive") return &FONTS[24];
+    if (q == "готика" || q == "gothic") return &FONTS[25];
+    if (q == "моно" || q == "monospace") return &FONTS[26];
+    if (q == "двойной" || q == "doublestruck" || q == "double_struck" || q == "blackboard") return &FONTS[27];
+    if (q == "circle" || q == "circles") return &FONTS[28];
+    if (q == "надстрочный" || q == "superscript") return &FONTS[29];
     return nullptr;
 }
 
@@ -937,11 +957,11 @@ static void cmd_fonts(koto_ctx* ctx, const koto_api* api) {
 static void cmd_autofont(koto_ctx* ctx, const koto_api* api) {
     bool en = koto_is_lang_en(ctx, api) != 0;
     const char* raw = api->cmd_args ? api->cmd_args(ctx) : nullptr;
-    std::string arg = raw ? to_lower_ascii(trim_str(raw)) : "";
+    std::string arg = raw ? to_lower_utf8(trim_str(raw)) : "";
 
     int target_page = 0;
 
-    if (arg == "off" || arg == "выкл" || arg == "0" || arg == "none" || arg == "stop") {
+    if (arg == "off" || arg == "выкл" || arg == "откл" || arg == "disable" || arg == "0" || arg == "none" || arg == "stop") {
         if (api->db_del) api->db_del(ctx, "autofont_style");
         else if (api->db_set) api->db_set(ctx, "autofont_style", "");
     } else if (!arg.empty()) {

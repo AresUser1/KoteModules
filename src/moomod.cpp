@@ -30,7 +30,7 @@ static void start_request(koto_ctx* ctx, const koto_api* api, const char* bot_cm
     api->c_reset(ctx);
     api->c_emoji(ctx, "⏳", ICON_WAIT);
     api->c_text(ctx, " ");
-    api->c_fmt(ctx, (std::string(en ? "Requesting " : "Запрос к ") + title + "...").c_str(), KOTO_ENT_BOLD);
+    api->c_fmt(ctx, (std::string(en ? "Requesting " : "Запрос: ") + title + "...").c_str(), KOTO_ENT_BOLD);
     send_result(ctx, api);
 
     // 2. Сохраняем состояние в БД модуля
@@ -188,7 +188,7 @@ static const koto_command COMMANDS[] = {
     { "мун",   &cmd_moon,    KOTO_LEVEL_TRUSTED, "[ru] Узнать количество муней. [en] Check moons count.", "" },
     { "мукри", &cmd_crystal, KOTO_LEVEL_TRUSTED, "[ru] Узнать количество кристаллов. [en] Check crystals count.", "" },
     { "мукр",  &cmd_blood,   KOTO_LEVEL_TRUSTED, "[ru] Узнать баланс крови. [en] Check blood balance.", "" },
-    { "бб",    &cmd_profile, KOTO_LEVEL_TRUSTED, "[ru] Узнать профиль теленка. [en] Check calf profile.", "" },
+    { "бб",    &cmd_profile, KOTO_LEVEL_TRUSTED, "[ru] Узнать профиль телёнка. [en] Check calf profile.", "" },
     { "мудон", &cmd_donate,  KOTO_LEVEL_TRUSTED, "[ru] Узнать прайс доната. [en] Check donation prices.", "[number]" }
 };
 
@@ -196,7 +196,7 @@ static const koto_module MODULE = {
     KOTO_MODULE_ABI,
     "moomod",
     "[ru] Взаимодействие с игрой @moolokobot (MooBot) (C++ ABI 3). [en] Interaction with @moolokobot (MooBot) game (C++ ABI 3).",
-    "1.4.0",
+    "1.4.1",
     26,
     0,
     COMMANDS,

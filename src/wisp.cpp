@@ -67,7 +67,7 @@ static void cmd_wisp(koto_ctx* ctx, const koto_api* api) {
 
     if (args.empty()) {
         api->c_fmt(ctx, KOTO_TR(ctx, api, "❌ Использование: ", "❌ Usage: "), KOTO_ENT_NONE);
-        api->c_fmt(ctx, ".wisp <id/username> <текст>", KOTO_ENT_CODE);
+        api->c_fmt(ctx, KOTO_TR(ctx, api, ".wisp <id/username> <текст>", ".wisp <id/username> <text>"), KOTO_ENT_CODE);
         if (api->is_outgoing(ctx)) api->c_edit(ctx, 0); else api->c_reply(ctx, 0);
         return;
     }
@@ -109,7 +109,7 @@ static void cmd_wisp(koto_ctx* ctx, const koto_api* api) {
         api->c_fmt(ctx, KOTO_TR(ctx, api,
             "❌ Неверный формат.\nПример: ",
             "❌ Invalid format.\nExample: "), KOTO_ENT_NONE);
-        api->c_fmt(ctx, ".wisp @user привет", KOTO_ENT_CODE);
+        api->c_fmt(ctx, KOTO_TR(ctx, api, ".wisp @user привет", ".wisp @user hello"), KOTO_ENT_CODE);
         if (api->is_outgoing(ctx)) api->c_edit(ctx, 0); else api->c_reply(ctx, 0);
         return;
     }
@@ -217,7 +217,7 @@ static void cmd_wispcfg(koto_ctx* ctx, const koto_api* api) {
         long long close_val = api->db_get_int(ctx, "close_on_read", 1);
         char tmpl_buf[512] = {0};
         int len = api->db_get(ctx, "close_text_template", tmpl_buf, sizeof(tmpl_buf));
-        std::string tmpl = (len > 0) ? tmpl_buf : KOTO_TR(ctx, api, "{name} прочитал(а) секретку.", "{name} read the secret message.");
+        std::string tmpl = (len > 0 && tmpl_buf[0]) ? tmpl_buf : KOTO_TR(ctx, api, "{name} прочитал(а) секретку.", "{name} read the secret message.");
 
         api->c_text(ctx, "🔐 ");
         api->c_fmt(ctx, KOTO_TR(ctx, api, "Настройки секреток (wisp)\n\n", "Secret message settings (wisp)\n\n"), KOTO_ENT_BOLD);
@@ -284,7 +284,8 @@ static void cmd_wispcfg(koto_ctx* ctx, const koto_api* api) {
         std::string low_val = val;
         for (char& c : low_val) c = (char)::tolower((unsigned char)c);
         if (low_val == "reset") {
-            api->db_set(ctx, "close_text_template", "{name} прочитал(а) секретку.");
+            if (api->db_del) api->db_del(ctx, "close_text_template");
+            else api->db_set(ctx, "close_text_template", "");
             api->c_text(ctx, KOTO_TR(ctx, api, "✅ Текст после прочтения сброшен на стандартный.", "✅ Read text reset to default."));
             if (api->is_outgoing(ctx)) api->c_edit(ctx, 0); else api->c_reply(ctx, 0);
             return;
@@ -292,7 +293,7 @@ static void cmd_wispcfg(koto_ctx* ctx, const koto_api* api) {
         api->db_set(ctx, "close_text_template", val.c_str());
         api->c_text(ctx, KOTO_TR(ctx, api, "✅ Текст после прочтения обновлён.\n\n", "✅ Read text updated.\n\n"));
         api->c_fmt(ctx, KOTO_TR(ctx, api, "Превью: ", "Preview: "), KOTO_ENT_BOLD);
-        render_read_notice(ctx, api, val, "Вася", 123456789);
+        render_read_notice(ctx, api, val, KOTO_TR(ctx, api, "Вася", "Alice"), 123456789);
         if (api->is_outgoing(ctx)) api->c_edit(ctx, 0); else api->c_reply(ctx, 0);
         return;
     }
@@ -333,7 +334,7 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
     try {
         j = nlohmann::json::parse(buf);
     } catch (...) {
-        if (api->cb_answer) api->cb_answer(ctx, "❌ Ошибка данных сообщения.", 1);
+        if (api->cb_answer) api->cb_answer(ctx, KOTO_TR(ctx, api, "❌ Ошибка данных сообщения.", "❌ Message data error."), 1);
         return;
     }
 
@@ -413,7 +414,7 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
 
     char tmpl_buf[512] = {0};
     int tlen = api->db_get(ctx, "close_text_template", tmpl_buf, sizeof(tmpl_buf));
-    std::string tmpl = (tlen > 0) ? tmpl_buf : KOTO_TR(ctx, api, "{name} прочитал(а) секретку.", "{name} read the secret message.");
+    std::string tmpl = (tlen > 0 && tmpl_buf[0]) ? tmpl_buf : KOTO_TR(ctx, api, "{name} прочитал(а) секретку.", "{name} read the secret message.");
 
     // Обновляем текст сообщения и удаляем инлайн-кнопку
     api->c_reset(ctx);
@@ -423,20 +424,20 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
 
 // ── Декларация команд и настроек модуля ───────────────────────────────────────
 static const koto_command COMMANDS[] = {
-    {"wisp", cmd_wisp, KOTO_LEVEL_OWNER, "Отправить секретное сообщение для указанного пользователя.", "<id/username> <текст>"},
-    {"wispcfg", cmd_wispcfg, KOTO_LEVEL_OWNER, "Настройки секретных сообщений (замена карточки, шаблон текста).", "[close on|off] | [text <шаблон>]"}
+    {"wisp", cmd_wisp, KOTO_LEVEL_OWNER, "[ru] Отправить секретное сообщение для указанного пользователя. [en] Send a secret message to the specified user.", "<id|@username> <text>"},
+    {"wispcfg", cmd_wispcfg, KOTO_LEVEL_OWNER, "[ru] Настройки секретных сообщений (замена карточки, шаблон текста). [en] Secret message settings (card replacement, text template).", "[close on|off] | [text <template>]"}
 };
 
 static const koto_setting_field SETTINGS[] = {
-    {"close_on_read", "Заменять карточку после прочтения", KOTO_FIELD_BOOL, "1", nullptr},
-    {"close_text_template", "Шаблон после прочтения ({name}, {id})", KOTO_FIELD_STR, "{name} прочитал(а) секретку.", nullptr}
+    {"close_on_read", "[ru] Заменять карточку после прочтения [en] Replace card after reading", KOTO_FIELD_BOOL, "1", nullptr},
+    {"close_text_template", "[ru] Шаблон после прочтения ({name}, {id}) [en] Template after reading ({name}, {id})", KOTO_FIELD_STR, "", nullptr}
 };
 
 static const koto_module MODULE = {
     KOTO_MODULE_ABI,
     "wisp",
-    "Секретные сообщения с одноразовым прочтением и защитой для получателя.",
-    "1.0.4",
+    "[ru] Секретные сообщения с одноразовым прочтением и защитой для получателя. [en] One-time secret messages with recipient-only access protection.",
+    "1.0.5",
     24, // min_host_version
     0,  // flags
     COMMANDS,
@@ -449,6 +450,6 @@ static const koto_module MODULE = {
     "https://raw.githubusercontent.com/AresUser1/KoteModules/main/dist/android-arm64-v8a/wisp.so"
 };
 
-extern "C" const koto_module* koto_module_register(void) {
+extern "C" __attribute__((visibility("default"))) const koto_module* koto_module_register(void) {
     return &MODULE;
 }

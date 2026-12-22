@@ -115,7 +115,8 @@ static void cmd_ws(koto_ctx* ctx, const koto_api* api) {
 
     int w = mobile ? 390 : def_w;
     int h = mobile ? 844 : def_h;
-    std::string mode_str = (mobile ? "mobile" : "desktop") + std::string(full_page ? ", full" : "");
+    std::string mode_str = (mobile ? (en ? "mobile" : "мобильный") : (en ? "desktop" : "десктоп"))
+                         + std::string(full_page ? (en ? ", full" : ", полная страница") : "");
 
     api->c_reset(ctx);
     api->c_fmt(ctx, en ? "📸 Capturing screenshot...\n" : "📸 Делаю скриншот...\n", KOTO_ENT_BOLD);
@@ -203,8 +204,8 @@ static const koto_command COMMANDS[] = {
 static const koto_module MODULE = {
     KOTO_MODULE_ABI,
     "webshot",
-    "[ru] Делает скриншоты сайтов по ссылке или реплаю с поддержкой мобильного вида и полной страницы (by @Scp079Modules). [en] Capture website screenshots via URL or reply.",
-    "1.0.0",
+    "[ru] Делает скриншоты сайтов по ссылке или реплаю с поддержкой мобильного вида и полной страницы (by @Scp079Modules). [en] Capture website screenshots via URL or reply with mobile and full-page support (by @Scp079Modules).",
+    "1.0.1",
     118,
     0,
     COMMANDS,

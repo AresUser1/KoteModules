@@ -24,7 +24,7 @@ namespace {
 
 using json = nlohmann::json;
 
-constexpr const char* VERSION = "1.0.0";
+constexpr const char* VERSION = "1.0.1";
 constexpr int CACHE_TTL_SEC = 300;
 constexpr const char* CBR_JSON_URL = "https://www.cbr-xml-daily.ru/daily_json.js";
 constexpr const char* CBR_XML_URL  = "https://www.cbr.ru/scripts/XML_daily.asp";
@@ -192,7 +192,7 @@ static bool is_clean_utf8(const std::string& s) {
     return s.find("\xEF\xBF\xBD") == std::string::npos;
 }
 
-static std::string format_number(double value, int decimals) {
+static std::string format_number(double value, int decimals, bool en = false) {
     if (!std::isfinite(value)) return "0";
     if (decimals == 0) {
         long long iv = static_cast<long long>(std::llround(value));
@@ -227,7 +227,7 @@ static std::string format_number(double value, int decimals) {
         grouped.push_back(int_part[i]);
     }
     if (neg) grouped = "-" + grouped;
-    return dec_part.empty() ? grouped : (grouped + "," + dec_part);
+    return dec_part.empty() ? grouped : (grouped + (en ? "." : ",") + dec_part);
 }
 
 static std::string extract_xml_tag(const std::string& block, const char* tag) {
@@ -509,13 +509,13 @@ static void emit_valute_line(koto_ctx* ctx, const koto_api* api, const ValuteRat
     std::string flag = meta ? meta->flag : "🏳";
     std::string display_name = meta ? (en ? meta->en_name : meta->ru_name) : v.name;
     double total = v.rub * amount;
-    std::string line = flag + " [" + format_number(amount, amount_decimals(amount)) + "] " + display_name
-                     + " (" + v.code + ") — " + format_number(total, 3) + " ₽";
+    std::string line = flag + " [" + format_number(amount, amount_decimals(amount), en) + "] " + display_name
+                     + " (" + v.code + ") — " + format_number(total, 3, en) + " ₽";
     api->c_text(ctx, line.c_str());
 }
 
 static void emit_crypto_line(koto_ctx* ctx, const koto_api* api, const CoinRate& c,
-                             const std::string& target_cur, double usd_rub, double eur_rub, double amount) {
+                             const std::string& target_cur, double usd_rub, double eur_rub, double amount, bool en) {
     double price = c.price_usd;
     std::string sign = "$";
     if (target_cur == "RUB") {
@@ -537,8 +537,8 @@ static void emit_crypto_line(koto_ctx* ctx, const koto_api* api, const CoinRate&
     }
 
     double total = price * amount;
-    std::string line = " [" + format_number(amount, amount_decimals(amount)) + "] " + cname
-                     + " (" + c.symbol + ") — " + format_number(total, 3) + sign;
+    std::string line = " [" + format_number(amount, amount_decimals(amount), en) + "] " + cname
+                     + " (" + c.symbol + ") — " + format_number(total, 3, en) + sign;
     api->c_text(ctx, line.c_str());
 }
 
@@ -708,7 +708,7 @@ void cmd_crypto(koto_ctx* ctx, const koto_api* api) {
             respond(ctx, api);
             return;
         }
-        emit_crypto_line(ctx, api, *found, target_cur, usd_rub, eur_rub, amount);
+        emit_crypto_line(ctx, api, *found, target_cur, usd_rub, eur_rub, amount, en);
         respond(ctx, api);
         return;
     }
@@ -726,7 +726,7 @@ void cmd_crypto(koto_ctx* ctx, const koto_api* api) {
     int mark = api->c_mark ? api->c_mark(ctx) : -1;
     for (size_t i = 0; i < ordered.size(); ++i) {
         if (i > 0) api->c_text(ctx, "\n");
-        emit_crypto_line(ctx, api, *ordered[i], target_cur, usd_rub, eur_rub, amount);
+        emit_crypto_line(ctx, api, *ordered[i], target_cur, usd_rub, eur_rub, amount, en);
     }
     if (mark >= 0 && api->c_wrap) {
         api->c_wrap(ctx, mark, KOTO_ENT_BLOCKQUOTE, 1);
@@ -739,8 +739,8 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
 }
 
 static const koto_command COMMANDS[] = {
-    {"valute", cmd_valute, KOTO_LEVEL_TRUSTED, "[ru] Курс валюты по ЦБ РФ (.valute [кол-во] [код]) (by kote). [en] CBR currency exchange rates (.valute [amount] [code]) (by kote).", "[кол-во] [код]"},
-    {"crypto", cmd_crypto, KOTO_LEVEL_TRUSTED, "[ru] Курс криптовалют CoinLore (.crypto [кол-во] [символ]) (by kote). [en] Crypto exchange rates via CoinLore (.crypto [amount] [symbol]) (by kote).", "[кол-во] [код]"}
+    {"valute", cmd_valute, KOTO_LEVEL_TRUSTED, "[ru] Курсы валют ЦБ РФ (by kote). [en] CBR currency exchange rates (by kote).", "[amount] [code]"},
+    {"crypto", cmd_crypto, KOTO_LEVEL_TRUSTED, "[ru] Курсы криптовалют CoinLore (by kote). [en] Crypto exchange rates via CoinLore (by kote).", "[amount] [symbol]"}
 };
 
 static const koto_setting_field SETTINGS[] = {

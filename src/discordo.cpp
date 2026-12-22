@@ -481,7 +481,7 @@ static void cmd_dsnow(koto_ctx* ctx, const koto_api* api) {
             api->c_fmt(ctx, act_name.c_str(), KOTO_ENT_CODE);
             if (!act_details.empty() || !act_state.empty()) {
                 api->c_text(ctx, "\n");
-                api->c_fmt(ctx, en ? "details: " : "доп.инфо: ", KOTO_ENT_BOLD);
+                api->c_fmt(ctx, en ? "details: " : "доп. инфо: ", KOTO_ENT_BOLD);
                 std::string info = act_details;
                 if (!act_state.empty()) {
                     if (!info.empty()) info += " — ";
@@ -597,7 +597,7 @@ static const koto_command COMMANDS[] = {
         "dsguide",
         &cmd_dsguide,
         KOTO_LEVEL_TRUSTED,
-        "[ru] Гайд по настройке Discordo (Discord ID + Lanyard). [en] Usage guide for Discordo.",
+        "[ru] Гайд по настройке Discordo (Discord ID + Lanyard). [en] Setup guide for Discordo (Discord ID + Lanyard).",
         nullptr
     },
     {
@@ -612,8 +612,8 @@ static const koto_command COMMANDS[] = {
 static const koto_module MODULE = {
     KOTO_MODULE_ABI,
     "discordo",
-    "[ru] Показывает вашу активность в Discord через Lanyard API с генерацией PNG-баннера (порт discordo.py). C++ ABI 3. [en] Show Discord Rich Presence via Lanyard API. C++ ABI 3.",
-    "1.0.0",
+    "[ru] Показывает вашу активность в Discord через Lanyard API с генерацией PNG-баннера (порт discordo.py). C++ ABI 3. [en] Shows your Discord activity via Lanyard API with a generated PNG banner (port of discordo.py). C++ ABI 3.",
+    "1.0.1",
     24,
     0,
     COMMANDS,
@@ -625,6 +625,6 @@ static const koto_module MODULE = {
     "https://raw.githubusercontent.com/AresUser1/KoteModules/main/modules/discordo.so"
 };
 
-extern "C" const koto_module* koto_module_register(void) {
+extern "C" __attribute__((visibility("default"))) const koto_module* koto_module_register(void) {
     return &MODULE;
 }

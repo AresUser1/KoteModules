@@ -432,14 +432,14 @@ static const koto_command COMMANDS[] = {
         &cmd_nft,
         KOTO_LEVEL_TRUSTED,
         "[ru] Информация об NFT подарке по ссылке. [en] Info about NFT gift by link.",
-        "<ссылка|slug>"
+        "<link|slug>"
     },
     {
         "stargift",
         &cmd_nft,
         KOTO_LEVEL_TRUSTED,
         "[ru] Информация о Telegram Unique Star Gift. [en] Info about Telegram Unique Star Gift.",
-        "<ссылка|slug>"
+        "<link|slug>"
     }
 };
 
@@ -447,7 +447,7 @@ static const koto_module MODULE = {
     KOTO_MODULE_ABI,
     "nft_info",
     "[ru] Поиск владельца и атрибутов Telegram NFT подарка по ссылке (t.me/nft/...). [en] Find Telegram NFT gift owner and attributes by link.",
-    "1.2.0",
+    "1.2.1",
     24,
     0,
     COMMANDS,
@@ -458,6 +458,6 @@ static const koto_module MODULE = {
     nullptr
 };
 
-extern "C" const koto_module* koto_module_register(void) {
+extern "C" __attribute__((visibility("default"))) const koto_module* koto_module_register(void) {
     return &MODULE;
 }

@@ -108,7 +108,7 @@ int main(int argc, char** argv) {
     // 1. Metadata & commands
     CHECK(mod->abi_version == KOTO_MODULE_ABI);
     CHECK(std::string(mod->name) == "lastmsg");
-    CHECK(std::string(mod->version) == "1.1.0");
+    CHECK(std::string(mod->version) == "1.1.1");
     CHECK(mod->min_host_version == 60);
     CHECK(mod->command_count == 2);
     CHECK(std::string(mod->commands[0].name) == "lastmsg");

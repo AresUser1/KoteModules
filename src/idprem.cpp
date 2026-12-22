@@ -124,7 +124,7 @@ static const koto_command COMMANDS[] = {
         &cmd_idprem,
         KOTO_LEVEL_TRUSTED,
         "[ru] Показать ID премиум-эмодзи из сообщения. [en] Show premium emoji IDs from a message.",
-        "[ru] [в ответ на сообщение] [en] [reply to a message]"
+        "[reply]"
     }
 };
 
@@ -132,7 +132,7 @@ static const koto_module MODULE = {
     KOTO_MODULE_ABI,
     "idprem",
     "[ru] Утилита для получения ID премиум-эмодзи из сообщений (C++ ABI 3). [en] Utility to extract premium emoji IDs from messages (C++ ABI 3).",
-    "1.1.0",
+    "1.1.1",
     17,
     0,
     COMMANDS,
@@ -143,6 +143,6 @@ static const koto_module MODULE = {
     "https://raw.githubusercontent.com/AresUser1/KoteModules/main/modules/idprem.so"
 };
 
-extern "C" const koto_module* koto_module_register(void) {
+extern "C" __attribute__((visibility("default"))) const koto_module* koto_module_register(void) {
     return &MODULE;
 }

@@ -80,7 +80,7 @@ namespace {
 namespace fs = std::filesystem;
 using json = nlohmann::ordered_json;
 
-static constexpr const char* MOD_VERSION = "1.0.2";
+static constexpr const char* MOD_VERSION = "1.0.3";
 
 // ── Премиум эмодзи ───────────────────────────────────────────────────────────
 static constexpr long long EMO_DIAMOND   = 5471952986970267163LL; // 💎
@@ -1719,8 +1719,8 @@ static bool render_grid_card(koto_ctx* ctx, const koto_api* api,
 static bool is_cmd_word(const std::string& w) {
     static const char* WORDS[] = {
         "gif", "гиф", "гифка", "видео", "video", "mp4",
-        "сетка", "grid", "коллаж", "статус", "status", "?",
-        "текст", "убрать", "сброс", "clear"
+        "сетка", "grid", "коллаж", "collage", "статус", "status", "?",
+        "текст", "убрать", "сброс", "clear", "reset", "remove"
     };
     for (const char* x : WORDS) if (w == x) return true;
     return false;
@@ -1890,7 +1890,7 @@ static void send_status(koto_ctx* ctx, const koto_api* api) {
     api->c_fmt(ctx, en ? "Commands:\n" : "Команды:\n", KOTO_ENT_BOLD);
     api->c_text(ctx, "• ");
     api->c_fmt(ctx, (pfx + "gif t.me/nft/gingercookie-89402").c_str(), KOTO_ENT_CODE);
-    api->c_text(ctx, en ? " — card by link or slug\n• " : " — карточка по ссылке или слагам\n• ");
+    api->c_text(ctx, en ? " — card by link or slug\n• " : " — карточка по ссылке или слагу\n• ");
     api->c_fmt(ctx, (pfx + (en ? "gif 512 video" : "gif 512 видео")).c_str(), KOTO_ENT_CODE);
     api->c_text(ctx, " / ");
     api->c_fmt(ctx, (pfx + "gif gif").c_str(), KOTO_ENT_CODE);
@@ -1973,7 +1973,7 @@ static void cmd_gifttext(koto_ctx* ctx, const koto_api* api) {
     std::string raw = koto_utils::trim(api->cmd_args ? (api->cmd_args(ctx) ? api->cmd_args(ctx) : "") : "");
     std::string low = to_lower_utf8_ru(raw);
 
-    if (raw.empty() || low == "сброс" || low == "убрать" || low == "clear" || low == "-") {
+    if (raw.empty() || low == "сброс" || low == "убрать" || low == "clear" || low == "reset" || low == "remove" || low == "-") {
         api->db_set(ctx, "caption", "");
         api->c_reset(ctx);
         api->c_text(ctx, en ? "🧹 Custom caption cleared — only name and number will be shown." : "🧹 Свой текст убран — будет только название и номер.");
@@ -2035,7 +2035,7 @@ static void cmd_gif(koto_ctx* ctx, const koto_api* api) {
         while (iss >> w) {
             if (w == "gif" || w.find("гиф") != std::string::npos) fmt = "gif";
             else if (w == "mp4" || w == "video" || w.find("виде") != std::string::npos) fmt = "mp4";
-            else if (w == "сетка" || w == "grid" || w == "коллаж") as_grid = true;
+            else if (w == "сетка" || w == "grid" || w == "коллаж" || w == "collage") as_grid = true;
             else if (is_digits(w) && w.size() <= 4) {
                 int v = std::atoi(w.c_str());
                 if (v >= CARD_SIZE_MIN && v <= CARD_SIZE_MAX) size = v;

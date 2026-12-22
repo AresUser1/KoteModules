@@ -73,7 +73,7 @@ static std::string get_bot_token(koto_ctx* ctx, const koto_api* api) {
 static const koto_setting_field SETTINGS[] = {
     {
         "bot_token",
-        "[ru] Токен бота, в которого идут звезды [en] Bot token that receives Stars",
+        "[ru] Токен бота, в который идут звёзды [en] Bot token that receives Stars",
         KOTO_FIELD_STR,
         "",
         nullptr
@@ -153,7 +153,7 @@ static void cmd_invoice(koto_ctx* ctx, const koto_api* api) {
 
     std::string star_label = std::to_string(amount) + " \xE2\xAD\x90\xEF\xB8\x8F";
     json payload = {
-        {"title", en ? "invoice payment" : "оплату счета"},
+        {"title", en ? "Invoice payment" : "Оплата счёта"},
         {"description", star_label},
         {"payload", random_hex_32()},
         {"currency", "XTR"},
@@ -195,7 +195,7 @@ static void cmd_invoice(koto_ctx* ctx, const koto_api* api) {
     std::string link = j["result"].get<std::string>();
 
     api->c_reset(ctx);
-    api->c_fmt(ctx, ((en ? "Invoice for " : "Счет на ") + std::to_string(amount)).c_str(), KOTO_ENT_BOLD);
+    api->c_fmt(ctx, ((en ? "Invoice for " : "Счёт на ") + std::to_string(amount)).c_str(), KOTO_ENT_BOLD);
     api->c_text(ctx, " ");
     api->c_emoji(ctx, "\xE2\xAD\x90\xEF\xB8\x8F", 5924870095925942277LL);
 
@@ -216,16 +216,16 @@ static const koto_command COMMANDS[] = {
         "invoice",
         &cmd_invoice,
         KOTO_LEVEL_OWNER,
-        "[ru] Создать счет на оплату в Telegram Stars через своего бота. [en] Create a Telegram Stars invoice via your bot.",
-        "<кол-во звезд> | token <BOT_TOKEN>"
+        "[ru] Создать счёт на оплату в Telegram Stars через своего бота. [en] Create a Telegram Stars invoice via your bot.",
+        "<stars> | token <BOT_TOKEN>"
     }
 };
 
 static const koto_module MODULE = {
     KOTO_MODULE_ABI,
     "invoice",
-    "[ru] Инвойсы на звезды Telegram Stars через своего бота (порт Invoice.py). C++ ABI 3. [en] Telegram Stars invoice creator via Bot API. C++ ABI 3.",
-    "1.0.1",
+    "[ru] Инвойсы на звёзды Telegram Stars через своего бота (порт Invoice.py). C++ ABI 3. [en] Telegram Stars invoice creator via Bot API. C++ ABI 3.",
+    "1.0.2",
     92,
     0,
     COMMANDS,
@@ -237,6 +237,6 @@ static const koto_module MODULE = {
     "https://raw.githubusercontent.com/AresUser1/KoteModules/main/modules/invoice.so"
 };
 
-extern "C" const koto_module* koto_module_register(void) {
+extern "C" __attribute__((visibility("default"))) const koto_module* koto_module_register(void) {
     return &MODULE;
 }

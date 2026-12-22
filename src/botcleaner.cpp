@@ -230,6 +230,7 @@ static void cmd_inline(koto_ctx* ctx, const koto_api* api) {
 static void cmd_status(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_OWNER)) return;
     load_cfg(ctx, api);
+    const bool en = koto_is_lang_en(ctx, api) != 0;
     std::string raw = api->cmd_args ? koto_utils::trim(api->cmd_args(ctx)) : "";
     auto parts = split_ws_str(raw);
 
@@ -244,16 +245,24 @@ static void cmd_status(koto_ctx* ctx, const koto_api* api) {
                 else { g_cfg.watched_chats.insert(cid); added = true; }
             }
             save_cfg(ctx, api);
-            reply_html(ctx, api, added
-                ? "✅ Чат <code>" + std::to_string(cid) + "</code> добавлен в список отслеживания."
-                : "🗑 Чат <code>" + std::to_string(cid) + "</code> удалён из списка отслеживания.");
+            if (en) {
+                reply_html(ctx, api, added
+                    ? "✅ Chat <code>" + std::to_string(cid) + "</code> added to the watch list."
+                    : "🗑 Chat <code>" + std::to_string(cid) + "</code> removed from the watch list.");
+            } else {
+                reply_html(ctx, api, added
+                    ? "✅ Чат <code>" + std::to_string(cid) + "</code> добавлен в список отслеживания."
+                    : "🗑 Чат <code>" + std::to_string(cid) + "</code> удалён из списка отслеживания.");
+            }
             return;
         }
         if ((sub == "wl" || sub == "whitelist") && parts.size() >= 2) {
             long long bid = 0;
             try { bid = std::stoll(parts[1]); } catch (...) { bid = 0; }
             if (bid <= 0) {
-                reply_html(ctx, api, "❌ Укажи числовой ID бота: <code>.botcleaner wl 123456789</code>");
+                reply_html(ctx, api, en
+                    ? "❌ Specify a numeric bot ID: <code>.botcleaner wl 123456789</code>"
+                    : "❌ Укажи числовой ID бота: <code>.botcleaner wl 123456789</code>");
                 return;
             }
             bool added = false;
@@ -263,9 +272,15 @@ static void cmd_status(koto_ctx* ctx, const koto_api* api) {
                 else { g_cfg.whitelist_bots.insert(bid); added = true; }
             }
             save_cfg(ctx, api);
-            reply_html(ctx, api, added
-                ? "✅ Бот <code>" + std::to_string(bid) + "</code> добавлен в белый список."
-                : "🗑 Бот <code>" + std::to_string(bid) + "</code> удалён из белого списка.");
+            if (en) {
+                reply_html(ctx, api, added
+                    ? "✅ Bot <code>" + std::to_string(bid) + "</code> added to the whitelist."
+                    : "🗑 Bot <code>" + std::to_string(bid) + "</code> removed from the whitelist.");
+            } else {
+                reply_html(ctx, api, added
+                    ? "✅ Бот <code>" + std::to_string(bid) + "</code> добавлен в белый список."
+                    : "🗑 Бот <code>" + std::to_string(bid) + "</code> удалён из белого списка.");
+            }
             return;
         }
     }
@@ -276,12 +291,21 @@ static void cmd_status(koto_ctx* ctx, const koto_api* api) {
         snap = g_cfg;
     }
     std::string out = "🧹 <b>BotCleaner</b>\n\n";
-    out += "• Гостевые боты: " + std::string(snap.guest_enabled ? "✅ ВКЛ" : "❌ ВЫКЛ") + "\n";
-    out += "• Инлайн-боты: " + std::string(snap.inline_enabled ? "✅ ВКЛ" : "❌ ВЫКЛ") + "\n";
-    out += "• Чатов в фильтре: <code>" + std::to_string(snap.watched_chats.size()) + "</code>" +
-           (snap.watched_chats.empty() ? " (все группы)" : "") + "\n";
-    out += "• Белый список ботов: <code>" + std::to_string(snap.whitelist_bots.size()) + "</code>\n";
-    out += "• Удалено сообщений: <code>" + std::to_string(snap.deleted_count) + "</code>\n\n";
+    if (en) {
+        out += "• Guest bots: " + std::string(snap.guest_enabled ? "✅ ON" : "❌ OFF") + "\n";
+        out += "• Inline bots: " + std::string(snap.inline_enabled ? "✅ ON" : "❌ OFF") + "\n";
+        out += "• Filtered chats: <code>" + std::to_string(snap.watched_chats.size()) + "</code>" +
+               (snap.watched_chats.empty() ? " (all groups)" : "") + "\n";
+        out += "• Whitelisted bots: <code>" + std::to_string(snap.whitelist_bots.size()) + "</code>\n";
+        out += "• Deleted messages: <code>" + std::to_string(snap.deleted_count) + "</code>\n\n";
+    } else {
+        out += "• Гостевые боты: " + std::string(snap.guest_enabled ? "✅ ВКЛ" : "❌ ВЫКЛ") + "\n";
+        out += "• Инлайн-боты: " + std::string(snap.inline_enabled ? "✅ ВКЛ" : "❌ ВЫКЛ") + "\n";
+        out += "• Чатов в фильтре: <code>" + std::to_string(snap.watched_chats.size()) + "</code>" +
+               (snap.watched_chats.empty() ? " (все группы)" : "") + "\n";
+        out += "• Белый список ботов: <code>" + std::to_string(snap.whitelist_bots.size()) + "</code>\n";
+        out += "• Удалено сообщений: <code>" + std::to_string(snap.deleted_count) + "</code>\n\n";
+    }
     out += "⚙️ <code>.guestbotcleaner</code> | <code>.inlinebotcleaner</code>\n";
     out += "⚙️ <code>.botcleaner chat</code> | <code>.botcleaner wl &lt;id&gt;</code>";
     reply_html(ctx, api, out);
@@ -367,8 +391,8 @@ extern "C" __attribute__((visibility("default"))) const koto_module* koto_module
     };
     static const koto_module MOD = {
         KOTO_MODULE_ABI, "botcleaner",
-        "[ru] Автоудаление сообщений от гостевых и инлайн-ботов в группах (by @pixelazer_modules). [en] Deletes messages from guest and inline bots in groups.",
-        "1.0.0", 121, 0,
+        "[ru] Автоудаление сообщений от гостевых и инлайн-ботов в группах (by @pixelazer_modules). [en] Deletes messages from guest and inline bots in groups (by @pixelazer_modules).",
+        "1.0.1", 121, 0,
         CMDS, 3,
         &on_message_cb, KOTO_WATCH_INCOMING,
         nullptr, nullptr, 0, nullptr

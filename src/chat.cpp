@@ -313,7 +313,7 @@ static void cmd_bots(koto_ctx* ctx, const koto_api* api) {
             std::string fname = koto_utils::get_user_first_name(api, ctx, uid);
             if (fname.empty()) {
                 std::string uname = koto_utils::get_user_username(api, ctx, uid);
-                fname = (!uname.empty()) ? ("@" + uname) : ("Bot " + std::to_string(uid));
+                fname = (!uname.empty()) ? ("@" + uname) : ((en ? "Bot " : "Бот ") + std::to_string(uid));
             }
 
             api->c_text(ctx, "• ");
@@ -334,7 +334,7 @@ const koto_command COMMANDS[] = {
         &cmd_userid,
         KOTO_LEVEL_TRUSTED,
         "[ru] Показывает имя, юзернейм и ID пользователя. [en] Show user's name, username and ID.",
-        "[ru] [@user/ID/ответ] [en] [@user/ID/reply]"
+        "[@user|id|reply]"
     },
     {
         "chatid",
@@ -348,7 +348,7 @@ const koto_command COMMANDS[] = {
         &cmd_kickme,
         KOTO_LEVEL_TRUSTED,
         "[ru] Выйти из чата. [en] Leave the chat.",
-        "[ru] [причина] [en] [reason]"
+        "[reason]"
     },
     {
         "users",
@@ -377,7 +377,7 @@ const koto_module MODULE = {
     KOTO_MODULE_ABI,
     "chat",
     "[ru] Управление чатами и получение информации об участниках/админах (C++ ABI 3). [en] Chat management and member/admin info (C++ ABI 3).",
-    "1.1.0",
+    "1.1.1",
     61,
     0,
     COMMANDS,

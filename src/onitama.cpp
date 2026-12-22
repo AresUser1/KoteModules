@@ -31,7 +31,7 @@ namespace {
 using json = nlohmann::json;
 
 constexpr const char* MODULE_NAME    = "onitama";
-constexpr const char* MODULE_VERSION = "1.0.0";
+constexpr const char* MODULE_VERSION = "1.0.1";
 
 struct CardDef {
     const char* id;
@@ -145,7 +145,7 @@ static std::string get_player_name(koto_ctx* ctx, const koto_api* api, long long
     if (api->user_name && api->user_name(ctx, uid, buf, sizeof(buf) - 1) > 0 && buf[0]) {
         return std::string(buf);
     }
-    return "Player " + std::to_string(uid % 10000);
+    return std::string(koto_is_lang_en(ctx, api) ? "Player " : "Игрок ") + std::to_string(uid % 10000);
 }
 
 static Game create_game(long long cid, long long p1_id, const std::string& p1_name,

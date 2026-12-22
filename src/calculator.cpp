@@ -385,10 +385,10 @@ void cmd_calc(koto_ctx* ctx, const koto_api* api) {
 
         api->c_reset(ctx);
         api->c_text(ctx, "🧮 ");
-        api->c_fmt(ctx, "Calculator\n", KOTO_ENT_BOLD);
-        api->c_fmt(ctx, "Expr: ", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "Calculator\n" : "Калькулятор\n", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "Expression: " : "Выражение: ", KOTO_ENT_BOLD);
         api->c_fmt(ctx, (original + "\n").c_str(), KOTO_ENT_CODE);
-        api->c_fmt(ctx, "Res: ", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "Result: " : "Результат: ", KOTO_ENT_BOLD);
         api->c_fmt(ctx, format_result(result).c_str(), KOTO_ENT_CODE);
         send_result(ctx, api);
     } catch (const std::exception& e) {
@@ -416,7 +416,7 @@ const koto_module MODULE = {
     KOTO_MODULE_ABI,
     "calculator",
     "[ru] Безопасный математический калькулятор с парсером выражений (C++ ABI 3). [en] Safe math calculator with expression parser (C++ ABI 3).",
-    "1.3.0",
+    "1.3.1",
     26,
     0,
     COMMANDS,

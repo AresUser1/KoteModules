@@ -30,7 +30,7 @@ namespace {
 using json = nlohmann::json;
 
 constexpr const char* MODULE_NAME    = "twinsync";
-constexpr const char* MODULE_VERSION = "1.0.1";
+constexpr const char* MODULE_VERSION = "1.0.2";
 
 struct TwinInfo {
     long long uid = 0;
@@ -284,11 +284,13 @@ static void cmd_twait(koto_ctx* ctx, const koto_api* api) {
             ? ("👀 TwinSync waiting for your reaction (up to " + std::to_string(wait_sec / 60) + "m" +
                (one_shot ? ", one-shot" : ", multi") + ") in chat " + std::to_string(cid) +
                (target_mid > 0 ? (" (msg #" + std::to_string(target_mid) + ")") : " (any message)") +
-               ". Tap any reaction (even Premium) — all twins will press it!")
+               (one_shot ? ". Tap any reaction (even Premium) — all twins will press it and stop!"
+                         : ". Tap any reactions (even Premium) — all twins will mirror them!"))
             : ("👀 Твинки ждут твою реакцию (таймаут " + std::to_string(wait_sec / 60) + " мин" +
                (one_shot ? ", на 1 реакцию" : ", режим серии") + ") в чате " + std::to_string(cid) +
                (target_mid > 0 ? (" (сообщение #" + std::to_string(target_mid) + ")") : " (любое сообщение)") +
-               ". Поставь нужную реакцию (даже Premium) — все твинки сразу нажмут её и отключатся!");
+               (one_shot ? ". Поставь нужную реакцию (даже Premium) — все твинки сразу нажмут её и отключатся!"
+                         : ". Ставь любые реакции (даже Premium) — все твинки будут сразу повторять их!"));
         api->c_reset(ctx);
         api->c_text(ctx, info.c_str());
         api->c_send(ctx, me, KOTO_NO_LINK_PREVIEW);
@@ -438,10 +440,10 @@ static const koto_setting_field SETTINGS[] = {
 };
 
 static const koto_command COMMANDS[] = {
-    {"tsay",      &cmd_tsay,      KOTO_LEVEL_OWNER, "[ru] Синхронно написать текст со всех твинков (команда удаляется, поддерживает реплай) [en] Sync-send text from all twins (deletes command, supports reply)", "<текст>"},
-    {"twrite",    &cmd_tsay,      KOTO_LEVEL_OWNER, "[ru] Алиас для .tsay [en] Alias for .tsay", "<текст>"},
-    {"tlike",     &cmd_tlike,     KOTO_LEVEL_OWNER, "[ru] Реплаем: поставить реакцию (обычную или Premium) со всех аккаунтов [en] Reply: react (standard or Premium) from all accounts", "<эмодзи>"},
-    {"twait",     &cmd_twait,     KOTO_LEVEL_OWNER, "[ru] Ждать твою реакцию (до 5 мин): поставишь любую (даже Premium) — твинки сразу нажмут её и отключатся (.twait multi — серия) [en] Wait for your next reaction (up to 5m, one-shot): twins press it immediately", "[reply | multi]"},
+    {"tsay",      &cmd_tsay,      KOTO_LEVEL_OWNER, "[ru] Синхронно написать текст со всех твинков (команда удаляется, поддерживает реплай) [en] Sync-send text from all twins (deletes command, supports reply)", "<text>"},
+    {"twrite",    &cmd_tsay,      KOTO_LEVEL_OWNER, "[ru] Алиас для .tsay [en] Alias for .tsay", "<text>"},
+    {"tlike",     &cmd_tlike,     KOTO_LEVEL_OWNER, "[ru] Реплаем: поставить реакцию (обычную или Premium) со всех аккаунтов [en] Reply: react (standard or Premium) from all accounts", "<emoji>"},
+    {"twait",     &cmd_twait,     KOTO_LEVEL_OWNER, "[ru] Ждать твою реакцию (до 5 мин): поставишь любую (даже Premium) — твинки сразу нажмут её и отключатся (.twait multi — серия) [en] Wait for your next reaction (up to 5m, one-shot): twins press it immediately (.twait multi for series)", "[reply | multi]"},
     {"tfollow",   &cmd_twait,     KOTO_LEVEL_OWNER, "[ru] Алиас для .twait [en] Alias for .twait", "[reply]"},
     {"twaitstop", &cmd_twaitstop, KOTO_LEVEL_OWNER, "[ru] Остановить режим «Жди меня» [en] Stop wait-for-me mode", nullptr}
 };

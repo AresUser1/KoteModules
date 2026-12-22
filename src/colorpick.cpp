@@ -399,19 +399,19 @@ static void cmd_colorpick(koto_ctx* ctx, const koto_api* api) {
         try {
             Json dj = Json::parse(dl);
             if (!dj.value("ok", false)) {
-                reply_html(ctx, api, "❌ <b>Download error:</b> <code>" + esc(dj.value("error", "no_media")) + "</code>");
+                reply_html(ctx, api, (en ? "❌ <b>Download error:</b> <code>" : "❌ <b>Ошибка скачивания:</b> <code>") + esc(dj.value("error", "no_media")) + "</code>");
                 return;
             }
             fpath = dj.value("path", tmp);
         } catch (...) {
-            reply_html(ctx, api, "❌ <b>Failed to download image.</b>");
+            reply_html(ctx, api, en ? "❌ <b>Failed to download image.</b>" : "❌ <b>Не удалось скачать изображение.</b>");
             return;
         }
         std::ifstream ifs(fpath, std::ios::binary);
         std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(ifs)), std::istreambuf_iterator<char>());
         ifs.close();
         std::remove(fpath.c_str());
-        if (bytes.empty()) { reply_html(ctx, api, "❌ <b>Empty file.</b>"); return; }
+        if (bytes.empty()) { reply_html(ctx, api, en ? "❌ <b>Empty file.</b>" : "❌ <b>Пустой файл.</b>"); return; }
         colors = extract_dominant(bytes.data(), bytes.size());
         if (colors.empty()) {
             reply_html(ctx, api, en ? "❌ <b>Unsupported or corrupted image.</b>" : "❌ <b>Не удалось декодировать картинку (JPEG/PNG/BMP/GIF).</b>");
@@ -484,7 +484,7 @@ extern "C" __attribute__((visibility("default"))) const koto_module* koto_module
     static const koto_module MOD = {
         KOTO_MODULE_ABI, "colorpick",
         "[ru] Извлечение 3 доминирующих цветов из картинки с PNG-плашками и Rich-кнопками копирования (by @pixelazer_modules). [en] Extract top 3 dominant colors with swatch photos and Rich copy buttons.",
-        "1.0.0", 121, 0,
+        "1.0.1", 121, 0,
         CMDS, 1,
         nullptr, 0, nullptr, nullptr, 0, nullptr
     };

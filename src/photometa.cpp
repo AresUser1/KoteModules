@@ -421,11 +421,11 @@ static MetaResult analyze_bytes(const std::vector<uint8_t>& b) {
     return res;
 }
 
-static std::string fmt_size(size_t b) {
+static std::string fmt_size(size_t b, bool en) {
     char buf[32];
-    if (b < 1024) { std::snprintf(buf, sizeof(buf), "%zu B", b); return buf; }
-    if (b < 1024 * 1024) { std::snprintf(buf, sizeof(buf), "%.1f KB", double(b) / 1024.0); return buf; }
-    std::snprintf(buf, sizeof(buf), "%.2f MB", double(b) / (1024.0 * 1024.0));
+    if (b < 1024) { std::snprintf(buf, sizeof(buf), en ? "%zu B" : "%zu Б", b); return buf; }
+    if (b < 1024 * 1024) { std::snprintf(buf, sizeof(buf), en ? "%.1f KB" : "%.1f КБ", double(b) / 1024.0); return buf; }
+    std::snprintf(buf, sizeof(buf), en ? "%.2f MB" : "%.2f МБ", double(b) / (1024.0 * 1024.0));
     return buf;
 }
 
@@ -453,12 +453,12 @@ static void cmd_photometa(koto_ctx* ctx, const koto_api* api) {
     try {
         Json dj = Json::parse(dl_raw);
         if (!dj.value("ok", false)) {
-            reply_html(ctx, api, "❌ <b>Download error:</b> <code>" + esc(dj.value("error", "no_media")) + "</code>");
+            reply_html(ctx, api, (en ? "❌ <b>Download error:</b> <code>" : "❌ <b>Ошибка загрузки:</b> <code>") + esc(dj.value("error", "no_media")) + "</code>");
             return;
         }
         fpath = dj.value("path", tmp);
     } catch (...) {
-        reply_html(ctx, api, "❌ <b>Failed to download media.</b>");
+        reply_html(ctx, api, en ? "❌ <b>Failed to download media.</b>" : "❌ <b>Не удалось скачать медиа.</b>");
         return;
     }
 
@@ -468,7 +468,7 @@ static void cmd_photometa(koto_ctx* ctx, const koto_api* api) {
     std::remove(fpath.c_str());
 
     if (bytes.empty()) {
-        reply_html(ctx, api, "❌ <b>Empty file.</b>");
+        reply_html(ctx, api, en ? "❌ <b>Empty file.</b>" : "❌ <b>Пустой файл.</b>");
         return;
     }
 
@@ -477,7 +477,7 @@ static void cmd_photometa(koto_ctx* ctx, const koto_api* api) {
     std::string aspect = (m.width > 0 && m.height > 0)
         ? (std::to_string(m.width / g) + ":" + std::to_string(m.height / g)) : "—";
     char mpbuf[32];
-    std::snprintf(mpbuf, sizeof(mpbuf), "%.2f MP", (double(m.width) * double(m.height)) / 1000000.0);
+    std::snprintf(mpbuf, sizeof(mpbuf), en ? "%.2f MP" : "%.2f МП", (double(m.width) * double(m.height)) / 1000000.0);
 
     if (as_json) {
         Json out;
@@ -499,18 +499,21 @@ static void cmd_photometa(koto_ctx* ctx, const koto_api* api) {
         return;
     }
 
-    std::string rich = "<details open><summary><b>📷 PhotoMeta — " + esc(m.format) + "</b></summary><table bordered>"
-                       "<tr><th align=\"left\">" + std::string(en ? "Format" : "Формат") + "</th><td><code>" + esc(m.format) + "</code></td></tr>"
+    std::string fmt_disp = (!en && m.format == "Unknown") ? "Неизвестно" : m.format;
+    std::string size_str = fmt_size(m.size_bytes, en);
+
+    std::string rich = "<details open><summary><b>📷 PhotoMeta — " + esc(fmt_disp) + "</b></summary><table bordered>"
+                       "<tr><th align=\"left\">" + std::string(en ? "Format" : "Формат") + "</th><td><code>" + esc(fmt_disp) + "</code></td></tr>"
                        "<tr><th align=\"left\">" + std::string(en ? "Resolution" : "Разрешение") + "</th><td><code>" +
                        std::to_string(m.width) + " × " + std::to_string(m.height) + " (" + mpbuf + ", " + aspect + ")</code></td></tr>"
-                       "<tr><th align=\"left\">" + std::string(en ? "Size" : "Размер") + "</th><td><code>" + esc(fmt_size(m.size_bytes)) + "</code></td></tr>"
+                       "<tr><th align=\"left\">" + std::string(en ? "Size" : "Размер") + "</th><td><code>" + esc(size_str) + "</code></td></tr>"
                        "</table></details>";
 
     std::string fb = "📷 <b>PhotoMeta</b>\n"
-                     "• Формат: <code>" + esc(m.format) + "</code>\n"
-                     "• Разрешение: <code>" + std::to_string(m.width) + " × " + std::to_string(m.height) +
+                     "• " + std::string(en ? "Format" : "Формат") + ": <code>" + esc(fmt_disp) + "</code>\n"
+                     "• " + std::string(en ? "Resolution" : "Разрешение") + ": <code>" + std::to_string(m.width) + " × " + std::to_string(m.height) +
                      " (" + mpbuf + ", " + aspect + ")</code>\n"
-                     "• Размер: <code>" + esc(fmt_size(m.size_bytes)) + "</code>\n";
+                     "• " + std::string(en ? "Size" : "Размер") + ": <code>" + esc(size_str) + "</code>\n";
 
     if (!m.exif.empty()) {
         rich += "<details open><summary><b>🎞 EXIF (" + std::to_string(m.exif.size()) + ")</b></summary><table bordered>";
@@ -527,21 +530,21 @@ static void cmd_photometa(koto_ctx* ctx, const koto_api* api) {
         std::snprintf(cbuf, sizeof(cbuf), "%.6f, %.6f", m.lat, m.lon);
         std::string gmaps = "https://maps.google.com/?q=" + std::string(cbuf);
         rich += "<details open><summary><b>📍 GPS</b></summary><table bordered>"
-                "<tr><th align=\"left\">Coords</th><td><code>" + std::string(cbuf) + "</code></td></tr>";
+                "<tr><th align=\"left\">" + std::string(en ? "Coords" : "Координаты") + "</th><td><code>" + std::string(cbuf) + "</code></td></tr>";
         if (m.has_alt) {
-            char abuf[32]; std::snprintf(abuf, sizeof(abuf), "%.1f m", m.alt);
-            rich += "<tr><th align=\"left\">Altitude</th><td><code>" + std::string(abuf) + "</code></td></tr>";
+            char abuf[32]; std::snprintf(abuf, sizeof(abuf), en ? "%.1f m" : "%.1f м", m.alt);
+            rich += "<tr><th align=\"left\">" + std::string(en ? "Altitude" : "Высота") + "</th><td><code>" + std::string(abuf) + "</code></td></tr>";
         }
         rich += "</table><tg-button-row>"
                 "<tg-button type=\"url\" url=\"" + esc(gmaps) + "\" style=\"primary\">🗺 Google Maps</tg-button>"
-                "<tg-button type=\"copy_text\" text=\"" + std::string(cbuf) + "\">📋 Copy GPS</tg-button>"
+                "<tg-button type=\"copy_text\" text=\"" + std::string(cbuf) + "\">" + std::string(en ? "📋 Copy GPS" : "📋 Копировать GPS") + "</tg-button>"
                 "</tg-button-row></details>";
         fb += "\n📍 <b>GPS:</b> <a href=\"" + esc(gmaps) + "\"><code>" + std::string(cbuf) + "</code></a>\n";
     }
 
     if (!m.png_text.empty()) {
-        rich += "<details><summary><b>🧩 PNG Chunks (" + std::to_string(m.png_text.size()) + ")</b></summary><table bordered>";
-        fb += "\n<b>🧩 PNG Chunks:</b>\n";
+        rich += "<details><summary><b>" + std::string(en ? "🧩 PNG Chunks (" : "🧩 PNG-чанки (") + std::to_string(m.png_text.size()) + ")</b></summary><table bordered>";
+        fb += en ? "\n<b>🧩 PNG Chunks:</b>\n" : "\n<b>🧩 PNG-чанки:</b>\n";
         for (const auto& [k, v] : m.png_text) {
             rich += "<tr><th align=\"left\">" + esc(k) + "</th><td><code>" + esc(v) + "</code></td></tr>";
             fb += "• " + esc(k) + ": <code>" + esc(v) + "</code>\n";
@@ -574,12 +577,12 @@ static void cmd_photometa(koto_ctx* ctx, const koto_api* api) {
 
 extern "C" __attribute__((visibility("default"))) const koto_module* koto_module_register(void) {
     static const koto_command CMDS[] = {
-        {"photometa", &cmd_photometa, KOTO_LEVEL_TRUSTED, "[ru] Извлечь полные метаданные фото/файла (EXIF, GPS, PNG, XMP). [en] Extract full image metadata.", "[-j]"},
+        {"photometa", &cmd_photometa, KOTO_LEVEL_TRUSTED, "[ru] Извлечь полные метаданные фото/файла (EXIF, GPS, PNG, XMP). [en] Extract full image metadata (EXIF, GPS, PNG, XMP).", "[-j]"},
     };
     static const koto_module MOD = {
         KOTO_MODULE_ABI, "photometa",
-        "[ru] Извлечение метаданных фото и файлов (EXIF, GPS, PNG-чанки, XMP) с Rich-таблицами (by @pixelazer_modules). [en] Extract full EXIF/GPS/PNG/XMP metadata.",
-        "1.0.0", 121, 0,
+        "[ru] Извлечение метаданных фото и файлов (EXIF, GPS, PNG-чанки, XMP) с Rich-таблицами (by @pixelazer_modules). [en] Extract full image metadata (EXIF, GPS, PNG chunks, XMP) with Rich tables (by @pixelazer_modules).",
+        "1.0.1", 121, 0,
         CMDS, 1,
         nullptr, 0, nullptr, nullptr, 0, nullptr
     };

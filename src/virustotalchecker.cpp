@@ -11,7 +11,7 @@
 namespace {
 using json = nlohmann::json;
 
-constexpr const char* VERSION = "1.0.1";
+constexpr const char* VERSION = "1.0.2";
 
 // Simple portable MD5 implementation
 struct MD5Context {
@@ -157,13 +157,13 @@ std::string trim(const std::string& s) {
     return s.substr(start, end - start + 1);
 }
 
-std::string format_size(size_t bytes) {
-    if (bytes < 1024) return std::to_string(bytes) + " B";
+std::string format_size(size_t bytes, bool en) {
+    if (bytes < 1024) return std::to_string(bytes) + (en ? " B" : " Б");
     if (bytes < 1024 * 1024) {
-        std::ostringstream ss; ss << std::fixed << std::setprecision(1) << (bytes / 1024.0) << " KB";
+        std::ostringstream ss; ss << std::fixed << std::setprecision(1) << (bytes / 1024.0) << (en ? " KB" : " КБ");
         return ss.str();
     }
-    std::ostringstream ss; ss << std::fixed << std::setprecision(2) << (bytes / (1024.0 * 1024.0)) << " MB";
+    std::ostringstream ss; ss << std::fixed << std::setprecision(2) << (bytes / (1024.0 * 1024.0)) << (en ? " MB" : " МБ");
     return ss.str();
 }
 
@@ -183,11 +183,11 @@ void cmd_vtstatus(koto_ctx* ctx, const koto_api* api) {
     bool has_key = !key.empty() && key.size() >= 32;
 
     api->c_reset(ctx);
-    api->c_fmt(ctx, "🛡️ VirusTotal Checker · Status (by kote)\n\n", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, en ? "🛡️ VirusTotal Checker · Status (by kote)\n\n" : "🛡️ VirusTotal Checker · Статус (by kote)\n\n", KOTO_ENT_BOLD);
     
     std::string status_line = (en ? "• Module version: v" : "• Версия модуля: v") + std::string(VERSION) + "\n";
     status_line += en ? "• Architecture: ARM64 / ARM32 (Native C++)\n" : "• Архитектура: ARM64 / ARM32 (Native C++)\n";
-    status_line += "• API Key: " + std::string(has_key ? ((en ? "✅ Configured (" : "✅ Настроен (") + key.substr(0, 6) + "…)") : (en ? "⚠️ Not configured (fast hash mode active)" : "⚠️ Не настроен (работает быстрый режим хэшей)")) + "\n";
+    status_line += (en ? "• API Key: " : "• Ключ API: ") + std::string(has_key ? ((en ? "✅ Configured (" : "✅ Настроен (") + key.substr(0, 6) + "…)") : (en ? "⚠️ Not configured (fast hash mode active)" : "⚠️ Не настроен (работает быстрый режим хэшей)")) + "\n";
     status_line += en ? "• Hash mode: SHA-256 + MD5 (hardware accelerated)\n\n" : "• Режим хэширования: SHA-256 + MD5 (аппаратное ускорение)\n\n";
     status_line += en ? "To configure API key, run: .cfg virustotalchecker" : "Для настройки API ключа введите: .cfg virustotalchecker";
 
@@ -250,7 +250,7 @@ void cmd_chash(koto_ctx* ctx, const koto_api* api) {
 
     if (data.empty() && !args.empty()) {
         data.assign(args.begin(), args.end());
-        file_name = "text_input";
+        file_name = en ? "text_input" : "текст";
     }
 
     if (data.empty()) {
@@ -271,7 +271,7 @@ void cmd_chash(koto_ctx* ctx, const koto_api* api) {
         api->c_text(ctx, en ? "📄 Name: " : "📄 Имя: ");
         api->c_fmt(ctx, file_name.c_str(), KOTO_ENT_CODE);
         api->c_text(ctx, en ? "\n📦 Size: " : "\n📦 Размер: ");
-        api->c_text(ctx, format_size(data.size()).c_str());
+        api->c_text(ctx, format_size(data.size(), en).c_str());
         api->c_text(ctx, "\n\n");
     }
 
@@ -371,7 +371,7 @@ void cmd_vtcheck(koto_ctx* ctx, const koto_api* api) {
                         if (j.contains("scans") && j["scans"].is_object()) {
                             for (auto& el : j["scans"].items()) {
                                 if (el.value().value("detected", false)) {
-                                    detections.push_back({el.key(), el.value().value("result", "Malicious")});
+                                    detections.push_back({el.key(), el.value().value("result", en ? "Malicious" : "Вредоносно")});
                                 }
                             }
                         }
@@ -386,10 +386,10 @@ void cmd_vtcheck(koto_ctx* ctx, const koto_api* api) {
             api->c_text(ctx, en ? "📄 Name: " : "📄 Имя: ");
             api->c_fmt(ctx, file_name.c_str(), KOTO_ENT_CODE);
             api->c_text(ctx, en ? "\n📦 Size: " : "\n📦 Размер: ");
-            api->c_text(ctx, format_size(data.size()).c_str());
+            api->c_text(ctx, format_size(data.size(), en).c_str());
             api->c_text(ctx, "\n");
         }
-        api->c_text(ctx, "🔑 SHA-256:\n");
+        api->c_text(ctx, target_hash.size() == 64 ? "🔑 SHA-256:\n" : (en ? "🔑 Hash:\n" : "🔑 Хэш:\n"));
         api->c_fmt(ctx, target_hash.c_str(), KOTO_ENT_CODE);
         api->c_text(ctx, "\n\n");
 
@@ -434,13 +434,13 @@ void cmd_vtcheck(koto_ctx* ctx, const koto_api* api) {
 
 // ── Settings & Commands ──────────────────────────────────────────────────────
 const koto_setting_field SETTINGS[] = {
-    {"api_key", "VirusTotal API Key (virustotal.com/gui/my-apikey)", KOTO_FIELD_STR, "", nullptr}
+    {"api_key", "[ru] Ключ VirusTotal API (virustotal.com/gui/my-apikey) [en] VirusTotal API Key (virustotal.com/gui/my-apikey)", KOTO_FIELD_STR, "", nullptr}
 };
 
 const koto_command COMMANDS[] = {
-    {"vtcheck", cmd_vtcheck, KOTO_LEVEL_TRUSTED, "[ru] Проверить файл, хэш или URL через VirusTotal (by kote) [en] Check file, hash or URL via VirusTotal (by kote).", "[ru] [хэш|url] или reply на файл [en] [hash|url] or reply to file"},
-    {"vt", cmd_vtcheck, KOTO_LEVEL_TRUSTED, "[ru] Проверить файл, хэш или URL через VirusTotal (by kote) [en] Check file, hash or URL via VirusTotal (by kote).", "[ru] [хэш|url] или reply на файл [en] [hash|url] or reply to file"},
-    {"chash", cmd_chash, KOTO_LEVEL_TRUSTED, "[ru] Вычислить SHA-256 и MD5 хэш файла или строки [en] Compute SHA-256 and MD5 hash of file or string.", "[ru] [строка] или reply на файл [en] [string] or reply to file"},
+    {"vtcheck", cmd_vtcheck, KOTO_LEVEL_TRUSTED, "[ru] Проверить файл, хэш или URL через VirusTotal (by kote) [en] Check file, hash or URL via VirusTotal (by kote).", "[hash|url|reply]"},
+    {"vt", cmd_vtcheck, KOTO_LEVEL_TRUSTED, "[ru] Проверить файл, хэш или URL через VirusTotal (by kote) [en] Check file, hash or URL via VirusTotal (by kote).", "[hash|url|reply]"},
+    {"chash", cmd_chash, KOTO_LEVEL_TRUSTED, "[ru] Вычислить SHA-256 и MD5 хэш файла или строки [en] Compute SHA-256 and MD5 hash of file or string.", "[text|reply]"},
     {"vtstatus", cmd_vtstatus, KOTO_LEVEL_TRUSTED, "[ru] Статус модуля VirusTotal Checker и проверка ключа [en] VirusTotal module status and API key check.", nullptr},
     {"vthelp", cmd_vthelp, KOTO_LEVEL_TRUSTED, "[ru] Справка по модулю VirusTotal Checker [en] VirusTotal Checker module help.", nullptr}
 };

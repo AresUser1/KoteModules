@@ -23,7 +23,7 @@ using Json = nlohmann::json;
 
 namespace {
 
-constexpr const char* VERSION = "1.0.0";
+constexpr const char* VERSION = "1.0.1";
 constexpr const char* KV_KEY  = "chatguard_cfg_v1";
 
 struct Config {
@@ -540,7 +540,7 @@ static void cmd_aslist(koto_ctx* ctx, const koto_api* api) {
     }
 
     std::string out = en ? "🛡 <b>ChatGuard — Banned Words</b>\n" : "🛡 <b>ChatGuard — Запрещённые слова</b>\n";
-    out += (en ? "• Global: " : "• Везде (.asall): ") + std::string(all_on ? "✅" : "❌") + "\n";
+    out += (en ? "• Global (.asall): " : "• Везде (.asall): ") + std::string(all_on ? "✅" : "❌") + "\n";
     out += (en ? "• This chat: " : "• Этот чат: ") + std::string(here_on ? "✅" : "❌") + "\n";
     out += (en ? "• Banned packs: " : "• Стикерпаков в бане: ") + std::to_string(packs_cnt)
         + (en ? " | Deleted: " : " | Удалено: ") + std::to_string(del_cnt) + "\n\n";
@@ -654,8 +654,8 @@ static void cmd_aspacklist(koto_ctx* ctx, const koto_api* api) {
 static const koto_command COMMANDS[] = {
     {"asall",      cmd_asall,      KOTO_LEVEL_OWNER, "[ru] Включить защиту для всех групп и ЛС (аргумент off чтобы выключить везде). [en] Enable guard for all groups and PMs (pass off to disable everywhere).", "[off]"},
     {"astoggle",   cmd_astoggle,   KOTO_LEVEL_OWNER, "[ru] Включить или выключить защиту в этом чате. [en] Toggle guard in current chat.", nullptr},
-    {"asadd",      cmd_asadd,      KOTO_LEVEL_OWNER, "[ru] Добавить запрещённое слово. [en] Add banned word.", "<слово>"},
-    {"asdel",      cmd_asdel,      KOTO_LEVEL_OWNER, "[ru] Удалить запрещённое слово. [en] Remove banned word.", "<слово>"},
+    {"asadd",      cmd_asadd,      KOTO_LEVEL_OWNER, "[ru] Добавить запрещённое слово. [en] Add banned word.", "<word>"},
+    {"asdel",      cmd_asdel,      KOTO_LEVEL_OWNER, "[ru] Удалить запрещённое слово. [en] Remove banned word.", "<word>"},
     {"aslist",     cmd_aslist,     KOTO_LEVEL_OWNER, "[ru] Показать список запрещённых слов и статус. [en] Show banned words list and status.", nullptr},
     {"aspack",     cmd_aspack,     KOTO_LEVEL_OWNER, "[ru] Добавить стикерпак в бан (ответом на стикер или по id). [en] Ban stickerpack (reply to sticker or by id).", "[id]"},
     {"aspackdel",  cmd_aspackdel,  KOTO_LEVEL_OWNER, "[ru] Убрать стикерпак из бана (ответом на стикер или по id). [en] Unban stickerpack (reply to sticker or by id).", "[id]"},

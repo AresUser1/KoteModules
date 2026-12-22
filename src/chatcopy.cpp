@@ -35,7 +35,7 @@ namespace {
 using json = nlohmann::json;
 
 constexpr const char* MODULE_NAME    = "chatcopy";
-constexpr const char* MODULE_VERSION = "1.7.0";
+constexpr const char* MODULE_VERSION = "1.7.1";
 
 constexpr const char* DB_WATCHES     = "cc_watches_v1";
 constexpr const char* DB_TOPIC_MAP   = "cc_topic_map_v1";
@@ -60,15 +60,17 @@ static FilterType filter_from_str(const std::string& s) {
     return FilterType::All;
 }
 
-static std::string filter_label_ru(FilterType f) {
+static std::string filter_label(FilterType f, bool en) {
     switch (f) {
-        case FilterType::Media:      return "📎 Только медиа";
-        case FilterType::PhotoVideo: return "📷 Фото и видео";
-        case FilterType::Docs:       return "💼 Документы";
-        case FilterType::Text:       return "📝 Только текст";
-        default:                     return "📄 Все сообщения";
+        case FilterType::Media:      return en ? "📎 Media only" : "📎 Только медиа";
+        case FilterType::PhotoVideo: return en ? "📷 Photos & videos" : "📷 Фото и видео";
+        case FilterType::Docs:       return en ? "💼 Documents" : "💼 Документы";
+        case FilterType::Text:       return en ? "📝 Text only" : "📝 Только текст";
+        default:                     return en ? "📄 All messages" : "📄 Все сообщения";
     }
 }
+
+enum class TaskStatus { Idle, Starting, Copying, FloodWait, Stopped, Finished };
 
 struct CopyOptions {
     std::string src_raw;
@@ -97,9 +99,22 @@ struct ActiveTask {
     int last_id = 0;
     int floods = 0;
     int flood_total_sec = 0;
+    int flood_wait_cur_sec = 0;
     long long started_at = 0;
-    std::string status_text;
+    TaskStatus status = TaskStatus::Idle;
 };
+
+static std::string task_status_label(const ActiveTask& t, bool en) {
+    if (t.paused) return en ? "⏸ Paused" : "⏸ На паузе";
+    switch (t.status) {
+        case TaskStatus::Starting:  return en ? "Starting..." : "Запуск...";
+        case TaskStatus::Copying:   return en ? "Copying..." : "Копирование...";
+        case TaskStatus::FloodWait: return "⏸ FloodWait " + std::to_string(t.flood_wait_cur_sec) + (en ? "s..." : "с...");
+        case TaskStatus::Stopped:   return en ? "Stopped" : "Остановлено";
+        case TaskStatus::Finished:  return en ? "Finished" : "Завершено";
+        default:                    return en ? "Idle" : "Ожидание";
+    }
+}
 
 struct WatchRule {
     long long src_id = 0;
@@ -252,15 +267,15 @@ static int parse_flood_wait_sec(const std::string& err) {
     return sec;
 }
 
-static std::string fmt_duration(long long sec) {
+static std::string fmt_duration(long long sec, bool en) {
     if (sec < 0) sec = 0;
     long long h = sec / 3600;
     long long m = (sec % 3600) / 60;
     long long s = sec % 60;
     std::ostringstream oss;
-    if (h > 0) oss << h << "ч ";
-    if (m > 0 || h > 0) oss << m << "м ";
-    oss << s << "с";
+    if (h > 0) oss << h << (en ? "h " : "ч ");
+    if (m > 0 || h > 0) oss << m << (en ? "m " : "м ");
+    oss << s << (en ? "s" : "с");
     return oss.str();
 }
 
@@ -277,15 +292,16 @@ static ResolvedChat resolve_chat_spec(koto_ctx* ctx, const koto_api* api, const 
     ResolvedChat rc;
     std::string s = trim_str(raw);
     if (s.empty()) return rc;
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     if (s == "here" || s == ".") {
         rc.chat_id = api->chat_id ? api->chat_id(ctx) : 0;
-        rc.title = "Текущий чат (" + std::to_string(rc.chat_id) + ")";
+        rc.title = (en ? "Current chat (" : "Текущий чат (") + std::to_string(rc.chat_id) + ")";
         return rc;
     }
     if (s == "me" || s == "self" || s == "saved") {
         rc.chat_id = api->get_me ? api->get_me(ctx) : 0;
-        rc.title = "Избранное";
+        rc.title = en ? "Saved Messages" : "Избранное";
         return rc;
     }
 
@@ -301,7 +317,7 @@ static ResolvedChat resolve_chat_spec(koto_ctx* ctx, const koto_api* api, const 
         }
         if (!parts.empty() && std::all_of(parts[0].begin(), parts[0].end(), [](unsigned char c) { return std::isdigit(c); })) {
             rc.chat_id = -1000000000000LL - std::atoll(parts[0].c_str());
-            rc.title = "Chat " + parts[0];
+            rc.title = (en ? "Chat " : "Чат ") + parts[0];
             if (parts.size() >= 3) {
                 rc.detected_topic = std::atoi(parts[1].c_str());
                 rc.detected_msg = std::atoi(parts[2].c_str());
@@ -506,7 +522,8 @@ static int resolve_dest_topic(koto_ctx* ctx, const koto_api* api, long long src_
         if (it != g_topic_map.end()) return it->second;
     }
 
-    std::string title = "Topic #" + std::to_string(src_topic_id);
+    bool en = koto_is_lang_en(ctx, api) != 0;
+    std::string title = (en ? "Topic #" : "Топик #") + std::to_string(src_topic_id);
     auto tit = src_titles.find(src_topic_id);
     if (tit != src_titles.end() && !tit->second.empty()) title = tit->second;
 
@@ -560,7 +577,8 @@ static bool forward_batch_with_retry(koto_ctx* ctx, const koto_api* api,
                 std::lock_guard<std::mutex> lk(g_mtx);
                 g_task.floods = out_floods;
                 g_task.flood_total_sec = out_flood_sec;
-                g_task.status_text = "⏸ FloodWait " + std::to_string(wait_s) + "с...";
+                g_task.flood_wait_cur_sec = wait_s;
+                g_task.status = TaskStatus::FloodWait;
             }
             sleep_interruptible(wait_s * 1000);
             continue;
@@ -586,24 +604,26 @@ static bool forward_batch_with_retry(koto_ctx* ctx, const koto_api* api,
 
 // ── Статус и панель управления ───────────────────────────────────────────────
 
-static std::string build_panel_html() {
+static std::string build_panel_html(bool en) {
     std::lock_guard<std::mutex> lk(g_mtx);
     std::ostringstream oss;
     oss << "📊 <b>ChatCopy v" << MODULE_VERSION << "</b>\n\n";
     if (g_task.running) {
         long long elapsed = static_cast<long long>(std::time(nullptr)) - g_task.started_at;
         double speed = (elapsed > 0) ? (g_task.copied * 60.0 / elapsed) : 0.0;
-        oss << "🔄 <b>Активная задача:</b> " << g_task.opts.src_title << " → " << g_task.opts.dest_title << "\n";
-        oss << "├ Статус: <code>" << (g_task.paused ? "⏸ На паузе" : g_task.status_text) << "</code>\n";
-        oss << "├ Скопировано: <code>" << g_task.copied << "</code> (ID: <code>" << g_task.last_id << "</code>)\n";
-        oss << "├ Фильтр: " << filter_label_ru(g_task.opts.filter) << "\n";
-        oss << "├ Скорость: <code>" << static_cast<int>(speed) << " сообщ/мин</code> | ⏱ " << fmt_duration(elapsed) << "\n";
-        oss << "└ FloodWait'ов: <code>" << g_task.floods << "</code> (~" << g_task.flood_total_sec << "с)\n\n";
+        oss << (en ? "🔄 <b>Active task:</b> " : "🔄 <b>Активная задача:</b> ") << g_task.opts.src_title << " → " << g_task.opts.dest_title << "\n";
+        oss << (en ? "├ Status: <code>" : "├ Статус: <code>") << task_status_label(g_task, en) << "</code>\n";
+        oss << (en ? "├ Copied: <code>" : "├ Скопировано: <code>") << g_task.copied << "</code> (ID: <code>" << g_task.last_id << "</code>)\n";
+        oss << (en ? "├ Filter: " : "├ Фильтр: ") << filter_label(g_task.opts.filter, en) << "\n";
+        oss << (en ? "├ Speed: <code>" : "├ Скорость: <code>") << static_cast<int>(speed)
+            << (en ? " msg/min</code> | ⏱ " : " сообщ/мин</code> | ⏱ ") << fmt_duration(elapsed, en) << "\n";
+        oss << (en ? "└ FloodWaits: <code>" : "└ FloodWait'ов: <code>") << g_task.floods
+            << "</code> (~" << g_task.flood_total_sec << (en ? "s)\n\n" : "с)\n\n");
     } else {
-        oss << "ℹ️ Активных задач копирования нет.\n\n";
+        oss << (en ? "ℹ️ No active copy tasks.\n\n" : "ℹ️ Активных задач копирования нет.\n\n");
     }
-    oss << "👀 <b>Слежка (.ccwatch):</b> " << g_watches.size() << "\n";
-    oss << "🧵 <b>Топиков в кэше:</b> " << g_topic_map.size();
+    oss << (en ? "👀 <b>Watches (.ccwatch):</b> " : "👀 <b>Слежка (.ccwatch):</b> ") << g_watches.size() << "\n";
+    oss << (en ? "🧵 <b>Cached topics:</b> " : "🧵 <b>Топиков в кэше:</b> ") << g_topic_map.size();
     return oss.str();
 }
 
@@ -618,10 +638,12 @@ static void edit_html_msg(koto_ctx* ctx, const koto_api* api, long long cid, int
 static void cmd_chatcopy(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_OWNER)) return;
     load_db_once(ctx, api);
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     if (!koto::services::available(ctx, api, 122)) {
         api->c_reset(ctx);
-        api->c_text(ctx, "❌ Нужен KoteLoader v0.4.25+ (Host 122).");
+        api->c_text(ctx, en ? "❌ KoteLoader v0.4.25+ (Host 122) is required."
+                            : "❌ Нужен KoteLoader v0.4.25+ (Host 122).");
         api->c_edit(ctx, KOTO_NO_LINK_PREVIEW);
         return;
     }
@@ -634,13 +656,15 @@ static void cmd_chatcopy(koto_ctx* ctx, const koto_api* api) {
     CopyOptions opt;
     if (!parse_copy_args(ctx, api, args, opt)) {
         api->c_reset(ctx);
-        api->c_text(ctx, "❌ Синтаксис: .chatcopy <src> <dest> [start_id:final_id] [-n] [-dmc] [--noflood] [-status] [--itopic 1] [-theme123] [--media|--photo_video|--docs|--text]\nПодробно: .cchelp");
+        api->c_text(ctx, en
+            ? "❌ Usage: .chatcopy <src> <dest> [start_id:final_id] [-n] [-dmc] [--noflood] [-status] [--itopic 1] [-theme123] [--media|--photo_video|--docs|--text]\nDetails: .cchelp"
+            : "❌ Синтаксис: .chatcopy <src> <dest> [start_id:final_id] [-n] [-dmc] [--noflood] [-status] [--itopic 1] [-theme123] [--media|--photo_video|--docs|--text]\nПодробно: .cchelp");
         api->c_edit(ctx, KOTO_NO_LINK_PREVIEW);
         return;
     }
 
     if (opt.status_only) {
-        edit_html_msg(ctx, api, cid, mid, build_panel_html());
+        edit_html_msg(ctx, api, cid, mid, build_panel_html(en));
         return;
     }
 
@@ -648,7 +672,9 @@ static void cmd_chatcopy(koto_ctx* ctx, const koto_api* api) {
         std::lock_guard<std::mutex> lk(g_mtx);
         if (g_task.running) {
             api->c_reset(ctx);
-            api->c_text(ctx, "⚠️ Копирование уже идёт! Проверить: .ccpanel | Остановить: .stopchatcopy");
+            api->c_text(ctx, en
+                ? "⚠️ A copy task is already running! Status: .ccpanel | Stop: .stopchatcopy"
+                : "⚠️ Копирование уже идёт! Проверить: .ccpanel | Остановить: .stopchatcopy");
             api->c_edit(ctx, KOTO_NO_LINK_PREVIEW);
             return;
         }
@@ -659,7 +685,7 @@ static void cmd_chatcopy(koto_ctx* ctx, const koto_api* api) {
         g_task.opts = opt;
         g_task.last_id = opt.start_id;
         g_task.started_at = static_cast<long long>(std::time(nullptr));
-        g_task.status_text = "Запуск...";
+        g_task.status = TaskStatus::Starting;
     }
 
     int batch_size = 20, delay_sec = 2, flood_buf = 5;
@@ -668,7 +694,7 @@ static void cmd_chatcopy(koto_ctx* ctx, const koto_api* api) {
     get_cfg_int(ctx, api, "flood_buffer", 5, 0, 120, flood_buf);
     if (opt.noflood) delay_sec = 0;
 
-    edit_html_msg(ctx, api, cid, mid, build_panel_html());
+    edit_html_msg(ctx, api, cid, mid, build_panel_html(en));
 
     // Подгружаем названия топиков источника (если это форум и -theme не задан принудительно)
     std::unordered_map<int, std::string> src_topics;
@@ -693,7 +719,7 @@ static void cmd_chatcopy(koto_ctx* ctx, const koto_api* api) {
         {
             std::lock_guard<std::mutex> lk(g_mtx);
             g_task.paused = false;
-            g_task.status_text = "Копирование...";
+            g_task.status = TaskStatus::Copying;
         }
 
         // Читаем пачку сообщений от cursor_id вверх (oldest -> newest) через raw messages.getHistory
@@ -795,7 +821,7 @@ static void cmd_chatcopy(koto_ctx* ctx, const koto_api* api) {
         }
         if (now - last_ui_update >= 4) {
             last_ui_update = now;
-            edit_html_msg(ctx, api, cid, mid, build_panel_html());
+            edit_html_msg(ctx, api, cid, mid, build_panel_html(en));
         }
         if (opt.final_id > 0 && cursor_id > opt.final_id) break;
     }
@@ -808,18 +834,21 @@ static void cmd_chatcopy(koto_ctx* ctx, const koto_api* api) {
         g_task.running = false;
         g_task.paused = false;
         g_task.copied = copied_total;
-        g_task.status_text = stopped ? "Остановлено" : "Завершено";
+        g_task.status = stopped ? TaskStatus::Stopped : TaskStatus::Finished;
     }
 
     std::ostringstream done;
-    done << (stopped ? "🛑 <b>ChatCopy остановлен</b>\n\n" : "✅ <b>ChatCopy: задача выполнена</b>\n\n");
+    done << (stopped
+        ? (en ? "🛑 <b>ChatCopy stopped</b>\n\n" : "🛑 <b>ChatCopy остановлен</b>\n\n")
+        : (en ? "✅ <b>ChatCopy: task completed</b>\n\n" : "✅ <b>ChatCopy: задача выполнена</b>\n\n"));
     done << "📥 " << opt.src_title << " → 📤 " << opt.dest_title << "\n";
-    done << "📦 Перенесено: <b>" << copied_total << "</b> сообщ.\n";
-    done << "📎 Фильтр: " << filter_label_ru(opt.filter) << "\n";
-    done << "👤 Без автора: " << (opt.drop_author ? "да" : "нет")
-         << " | 💬 Без подписей: " << (opt.drop_media_captions ? "да" : "нет") << "\n";
-    done << "⏱ Длительность: <b>" << fmt_duration(duration) << "</b> (" << static_cast<int>(avg_speed) << "/мин)";
-    if (floods > 0) done << "\n⏸ FloodWait'ов: " << floods << " (~" << flood_sec << "с)";
+    done << (en ? "📦 Copied: <b>" : "📦 Перенесено: <b>") << copied_total << (en ? "</b> msgs.\n" : "</b> сообщ.\n");
+    done << (en ? "📎 Filter: " : "📎 Фильтр: ") << filter_label(opt.filter, en) << "\n";
+    done << (en ? "👤 Drop author: " : "👤 Без автора: ") << (opt.drop_author ? (en ? "yes" : "да") : (en ? "no" : "нет"))
+         << (en ? " | 💬 Drop captions: " : " | 💬 Без подписей: ") << (opt.drop_media_captions ? (en ? "yes" : "да") : (en ? "no" : "нет")) << "\n";
+    done << (en ? "⏱ Duration: <b>" : "⏱ Длительность: <b>") << fmt_duration(duration, en)
+         << "</b> (" << static_cast<int>(avg_speed) << (en ? "/min)" : "/мин)");
+    if (floods > 0) done << (en ? "\n⏸ FloodWaits: " : "\n⏸ FloodWait'ов: ") << floods << " (~" << flood_sec << (en ? "s)" : "с)");
     edit_html_msg(ctx, api, cid, mid, done.str());
 }
 
@@ -828,6 +857,7 @@ static void cmd_chatcopy(koto_ctx* ctx, const koto_api* api) {
 static void cmd_ccwatch(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_OWNER)) return;
     load_db_once(ctx, api);
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     long long cid = api->chat_id ? api->chat_id(ctx) : 0;
     int mid = static_cast<int>(api->msg_id ? api->msg_id(ctx) : 0);
@@ -836,18 +866,22 @@ static void cmd_ccwatch(koto_ctx* ctx, const koto_api* api) {
 
     if (args.empty() || args == "list") {
         std::ostringstream oss;
-        oss << "👀 <b>Активные слежки ChatCopy (.ccwatch)</b>\n\n";
+        oss << (en ? "👀 <b>Active ChatCopy watches (.ccwatch)</b>\n\n"
+                   : "👀 <b>Активные слежки ChatCopy (.ccwatch)</b>\n\n");
         std::lock_guard<std::mutex> lk(g_mtx);
         if (g_watches.empty()) {
-            oss << "<i>Список пуст. Добавить:</i>\n<code>.ccwatch &lt;src&gt; &lt;dest&gt; [-n] [-dmc] [-theme123] [--media|--text]</code>";
+            oss << (en
+                ? "<i>List is empty. Add one:</i>\n<code>.ccwatch &lt;src&gt; &lt;dest&gt; [-n] [-dmc] [-theme123] [--media|--text]</code>"
+                : "<i>Список пуст. Добавить:</i>\n<code>.ccwatch &lt;src&gt; &lt;dest&gt; [-n] [-dmc] [-theme123] [--media|--text]</code>");
         } else {
             for (size_t i = 0; i < g_watches.size(); ++i) {
                 const auto& w = g_watches[i];
                 oss << (i + 1) << ". <b>" << w.src_title << "</b> (<code>" << w.src_id << "</code>) → <b>"
-                    << w.dest_title << "</b> | " << filter_label_ru(w.filter)
-                    << " | скоп.: " << w.copied << "\n";
+                    << w.dest_title << "</b> | " << filter_label(w.filter, en)
+                    << (en ? " | copied: " : " | скоп.: ") << w.copied << "\n";
             }
-            oss << "\n🗑 Удалить: <code>.ccwatch del &lt;src_id|all&gt;</code>";
+            oss << (en ? "\n🗑 Delete: <code>.ccwatch del &lt;src_id|all&gt;</code>"
+                       : "\n🗑 Удалить: <code>.ccwatch del &lt;src_id|all&gt;</code>");
         }
         edit_html_msg(ctx, api, cid, mid, oss.str());
         return;
@@ -858,7 +892,7 @@ static void cmd_ccwatch(koto_ctx* ctx, const koto_api* api) {
         int removed = 0;
         {
             std::lock_guard<std::mutex> lk(g_mtx);
-            if (target == "all") {
+            if (target == "all" || target == "все") {
                 removed = static_cast<int>(g_watches.size());
                 g_watches.clear();
             } else {
@@ -872,7 +906,9 @@ static void cmd_ccwatch(koto_ctx* ctx, const koto_api* api) {
         }
         save_watches(ctx, api);
         api->c_reset(ctx);
-        std::string msg = removed > 0 ? ("🗑 Удалено слежек: " + std::to_string(removed)) : "❌ Слежка с таким ID не найдена.";
+        std::string msg = removed > 0
+            ? ((en ? "🗑 Removed watches: " : "🗑 Удалено слежек: ") + std::to_string(removed))
+            : (en ? "❌ No watch found with that ID." : "❌ Слежка с таким ID не найдена.");
         api->c_text(ctx, msg.c_str());
         api->c_edit(ctx, KOTO_NO_LINK_PREVIEW);
         return;
@@ -881,7 +917,9 @@ static void cmd_ccwatch(koto_ctx* ctx, const koto_api* api) {
     CopyOptions opt;
     if (!parse_copy_args(ctx, api, args, opt)) {
         api->c_reset(ctx);
-        api->c_text(ctx, "❌ Синтаксис: .ccwatch <src> <dest> [-n] [-dmc] [--itopic 1] [-theme123] [--media|--photo_video|--docs|--text]");
+        api->c_text(ctx, en
+            ? "❌ Usage: .ccwatch <src> <dest> [-n] [-dmc] [--itopic 1] [-theme123] [--media|--photo_video|--docs|--text]"
+            : "❌ Синтаксис: .ccwatch <src> <dest> [-n] [-dmc] [--itopic 1] [-theme123] [--media|--photo_video|--docs|--text]");
         api->c_edit(ctx, KOTO_NO_LINK_PREVIEW);
         return;
     }
@@ -907,40 +945,42 @@ static void cmd_ccwatch(koto_ctx* ctx, const koto_api* api) {
     save_watches(ctx, api);
 
     std::ostringstream oss;
-    oss << "👀 <b>Наблюдение активировано</b>\n";
+    oss << (en ? "👀 <b>Watch activated</b>\n" : "👀 <b>Наблюдение активировано</b>\n");
     oss << "ID: <code>" << w.src_id << "</code>\n";
     oss << w.src_title << " → " << w.dest_title << "\n";
-    oss << "👤 Без автора: " << (w.drop_author ? "да" : "нет")
-        << " | 💬 Без подписей: " << (w.drop_media_captions ? "да" : "нет") << "\n";
-    oss << "📎 Фильтр: " << filter_label_ru(w.filter);
-    if (w.forced_dest_topic > 0) oss << "\n🧵 Топик назначения: <code>" << w.forced_dest_topic << "</code>";
+    oss << (en ? "👤 Drop author: " : "👤 Без автора: ") << (w.drop_author ? (en ? "yes" : "да") : (en ? "no" : "нет"))
+        << (en ? " | 💬 Drop captions: " : " | 💬 Без подписей: ") << (w.drop_media_captions ? (en ? "yes" : "да") : (en ? "no" : "нет")) << "\n";
+    oss << (en ? "📎 Filter: " : "📎 Фильтр: ") << filter_label(w.filter, en);
+    if (w.forced_dest_topic > 0) oss << (en ? "\n🧵 Destination topic: <code>" : "\n🧵 Топик назначения: <code>") << w.forced_dest_topic << "</code>";
     edit_html_msg(ctx, api, cid, mid, oss.str());
 }
 
 // ── Интерактивная панель .ccpanel ────────────────────────────────────────────
 
-static std::string build_panel_md() {
+static std::string build_panel_md(bool en) {
     std::lock_guard<std::mutex> lk(g_mtx);
     std::ostringstream oss;
     oss << "📊 **ChatCopy v" << MODULE_VERSION << "**\n\n";
     if (g_task.running) {
         long long elapsed = static_cast<long long>(std::time(nullptr)) - g_task.started_at;
         double speed = (elapsed > 0) ? (g_task.copied * 60.0 / elapsed) : 0.0;
-        oss << "🔄 **Активная задача:** " << g_task.opts.src_title << " → " << g_task.opts.dest_title << "\n";
-        oss << "├ Статус: `" << (g_task.paused ? "⏸ На паузе" : g_task.status_text) << "`\n";
-        oss << "├ Скопировано: `" << g_task.copied << "` (ID: `" << g_task.last_id << "`)\n";
-        oss << "├ Фильтр: " << filter_label_ru(g_task.opts.filter) << "\n";
-        oss << "├ Скорость: `" << static_cast<int>(speed) << " сообщ/мин` | ⏱ " << fmt_duration(elapsed) << "\n";
-        oss << "└ FloodWait'ов: `" << g_task.floods << "` (~" << g_task.flood_total_sec << "с)\n\n";
+        oss << (en ? "🔄 **Active task:** " : "🔄 **Активная задача:** ") << g_task.opts.src_title << " → " << g_task.opts.dest_title << "\n";
+        oss << (en ? "├ Status: `" : "├ Статус: `") << task_status_label(g_task, en) << "`\n";
+        oss << (en ? "├ Copied: `" : "├ Скопировано: `") << g_task.copied << "` (ID: `" << g_task.last_id << "`)\n";
+        oss << (en ? "├ Filter: " : "├ Фильтр: ") << filter_label(g_task.opts.filter, en) << "\n";
+        oss << (en ? "├ Speed: `" : "├ Скорость: `") << static_cast<int>(speed)
+            << (en ? " msg/min` | ⏱ " : " сообщ/мин` | ⏱ ") << fmt_duration(elapsed, en) << "\n";
+        oss << (en ? "└ FloodWaits: `" : "└ FloodWait'ов: `") << g_task.floods
+            << "` (~" << g_task.flood_total_sec << (en ? "s)\n\n" : "с)\n\n");
     } else {
-        oss << "ℹ️ Активных задач копирования нет.\n\n";
+        oss << (en ? "ℹ️ No active copy tasks.\n\n" : "ℹ️ Активных задач копирования нет.\n\n");
     }
-    oss << "👀 **Слежка (.ccwatch):** " << g_watches.size() << "\n";
-    oss << "🧵 **Топиков в кэше:** " << g_topic_map.size();
+    oss << (en ? "👀 **Watches (.ccwatch):** " : "👀 **Слежка (.ccwatch):** ") << g_watches.size() << "\n";
+    oss << (en ? "🧵 **Cached topics:** " : "🧵 **Топиков в кэше:** ") << g_topic_map.size();
     return oss.str();
 }
 
-static void build_panel_buttons(koto_ctx* ctx, const koto_api* api) {
+static void build_panel_buttons(koto_ctx* ctx, const koto_api* api, bool en) {
     bool running = false, paused = false;
     {
         std::lock_guard<std::mutex> lk(g_mtx);
@@ -948,22 +988,23 @@ static void build_panel_buttons(koto_ctx* ctx, const koto_api* api) {
         paused = g_task.paused;
     }
     if (running) {
-        api->c_button(ctx, paused ? "▶️ Продолжить" : "⏸ Пауза", paused ? "cc:resume" : "cc:pause", 1);
-        api->c_button(ctx, "🛑 Стоп", "cc:stop", 0);
+        api->c_button(ctx, paused ? (en ? "▶️ Resume" : "▶️ Продолжить") : (en ? "⏸ Pause" : "⏸ Пауза"), paused ? "cc:resume" : "cc:pause", 1);
+        api->c_button(ctx, en ? "🛑 Stop" : "🛑 Стоп", "cc:stop", 0);
     }
-    api->c_button(ctx, "👀 Слежка", "cc:watch", 1);
-    api->c_button(ctx, "🗑 Сброс топиков", "cc:clear_topics", 0);
-    api->c_button(ctx, "🔄 Обновить", "cc:refresh", 1);
+    api->c_button(ctx, en ? "👀 Watches" : "👀 Слежка", "cc:watch", 1);
+    api->c_button(ctx, en ? "🗑 Clear topics" : "🗑 Сброс топиков", "cc:clear_topics", 0);
+    api->c_button(ctx, en ? "🔄 Refresh" : "🔄 Обновить", "cc:refresh", 1);
 }
 
 static void cmd_ccpanel(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_OWNER)) return;
     load_db_once(ctx, api);
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     api->c_reset(ctx);
-    std::string md = build_panel_md();
+    std::string md = build_panel_md(en);
     api->c_markdown(ctx, md.c_str());
-    build_panel_buttons(ctx, api);
+    build_panel_buttons(ctx, api, en);
     if (api->is_outgoing && api->is_outgoing(ctx)) api->c_edit(ctx, KOTO_NO_LINK_PREVIEW);
     else api->c_reply(ctx, KOTO_NO_LINK_PREVIEW);
 }
@@ -971,6 +1012,7 @@ static void cmd_ccpanel(koto_ctx* ctx, const koto_api* api) {
 static void cmd_ccclear(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_OWNER)) return;
     load_db_once(ctx, api);
+    bool en = koto_is_lang_en(ctx, api) != 0;
 
     const char* raw_args = api->cmd_args ? api->cmd_args(ctx) : nullptr;
     std::string arg = raw_args ? trim_str(raw_args) : "topics";
@@ -982,15 +1024,15 @@ static void cmd_ccclear(koto_ctx* ctx, const koto_api* api) {
             g_topic_map.clear();
         }
         save_topic_map(ctx, api);
-        msg = "🗑 Кэш маппинга топиков очищен.";
+        msg = en ? "🗑 Topic mapping cache cleared." : "🗑 Кэш маппинга топиков очищен.";
     } else if (arg == "watch" || arg == "watches") {
         {
             std::lock_guard<std::mutex> lk(g_mtx);
             g_watches.clear();
         }
         save_watches(ctx, api);
-        msg = "🗑 Список слежки (.ccwatch) очищен.";
-    } else if (arg == "all") {
+        msg = en ? "🗑 Watch list (.ccwatch) cleared." : "🗑 Список слежки (.ccwatch) очищен.";
+    } else if (arg == "all" || arg == "все") {
         {
             std::lock_guard<std::mutex> lk(g_mtx);
             g_topic_map.clear();
@@ -998,9 +1040,9 @@ static void cmd_ccclear(koto_ctx* ctx, const koto_api* api) {
         }
         save_topic_map(ctx, api);
         save_watches(ctx, api);
-        msg = "🗑 Кэш топиков и список слежки полностью очищены.";
+        msg = en ? "🗑 Topic cache and watch list completely cleared." : "🗑 Кэш топиков и список слежки полностью очищены.";
     } else {
-        msg = "ℹ️ Использование: .ccclear topics | watch | all";
+        msg = en ? "ℹ️ Usage: .ccclear topics | watch | all" : "ℹ️ Использование: .ccclear topics | watch | all";
     }
 
     api->c_reset(ctx);
@@ -1010,39 +1052,60 @@ static void cmd_ccclear(koto_ctx* ctx, const koto_api* api) {
 
 static void cmd_stopchatcopy(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_OWNER)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
     g_stop_flag.store(true);
     g_pause_flag.store(false);
     api->c_reset(ctx);
-    api->c_text(ctx, "🛑 Копирование ChatCopy остановлено.");
+    api->c_text(ctx, en ? "🛑 ChatCopy task stopped." : "🛑 Копирование ChatCopy остановлено.");
     if (api->is_outgoing && api->is_outgoing(ctx)) api->c_edit(ctx, KOTO_NO_LINK_PREVIEW);
     else api->c_reply(ctx, KOTO_NO_LINK_PREVIEW);
 }
 
 static void cmd_cchelp(koto_ctx* ctx, const koto_api* api) {
     if (!api->check_permission(ctx, KOTO_LEVEL_OWNER)) return;
+    bool en = koto_is_lang_en(ctx, api) != 0;
     long long cid = api->chat_id ? api->chat_id(ctx) : 0;
     int mid = static_cast<int>(api->msg_id ? api->msg_id(ctx) : 0);
 
-    std::string help =
-        "📖 <b>Документация ChatCopy v1.7.0</b>\n\n"
-        "<b>1. Копирование истории:</b>\n"
-        "<code>.chatcopy &lt;src&gt; &lt;dest&gt; [start:end] [флаги]</code>\n"
-        "• <code>&lt;src&gt; / &lt;dest&gt;</code> — <code>@username</code>, <code>-100...</code>, <code>here</code>, <code>me</code> или ссылка <code>t.me/c/...</code>\n"
-        "• <code>start:end</code> — диапазон ID сообщений (например <code>100:500</code>)\n"
-        "• <code>-n</code> — без автора (drop author)\n"
-        "• <code>-dmc</code> — без подписей медиа (drop media captions)\n"
-        "• <code>--noflood</code> — без искусственной задержки\n"
-        "• <code>-status</code> — показать статус текущей задачи\n"
-        "• <code>--itopic 1</code> — игнорировать указанный топик форума\n"
-        "• <code>-theme123</code> — пересылать всё в конкретный топик #123\n"
-        "• Фильтры: <code>--media</code>, <code>--photo_video</code>, <code>--docs</code>, <code>--text</code>\n\n"
-        "<b>2. Живая слежка:</b>\n"
-        "<code>.ccwatch &lt;src&gt; &lt;dest&gt; [флаги]</code> — авто-пересылка новых сообщений\n"
-        "<code>.ccwatch list</code> / <code>.ccwatch del &lt;id|all&gt;</code>\n\n"
-        "<b>3. Управление:</b>\n"
-        "<code>.ccpanel</code> — интерактивная панель управления\n"
-        "<code>.ccclear topics|watch|all</code> — очистить кэш топиков/слежки\n"
-        "<code>.stopchatcopy</code> — остановить активное копирование";
+    std::string help = en
+        ? std::string("📖 <b>ChatCopy v") + MODULE_VERSION + " Documentation</b>\n\n"
+          "<b>1. History copying:</b>\n"
+          "<code>.chatcopy &lt;src&gt; &lt;dest&gt; [start:end] [flags]</code>\n"
+          "• <code>&lt;src&gt; / &lt;dest&gt;</code> — <code>@username</code>, <code>-100...</code>, <code>here</code>, <code>me</code>, or link <code>t.me/c/...</code>\n"
+          "• <code>start:end</code> — message ID range (e.g. <code>100:500</code>)\n"
+          "• <code>-n</code> — drop author\n"
+          "• <code>-dmc</code> — drop media captions\n"
+          "• <code>--noflood</code> — disable artificial delay\n"
+          "• <code>-status</code> — show current task status\n"
+          "• <code>--itopic 1</code> — ignore a specific forum topic\n"
+          "• <code>-theme123</code> — forward everything into topic #123\n"
+          "• Filters: <code>--media</code>, <code>--photo_video</code>, <code>--docs</code>, <code>--text</code>\n\n"
+          "<b>2. Live watch:</b>\n"
+          "<code>.ccwatch &lt;src&gt; &lt;dest&gt; [flags]</code> — auto-forward new messages\n"
+          "<code>.ccwatch list</code> / <code>.ccwatch del &lt;id|all&gt;</code>\n\n"
+          "<b>3. Controls:</b>\n"
+          "<code>.ccpanel</code> — interactive control panel\n"
+          "<code>.ccclear topics|watch|all</code> — clear topic cache / watch list\n"
+          "<code>.stopchatcopy</code> — stop active copy task"
+        : std::string("📖 <b>Документация ChatCopy v") + MODULE_VERSION + "</b>\n\n"
+          "<b>1. Копирование истории:</b>\n"
+          "<code>.chatcopy &lt;src&gt; &lt;dest&gt; [start:end] [флаги]</code>\n"
+          "• <code>&lt;src&gt; / &lt;dest&gt;</code> — <code>@username</code>, <code>-100...</code>, <code>here</code>, <code>me</code> или ссылка <code>t.me/c/...</code>\n"
+          "• <code>start:end</code> — диапазон ID сообщений (например <code>100:500</code>)\n"
+          "• <code>-n</code> — без автора (drop author)\n"
+          "• <code>-dmc</code> — без подписей медиа (drop media captions)\n"
+          "• <code>--noflood</code> — без искусственной задержки\n"
+          "• <code>-status</code> — показать статус текущей задачи\n"
+          "• <code>--itopic 1</code> — игнорировать указанный топик форума\n"
+          "• <code>-theme123</code> — пересылать всё в конкретный топик #123\n"
+          "• Фильтры: <code>--media</code>, <code>--photo_video</code>, <code>--docs</code>, <code>--text</code>\n\n"
+          "<b>2. Живая слежка:</b>\n"
+          "<code>.ccwatch &lt;src&gt; &lt;dest&gt; [флаги]</code> — авто-пересылка новых сообщений\n"
+          "<code>.ccwatch list</code> / <code>.ccwatch del &lt;id|all&gt;</code>\n\n"
+          "<b>3. Управление:</b>\n"
+          "<code>.ccpanel</code> — интерактивная панель управления\n"
+          "<code>.ccclear topics|watch|all</code> — очистить кэш топиков/слежки\n"
+          "<code>.stopchatcopy</code> — остановить активное копирование";
 
     edit_html_msg(ctx, api, cid, mid, help);
 }
@@ -1129,11 +1192,11 @@ static const koto_setting_field SETTINGS[] = {
 };
 
 static const koto_command COMMANDS[] = {
-    {"chatcopy",     &cmd_chatcopy,     KOTO_LEVEL_OWNER, "[ru] Копирование чата/канала с поддержкой топиков, фильтров и диапазона ID [en] Copy chat/channel with forum topics, filters and ID ranges", "<src> <dest> [start:end] [флаги]"},
-    {"ccwatch",      &cmd_ccwatch,      KOTO_LEVEL_OWNER, "[ru] Наблюдение за чатом с авто-пересылкой новых сообщений (list / del <id|all>) [en] Watch chat and auto-forward new messages", "<src> <dest> [флаги]"},
+    {"chatcopy",     &cmd_chatcopy,     KOTO_LEVEL_OWNER, "[ru] Копирование чата/канала с поддержкой топиков, фильтров и диапазона ID [en] Copy chat/channel with forum topics, filters, and ID ranges", "<src> <dest> [start:end] [flags]"},
+    {"ccwatch",      &cmd_ccwatch,      KOTO_LEVEL_OWNER, "[ru] Наблюдение за чатом с авто-пересылкой новых сообщений (list / del <id|all>) [en] Watch chat and auto-forward new messages (list / del <id|all>)", "<src> <dest> [flags]"},
     {"cchelp",       &cmd_cchelp,       KOTO_LEVEL_OWNER, "[ru] Подробная документация по модулю ChatCopy [en] Detailed ChatCopy documentation", nullptr},
     {"ccpanel",      &cmd_ccpanel,      KOTO_LEVEL_OWNER, "[ru] Интерактивная панель управления ChatCopy [en] Interactive ChatCopy control panel", nullptr},
-    {"ccclear",      &cmd_ccclear,      KOTO_LEVEL_OWNER, "[ru] Очистить кэш маппинга топиков или список слежки (topics|watch|all) [en] Clear topic mapping cache or watch list", "topics|watch|all"},
+    {"ccclear",      &cmd_ccclear,      KOTO_LEVEL_OWNER, "[ru] Очистить кэш маппинга топиков или список слежки (topics|watch|all) [en] Clear topic mapping cache or watch list (topics|watch|all)", "topics|watch|all"},
     {"stopchatcopy", &cmd_stopchatcopy, KOTO_LEVEL_OWNER, "[ru] Остановить активное копирование ChatCopy [en] Stop active ChatCopy task", nullptr},
     {"ccstop",       &cmd_stopchatcopy, KOTO_LEVEL_OWNER, "[ru] Алиас для .stopchatcopy [en] Alias for .stopchatcopy", nullptr}
 };
@@ -1143,31 +1206,32 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
     const char* raw = api->cb_data(ctx);
     if (!raw || !raw[0]) return;
     load_db_once(ctx, api);
+    bool en = koto_is_lang_en(ctx, api) != 0;
     std::string cb(raw);
 
     if (cb == "cc:pause") {
         g_pause_flag.store(true);
-        if (api->cb_answer) api->cb_answer(ctx, "⏸ Поставлено на паузу", 0);
+        if (api->cb_answer) api->cb_answer(ctx, en ? "⏸ Paused" : "⏸ Поставлено на паузу", 0);
     } else if (cb == "cc:resume") {
         g_pause_flag.store(false);
-        if (api->cb_answer) api->cb_answer(ctx, "▶️ Продолжено", 0);
+        if (api->cb_answer) api->cb_answer(ctx, en ? "▶️ Resumed" : "▶️ Продолжено", 0);
     } else if (cb == "cc:stop") {
         g_stop_flag.store(true);
         g_pause_flag.store(false);
-        if (api->cb_answer) api->cb_answer(ctx, "🛑 Остановлено", 0);
+        if (api->cb_answer) api->cb_answer(ctx, en ? "🛑 Stopped" : "🛑 Остановлено", 0);
     } else if (cb == "cc:clear_topics") {
         {
             std::lock_guard<std::mutex> lk(g_mtx);
             g_topic_map.clear();
         }
         save_topic_map(ctx, api);
-        if (api->cb_answer) api->cb_answer(ctx, "🗑 Кэш топиков очищен", 0);
+        if (api->cb_answer) api->cb_answer(ctx, en ? "🗑 Topic cache cleared" : "🗑 Кэш топиков очищен", 0);
     } else if (cb == "cc:watch") {
         std::ostringstream oss;
-        oss << "👀 **Слежка ChatCopy**\n\n";
+        oss << (en ? "👀 **ChatCopy Watches**\n\n" : "👀 **Слежка ChatCopy**\n\n");
         {
             std::lock_guard<std::mutex> lk(g_mtx);
-            if (g_watches.empty()) oss << "_Нет активных слежек._";
+            if (g_watches.empty()) oss << (en ? "_No active watches._" : "_Нет активных слежек._");
             else {
                 for (size_t i = 0; i < g_watches.size(); ++i) {
                     oss << (i + 1) << ". " << g_watches[i].src_title << " → " << g_watches[i].dest_title
@@ -1177,27 +1241,27 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
         }
         api->c_reset(ctx);
         api->c_markdown(ctx, oss.str().c_str());
-        api->c_button(ctx, "🔙 Назад", "cc:refresh", 1);
+        api->c_button(ctx, en ? "🔙 Back" : "🔙 Назад", "cc:refresh", 1);
         api->c_edit(ctx, KOTO_NO_LINK_PREVIEW);
         if (api->cb_answer) api->cb_answer(ctx, "", 0);
         return;
     } else if (cb == "cc:refresh") {
-        if (api->cb_answer) api->cb_answer(ctx, "🔄 Обновлено", 0);
+        if (api->cb_answer) api->cb_answer(ctx, en ? "🔄 Refreshed" : "🔄 Обновлено", 0);
     } else {
         return;
     }
 
     api->c_reset(ctx);
-    std::string md = build_panel_md();
+    std::string md = build_panel_md(en);
     api->c_markdown(ctx, md.c_str());
-    build_panel_buttons(ctx, api);
+    build_panel_buttons(ctx, api, en);
     api->c_edit(ctx, KOTO_NO_LINK_PREVIEW);
 }
 
 static const koto_module MODULE = {
     KOTO_MODULE_ABI,
     MODULE_NAME,
-    "[ru] ChatCopy v1.7.0 (порт @SenkoGuardianModules) — копирование чатов/каналов с поддержкой топиков (форумов), фото, видео, документов, диапазонов ID, FloodWait, живой слежки (.ccwatch) и панели (.ccpanel). [en] Chat/channel copier with forum topics, filters, live watch and control panel.",
+    "[ru] ChatCopy (порт @SenkoGuardianModules) — копирование чатов/каналов с поддержкой топиков (форумов), фото, видео, документов, диапазонов ID, FloodWait, живой слежки (.ccwatch) и панели (.ccpanel). [en] ChatCopy (port of @SenkoGuardianModules) — chat/channel copier with forum topics, photo/video/document filters, ID ranges, FloodWait handling, live watch (.ccwatch), and control panel (.ccpanel).",
     MODULE_VERSION,
     122,
     KOTO_MOD_NO_TWIN,

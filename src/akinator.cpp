@@ -17,7 +17,7 @@
 namespace {
 using json = nlohmann::json;
 
-constexpr const char* VERSION = "1.4.2";
+constexpr const char* VERSION = "1.4.3";
 
 // ── Утилиты строк и URL ──────────────────────────────────────────────────────
 std::string url_encode(const std::string& value) {
@@ -384,7 +384,7 @@ static const CharacterDef CHARACTERS[] = {
      "010000100100010100101000010000000101"},
     {"Гомер Симпсон", "Лысоватый любитель пончиков и глава семьи из «Симпсонов»", "Homer Simpson", "Donut-loving patriarch of The Simpsons",
      "010000100100000100000100000000000000"},
-    {"Молния Маккуин (Кachow)", "Красная гоночная машина под номером 95 из мультфильма «Тачки»", "Lightning McQueen", "Red race car #95 from Pixar's Cars",
+    {"Молния Маккуин (Kachow)", "Красная гоночная машина под номером 95 из мультфильма «Тачки»", "Lightning McQueen", "Red race car #95 from Pixar's Cars",
      "010000110100000011001100001000000000"},
     {"Крош (Смешарики)", "Весёлый голубой кролик с длинными ушами из мультсериала «Смешарики»", "Krosh (Kikoriki)", "Energetic blue rabbit from Kikoriki / Smeshariki",
      "010000101100000010001101000000000000"},
@@ -874,13 +874,13 @@ int select_next_question(const AkiState& st, const std::vector<double>& probs) {
     return best_q;
 }
 
-std::string ans_label_ru(int ans) {
+std::string ans_label(int ans, bool is_ru) {
     switch (ans) {
-        case 0: return "Да";
-        case 1: return "Нет";
-        case 3: return "Возможно";
-        case 4: return "Скорее нет";
-        default: return "Не знаю";
+        case 0: return is_ru ? "Да" : "Yes";
+        case 1: return is_ru ? "Нет" : "No";
+        case 3: return is_ru ? "Возможно" : "Probably";
+        case 4: return is_ru ? "Скорее нет" : "Probably not";
+        default: return is_ru ? "Не знаю" : "Don't know";
     }
 }
 
@@ -889,12 +889,15 @@ std::string ans_label_ru(int ans) {
 bool query_ai_guess(koto_ctx* ctx, const koto_api* api, const AkiState& st, std::string& out_name, std::string& out_desc) {
     if (!api->http_post) return false;
 
+    bool is_ru = (st.lang == "ru");
     std::ostringstream hist_ss;
     for (size_t i = 0; i < st.history.size(); ++i) {
-        hist_ss << (i + 1) << ". " << st.history[i].q_text << " -> " << ans_label_ru(st.history[i].ans) << "\n";
+        hist_ss << (i + 1) << ". " << st.history[i].q_text << " -> " << ans_label(st.history[i].ans, is_ru) << "\n";
     }
     if (!st.excluded.empty()) {
-        hist_ss << "Исключённые персонажи (ЭТО ТОЧНО НЕ ОНИ, НЕ НАЗЫВАЙ ИХ): ";
+        hist_ss << (is_ru
+            ? "Исключённые персонажи (ЭТО ТОЧНО НЕ ОНИ, НЕ НАЗЫВАЙ ИХ): "
+            : "Excluded characters (DEFINITELY NOT THEM, DO NOT GUESS THEM): ");
         for (size_t i = 0; i < st.excluded.size(); ++i) {
             if (i > 0) hist_ss << ", ";
             hist_ss << st.excluded[i];
@@ -902,7 +905,6 @@ bool query_ai_guess(koto_ctx* ctx, const koto_api* api, const AkiState& st, std:
         hist_ss << "\n";
     }
 
-    bool is_ru = (st.lang == "ru");
     json req;
     req["model"] = "openai";
     req["reasoning_effort"] = "low";
@@ -1036,30 +1038,31 @@ void add_question_buttons(koto_ctx* ctx, const koto_api* api, const std::string&
 void add_guess_buttons(koto_ctx* ctx, const koto_api* api, const std::string& lang) {
     bool is_ru = (lang == "ru");
     if (api->c_button_ex) {
-        api->c_button_ex(ctx, is_ru ? "✅ Да, это он!" : "✅ Yes, that's him!", "aki:win", 1, KOTO_BTN_SUCCESS, 0);
-        api->c_button_ex(ctx, is_ru ? "❌ Это не он" : "❌ Not him", "aki:rej", 0, KOTO_BTN_DANGER, 0);
+        api->c_button_ex(ctx, is_ru ? "✅ Да, это он!" : "✅ Yes, that's right!", "aki:win", 1, KOTO_BTN_SUCCESS, 0);
+        api->c_button_ex(ctx, is_ru ? "❌ Это не он" : "❌ No, not right", "aki:rej", 0, KOTO_BTN_DANGER, 0);
         api->c_button_ex(ctx, is_ru ? "⬅️ Назад" : "⬅️ Back", "aki:back", 0, KOTO_BTN_DEFAULT, 0);
         api->c_button_ex(ctx, is_ru ? "🛑 Стоп" : "🛑 Stop", "aki:stop", 1, KOTO_BTN_DEFAULT, 0);
     } else {
-        api->c_button(ctx, is_ru ? "✅ Да, это он!" : "✅ Yes, that's him!", "aki:win", 1);
-        api->c_button(ctx, is_ru ? "❌ Это не он" : "❌ Not him", "aki:rej", 0);
+        api->c_button(ctx, is_ru ? "✅ Да, это он!" : "✅ Yes, that's right!", "aki:win", 1);
+        api->c_button(ctx, is_ru ? "❌ Это не он" : "❌ No, not right", "aki:rej", 0);
         api->c_button(ctx, is_ru ? "⬅️ Назад" : "⬅️ Back", "aki:back", 0);
         api->c_button(ctx, is_ru ? "🛑 Стоп" : "🛑 Stop", "aki:stop", 1);
     }
 }
 
 void render_question(koto_ctx* ctx, const koto_api* api, const AkiState& st) {
+    bool is_ru = (st.lang == "ru");
     api->c_reset(ctx);
-    std::string heading = (st.lang == "ru" ? "🔮 Акинатор · Вопрос #" : "🔮 Akinator · Question #") + std::to_string(st.num);
+    std::string heading = (is_ru ? "🔮 Акинатор · Вопрос #" : "🔮 Akinator · Question #") + std::to_string(st.num);
     api->c_fmt(ctx, heading.c_str(), KOTO_ENT_BOLD);
     api->c_text(ctx, "\n\n");
     api->c_fmt(ctx, st.last_q.c_str(), KOTO_ENT_CODE);
     api->c_text(ctx, "\n\n");
     std::string mode_str;
-    if (st.session == "hybrid") mode_str = " [offline]";
-    else if (st.session == "ai") mode_str = " [AI • GPT-4o]";
-    else mode_str = " [official]";
-    std::string hint = (st.lang == "ru" ? "📊 Прогресс: " : "📊 Progress: ") + st.prog + "%" + mode_str + " · by kote";
+    if (st.session == "hybrid") mode_str = is_ru ? " [офлайн]" : " [offline]";
+    else if (st.session == "ai") mode_str = is_ru ? " [ИИ • GPT-4o]" : " [AI • GPT-4o]";
+    else mode_str = is_ru ? " [официальный]" : " [official]";
+    std::string hint = (is_ru ? "📊 Прогресс: " : "📊 Progress: ") + st.prog + "%" + mode_str + " · by kote";
     api->c_fmt(ctx, hint.c_str(), KOTO_ENT_ITALIC);
     add_question_buttons(ctx, api, st.lang, st.num > 1, st.session);
 }
@@ -1088,7 +1091,7 @@ void cmd_akinator(koto_ctx* ctx, const koto_api* api) {
         bool en = koto_is_lang_en(ctx, api) != 0;
         std::string p_arg = trim(args.substr(5));
         api->c_reset(ctx);
-        if (p_arg.empty() || p_arg == "off" || p_arg == "none" || p_arg == "0") {
+        if (p_arg.empty() || p_arg == "off" || p_arg == "none" || p_arg == "0" || p_arg == "выкл") {
             if (api->db_del) api->db_del(ctx, "aki_proxy");
             api->c_fmt(ctx, en ? "🛑 Akinator proxy/Cloudflare Worker disabled (using built-in engine)."
                                : "🛑 Прокси/Cloudflare Worker для Акинатора отключён (используется встроенный движок).", KOTO_ENT_BOLD);
@@ -1181,7 +1184,7 @@ void cmd_akiproxy(koto_ctx* ctx, const koto_api* api) {
     const char* raw_args = api->cmd_args(ctx);
     std::string p_arg = raw_args ? trim(raw_args) : "";
     api->c_reset(ctx);
-    if (p_arg.empty() || p_arg == "off" || p_arg == "none" || p_arg == "0") {
+    if (p_arg.empty() || p_arg == "off" || p_arg == "none" || p_arg == "0" || p_arg == "выкл") {
         if (api->db_del) api->db_del(ctx, "aki_proxy");
         api->c_fmt(ctx, en ? "🛑 Akinator proxy/Cloudflare Worker disabled (using built-in engine)."
                            : "🛑 Прокси/Cloudflare Worker для Акинатора отключён (работает встроенный движок).", KOTO_ENT_BOLD);

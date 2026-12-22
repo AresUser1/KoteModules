@@ -79,7 +79,7 @@ static void cmd_cfile(koto_ctx* ctx, const koto_api* api) {
         return;
     }
 
-    if (to_lower(args) == "cancel" || to_lower(args) == "stop") {
+    if (to_lower(args) == "cancel" || to_lower(args) == "stop" || args == "отмена" || args == "стоп") {
         if (api->db_del) api->db_del(ctx, key.c_str());
         api->c_reset(ctx);
         api->c_fmt(ctx, en ? "\xE2\x9C\x85 File creation cancelled." : "\xE2\x9C\x85 Создание файла отменено.", KOTO_ENT_BOLD);
@@ -218,8 +218,8 @@ static const koto_command COMMANDS[] = {
         "cfile",
         &cmd_cfile,
         KOTO_LEVEL_OWNER,
-        "[ru] Начать создание файла из сообщений: .cfile <формат> [название] | cancel. [en] Start collecting code into a file: .cfile <ext> [name] | cancel.",
-        "<формат> [название] | cancel"
+        "[ru] Начать создание файла из сообщений (или отменить командой cancel). [en] Start collecting code into a file (or cancel an active session).",
+        "<ext> [name] | cancel"
     },
     {
         "done",
@@ -233,8 +233,8 @@ static const koto_command COMMANDS[] = {
 static const koto_module MODULE = {
     KOTO_MODULE_ABI,
     "file_creator",
-    "[ru] Создаёт файл любого формата из одного или нескольких сообщений (порт File-creator.py). C++ ABI 3. [en] Creates files from messages. C++ ABI 3.",
-    "1.0.0",
+    "[ru] Создаёт файл любого формата из одного или нескольких сообщений (порт File-creator.py). C++ ABI 3. [en] Creates a file of any format from one or more messages (port of File-creator.py). C++ ABI 3.",
+    "1.0.1",
     24,
     0,
     COMMANDS,
@@ -246,6 +246,6 @@ static const koto_module MODULE = {
     "https://raw.githubusercontent.com/AresUser1/KoteModules/main/modules/file_creator.so"
 };
 
-extern "C" const koto_module* koto_module_register(void) {
+extern "C" __attribute__((visibility("default"))) const koto_module* koto_module_register(void) {
     return &MODULE;
 }

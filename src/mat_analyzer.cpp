@@ -413,16 +413,16 @@ static const koto_command COMMANDS[] = {
         "mats",
         &cmd_mats,
         KOTO_LEVEL_TRUSTED,
-        "[ru] Статистика матов в чате за последние N сообщений (по умолч. 10000). [en] Profanity statistics in chat.",
-        "[лимит]"
+        "[ru] Статистика матов в чате за последние N сообщений (по умолч. 10000). [en] Chat profanity statistics for the last N messages (default 10000).",
+        "[limit]"
     }
 };
 
 static const koto_module MODULE = {
     KOTO_MODULE_ABI,
     "mat_analyzer",
-    "[ru] Анализирует маты в чате за последние 10к сообщений (порт MatAnalyzer.py). C++ ABI 3. [en] Chat profanity analyzer. C++ ABI 3.",
-    "1.0.5",
+    "[ru] Анализирует маты в чате за последние 10к сообщений (порт MatAnalyzer.py) (C++ ABI 3). [en] Analyzes chat profanity over the last 10k messages (port of MatAnalyzer.py) (C++ ABI 3).",
+    "1.0.6",
     27,
     0,
     COMMANDS,

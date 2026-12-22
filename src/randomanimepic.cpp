@@ -23,7 +23,7 @@ namespace {
 using json = nlohmann::json;
 namespace fs = std::filesystem;
 
-constexpr const char* VERSION = "1.1.0";
+constexpr const char* VERSION = "1.1.1";
 constexpr const char* RANDOM_API_URL = "https://api.nekosapi.com/v4/images/random";
 constexpr const char* IMAGES_API_URL = "https://api.nekosapi.com/v4/images";
 constexpr int CATEGORIES_SCAN_LIMIT  = 500;
@@ -295,7 +295,7 @@ void cmd_rapic(koto_ctx* ctx, const koto_api* api) {
 
     std::string resp = koto_utils::http_get(api, ctx, req_url, {"User-Agent: RandomAnimePic/1.0"}, 15);
     if (resp.empty()) {
-        emit_error(ctx, api, en, "Empty API response");
+        emit_error(ctx, api, en, en ? "Empty API response" : "Пустой ответ API");
         return;
     }
 
@@ -317,7 +317,7 @@ void cmd_rapic(koto_ctx* ctx, const koto_api* api) {
         img_url = chosen->value("url", "");
         img_id  = chosen->value("id", 0LL);
         if (img_url.empty()) {
-            emit_error(ctx, api, en, "Missing url field");
+            emit_error(ctx, api, en, en ? "Missing url field" : "В ответе отсутствует поле url");
             return;
         }
     } catch (const std::exception& e) {
@@ -334,7 +334,7 @@ void cmd_rapic(koto_ctx* ctx, const koto_api* api) {
 
     if (!koto_utils::download_file(api, ctx, img_url, raw_path, {}, 20)) {
         fs::remove(raw_path, ec);
-        emit_error(ctx, api, en, "Download failed");
+        emit_error(ctx, api, en, en ? "Download failed" : "Не удалось скачать изображение");
         return;
     }
 
