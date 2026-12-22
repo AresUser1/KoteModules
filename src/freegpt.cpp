@@ -16,7 +16,32 @@
 
 namespace {
 
-constexpr const char* VERSION = "1.2.0";
+constexpr const char* VERSION = "1.3.0";
+
+static std::string base64_encode(const unsigned char* data, size_t len) {
+    static const char* T = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    std::string out;
+    out.reserve(((len + 2) / 3) * 4);
+    for (size_t i = 0; i < len; i += 3) {
+        unsigned int v = (static_cast<unsigned int>(data[i]) << 16)
+                       | (i + 1 < len ? (static_cast<unsigned int>(data[i + 1]) << 8) : 0)
+                       | (i + 2 < len ? static_cast<unsigned int>(data[i + 2]) : 0);
+        out.push_back(T[(v >> 18) & 0x3F]);
+        out.push_back(T[(v >> 12) & 0x3F]);
+        out.push_back(i + 1 < len ? T[(v >> 6) & 0x3F] : '=');
+        out.push_back(i + 2 < len ? T[v & 0x3F] : '=');
+    }
+    return out;
+}
+
+static bool is_image_bytes(const unsigned char* d, size_t n, std::string& mime) {
+    if (n < 12) return false;
+    if (d[0] == 0xFF && d[1] == 0xD8 && d[2] == 0xFF) { mime = "image/jpeg"; return true; }
+    if (d[0] == 0x89 && d[1] == 0x50 && d[2] == 0x4E && d[3] == 0x47) { mime = "image/png"; return true; }
+    if (d[0] == 'R' && d[1] == 'I' && d[2] == 'F' && d[3] == 'F' && d[8] == 'W' && d[9] == 'E' && d[10] == 'B' && d[11] == 'P') { mime = "image/webp"; return true; }
+    if (d[0] == 'G' && d[1] == 'I' && d[2] == 'F') { mime = "image/gif"; return true; }
+    return false;
+}
 
 static std::string trim(const std::string& s) {
     size_t start = s.find_first_not_of(" \t\n\r");
@@ -50,15 +75,43 @@ void cmd_gf(koto_ctx* ctx, const koto_api* api) {
     const char* raw_args = api->cmd_args(ctx);
     if (raw_args && raw_args[0]) query = trim(raw_args);
 
-    if (query.empty() && api->reply_text) {
+    std::string reply_txt;
+    if (api->reply_text) {
         const char* r_text = api->reply_text(ctx);
-        if (r_text && r_text[0]) query = trim(r_text);
+        if (r_text && r_text[0]) reply_txt = trim(r_text);
+    }
+
+    // Проверяем, есть ли прикреплённое фото/картинка в реплае
+    std::vector<unsigned char> img_raw;
+    std::string img_mime;
+    bool has_reply_img = false;
+    if (api->reply_msg_id && api->reply_msg_id(ctx) > 0 && api->reply_file) {
+        long long decl = api->reply_file(ctx, nullptr, 0);
+        if (decl > 0 && decl <= 4 * 1024 * 1024) {
+            img_raw.resize(static_cast<size_t>(decl));
+            long long got = api->reply_file(ctx, img_raw.data(), static_cast<int>(img_raw.size()));
+            if (got > 12) {
+                img_raw.resize(static_cast<size_t>(got));
+                if (is_image_bytes(img_raw.data(), img_raw.size(), img_mime)) {
+                    has_reply_img = true;
+                } else {
+                    img_raw.clear();
+                }
+            } else {
+                img_raw.clear();
+            }
+        }
+    }
+
+    if (query.empty() && !reply_txt.empty()) query = reply_txt;
+    if (query.empty() && has_reply_img) {
+        query = en ? "Describe and explain what is on this image" : "Опиши и объясни, что на этом изображении";
     }
 
     if (query.empty()) {
         api->c_reset(ctx);
-        api->c_fmt(ctx, en ? "❌ Please provide a question: .gf <question> or reply to a message"
-                           : "❌ Нужно указать вопрос: .gf <вопрос> или в ответ на сообщение", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, en ? "❌ Please provide a question: .gf <question> or reply to a message/photo"
+                           : "❌ Нужно указать вопрос: .gf <вопрос> или в ответ на сообщение/фото", KOTO_ENT_BOLD);
         if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
         else api->c_reply(ctx, 0);
         return;
@@ -66,9 +119,46 @@ void cmd_gf(koto_ctx* ctx, const koto_api* api) {
 
     // Сообщение о начале генерации
     api->c_reset(ctx);
-    api->c_fmt(ctx, en ? "🔄 Asking ChatGPT…" : "🔄 Спрашиваю ChatGPT…", KOTO_ENT_BOLD);
+    api->c_fmt(ctx, has_reply_img
+        ? (en ? "🔄 Reading image & asking AI…" : "🔄 Распознаю картинку и спрашиваю AI…")
+        : (en ? "🔄 Asking ChatGPT…" : "🔄 Спрашиваю ChatGPT…"), KOTO_ENT_BOLD);
     if (api->is_outgoing(ctx)) api->c_edit(ctx, 0);
     else api->c_reply(ctx, 0);
+
+    // Если есть фото в реплае — готовим base64 (для Vision API) и OCR-текст (для бесплатных текстовых моделей)
+    std::string img_b64;
+    std::string ocr_text;
+    std::string effective_query = query;
+    if (has_reply_img) {
+        img_b64 = base64_encode(img_raw.data(), img_raw.size());
+        // Бесплатный OCR (OCR.space Engine 2, RU+EN) через http_post (без лимита 128 КБ!)
+        if (api->http_post && img_raw.size() <= 1024 * 1024) {
+            std::string data_uri = "data:" + img_mime + ";base64," + img_b64;
+            std::string form = "apikey=helloworld&language=rus&isOverlayRequired=false&OCREngine=2&base64Image=" + url_encode(data_uri);
+            std::string hdrs = "Content-Type: application/x-www-form-urlencoded\r\nUser-Agent: Mozilla/5.0\r\n";
+            std::vector<unsigned char> obuf(256 * 1024, 0);
+            long long on = api->http_post(ctx, "https://api.ocr.space/parse/image", form.c_str(), hdrs.c_str(), obuf.data(), static_cast<int>(obuf.size()) - 1);
+            if (on > 0) {
+                try {
+                    auto oj = nlohmann::json::parse(reinterpret_cast<const char*>(obuf.data()),
+                                                    reinterpret_cast<const char*>(obuf.data()) + on);
+                    if (oj.contains("ParsedResults") && oj["ParsedResults"].is_array() && !oj["ParsedResults"].empty()) {
+                        ocr_text = trim(oj["ParsedResults"][0].value("ParsedText", ""));
+                    }
+                } catch (...) {}
+            }
+        }
+        std::string ctx_block;
+        if (!ocr_text.empty()) {
+            ctx_block += "[Текст, распознанный с прикреплённого изображения]:\n" + ocr_text + "\n\n";
+        }
+        if (!reply_txt.empty() && reply_txt != query) {
+            ctx_block += "[Подпись к изображению]: " + reply_txt + "\n\n";
+        }
+        if (!ctx_block.empty()) {
+            effective_query = ctx_block + "[Вопрос пользователя]: " + query;
+        }
+    }
 
     // Модель, опциональный API-ключ и кастомный endpoint из настроек (.cfg)
     char model_buf[96] = {0};
@@ -101,15 +191,49 @@ void cmd_gf(koto_ctx* ctx, const koto_api* api) {
     int last_status = 0;
     bool got_ok = false;
 
-    auto try_openai_api = [&](const std::string& url, const std::vector<std::string>& models, const std::string& key) {
+    auto try_openai_api = [&](const std::string& url, const std::vector<std::string>& models, const std::string& key, bool send_vision) {
         for (const auto& m : models) {
+            nlohmann::json msg_content;
+            if (send_vision && has_reply_img && !img_b64.empty()) {
+                msg_content = nlohmann::json::array({
+                    {{"type", "text"}, {"text", effective_query}},
+                    {{"type", "image_url"}, {"image_url", {{"url", "data:" + img_mime + ";base64," + img_b64}}}}
+                });
+            } else {
+                msg_content = effective_query;
+            }
             nlohmann::json payload = {
                 {"model", m},
-                {"messages", {{{"role", "user"}, {"content", query}}}}
+                {"messages", {{{"role", "user"}, {"content", msg_content}}}}
             };
+            std::string body_str = payload.dump();
+            if (send_vision && has_reply_img && api->http_post) {
+                std::string hdrs = "Content-Type: application/json\r\nUser-Agent: KoteLoader-FreeGPT/1.3.0\r\n";
+                if (!key.empty()) hdrs += "Authorization: Bearer " + key + "\r\n";
+                std::vector<unsigned char> rbuf(512 * 1024, 0);
+                long long rn = api->http_post(ctx, url.c_str(), body_str.c_str(), hdrs.c_str(), rbuf.data(), static_cast<int>(rbuf.size()) - 1);
+                if (rn > 0) {
+                    try {
+                        auto bj = nlohmann::json::parse(reinterpret_cast<const char*>(rbuf.data()),
+                                                        reinterpret_cast<const char*>(rbuf.data()) + rn);
+                        if (bj.contains("choices") && bj["choices"].is_array() && !bj["choices"].empty()) {
+                            const auto& msg = bj["choices"][0]["message"];
+                            if (msg.is_object() && msg.contains("content") && msg["content"].is_string()) {
+                                answer = trim(msg["content"].get<std::string>());
+                                if (!answer.empty()) {
+                                    used_model = m + " (vision)";
+                                    got_ok = true;
+                                    return true;
+                                }
+                            }
+                        }
+                    } catch (...) {}
+                }
+                continue;
+            }
             nlohmann::json headers = {
                 {"Content-Type", "application/json"},
-                {"User-Agent", "KoteLoader-FreeGPT/1.2.0"}
+                {"User-Agent", "KoteLoader-FreeGPT/1.3.0"}
             };
             if (!key.empty()) {
                 headers["Authorization"] = "Bearer " + key;
@@ -119,7 +243,7 @@ void cmd_gf(koto_ctx* ctx, const koto_api* api) {
                 {"method", "POST"},
                 {"timeout_ms", 45000},
                 {"headers", headers},
-                {"body", payload.dump()}
+                {"body", body_str}
             };
             std::string hraw = koto::services::http_request(ctx, api, hreq.dump());
             if (hraw.empty()) continue;
@@ -150,7 +274,7 @@ void cmd_gf(koto_ctx* ctx, const koto_api* api) {
 
     auto try_yqcloud = [&]() {
         nlohmann::json payload = {
-            {"prompt", query},
+            {"prompt", effective_query},
             {"userId", "#/chat/koteloader"},
             {"network", true},
             {"system", ""},
@@ -178,7 +302,7 @@ void cmd_gf(koto_ctx* ctx, const koto_api* api) {
                 std::string body = trim(hr.value("body", ""));
                 if (!body.empty() && body.find("<!DOCTYPE") == std::string::npos && body.find("<html") == std::string::npos) {
                     answer = body;
-                    used_model = "yqcloud-gpt";
+                    used_model = (has_reply_img && !ocr_text.empty()) ? "yqcloud-gpt + ocr" : "yqcloud-gpt";
                     got_ok = true;
                     return true;
                 }
@@ -187,31 +311,31 @@ void cmd_gf(koto_ctx* ctx, const koto_api* api) {
         return false;
     };
 
-    // 1. Если задан свой api_key или кастомный base_url — сначала идём туда
+    // 1. Если задан свой api_key или кастомный base_url — сначала идём туда (с Vision если есть фото!)
     if (has_custom_api) {
         std::string url = base_url.empty() ? "https://api.llm7.io/v1/chat/completions" : base_url;
         std::string m = (model == "auto") ? "gpt-oss:20b" : model;
-        try_openai_api(url, {m}, api_key);
+        try_openai_api(url, {m}, api_key, has_reply_img);
     }
 
-    // 2. Бесплатный keyless провайдер #1: YQCloud (без ключа, без 429)
+    // 2. Бесплатный keyless провайдер #1: YQCloud (+ авто-OCR если в реплае фото)
     if (!got_ok) {
         try_yqcloud();
     }
 
-    // 3. Фоллбэк #2: api.llm7.io (если YQCloud недоступен)
+    // 3. Фоллбэк #2: api.llm7.io
     if (!got_ok) {
         std::vector<std::string> llm7_models;
         if (model != "auto") llm7_models.push_back(model);
         for (const char* fb : {"gpt-oss:20b", "gemma4:31b", "mistral-Nemo-Instruct-2407"}) {
             if (model != fb) llm7_models.push_back(fb);
         }
-        try_openai_api("https://api.llm7.io/v1/chat/completions", llm7_models, api_key);
+        try_openai_api("https://api.llm7.io/v1/chat/completions", llm7_models, api_key, false);
     }
 
     // 4. Фоллбэк #3: Pollinations POST /openai (openai-fast)
     if (!got_ok) {
-        try_openai_api("https://text.pollinations.ai/openai", {"openai-fast"}, "");
+        try_openai_api("https://text.pollinations.ai/openai", {"openai-fast"}, "", false);
     }
 
     if (!got_ok || answer.empty()) {
