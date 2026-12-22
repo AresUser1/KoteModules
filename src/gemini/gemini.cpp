@@ -22,7 +22,7 @@ namespace {
 using namespace gweb;
 using Json = nlohmann::json;
 
-constexpr const char* MODULE_VERSION = "2.2.0";
+constexpr const char* MODULE_VERSION = "2.2.1";
 constexpr const char* DEFAULT_MODEL = "gemini-2.5-flash";
 constexpr const char* GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta";
 
@@ -425,7 +425,7 @@ Response http_call(const Config& cfg, const std::string& path_suffix, Request re
     if (!cfg.api_key.empty()) {
         req.headers.emplace_back("x-goog-api-key", cfg.api_key);
     }
-    req.headers.emplace_back("User-Agent", "KoteLoader-Gemini/2.2.0");
+    req.headers.emplace_back("User-Agent", "KoteLoader-Gemini/2.2.1");
 #ifdef GEMINI_TESTING
     if (g_test_transport) return g_test_transport(url, req);
 #endif
@@ -559,11 +559,16 @@ ApiResult call_gemini_generate(const Config& cfg, const Json& contents, bool use
     try {
         bool try_search = use_search && cfg.search_grounding;
         Response resp = do_post(try_search);
-        // Auto-fallback if model doesn't support google_search tool
-        if (resp.status == 400 && try_search &&
-            (resp.body.find("google_search") != std::string::npos || resp.body.find("Search") != std::string::npos ||
-             resp.body.find("Tool") != std::string::npos)) {
-            resp = do_post(false);
+        // Auto-fallback if model/tier doesn't support google_search tool (400) or has 0 grounding quota (429)
+        if (try_search && (
+            (resp.status == 400 &&
+             (resp.body.find("google_search") != std::string::npos || resp.body.find("Search") != std::string::npos ||
+              resp.body.find("Tool") != std::string::npos)) ||
+            resp.status == 429)) {
+            Response retry_resp = do_post(false);
+            if (retry_resp.status == 200) {
+                resp = std::move(retry_resp);
+            }
         }
         if (resp.status != 200) {
             return {false, "", extract_error_message(resp.status, resp.body), {}, 0, 0};
@@ -599,7 +604,8 @@ ApiResult call_gemini_generate(const Config& cfg, const Json& contents, bool use
         if (cand.contains("content") && cand["content"].is_object() &&
             cand["content"].contains("parts") && cand["content"]["parts"].is_array()) {
             for (const auto& part : cand["content"]["parts"]) {
-                if (part.is_object() && part.contains("text") && part["text"].is_string()) {
+                if (part.is_object() && !part.value("thought", false) &&
+                    part.contains("text") && part["text"].is_string()) {
                     if (!combined.empty()) combined += "\n";
                     combined += part["text"].get<std::string>();
                 }
@@ -1269,7 +1275,7 @@ void cmd_gmodels(koto_ctx* ctx, const koto_api* api) {
                 try {
                     Request preq;
                     preq.method = "POST";
-                    preq.timeout_seconds = 12;
+                    preq.timeout_seconds = 20;
                     preq.headers = {{"Content-Type", "application/json; charset=utf-8"}};
                     preq.body = ping_body;
                     Response presp = http_call(cfg, "/models/" + encode(n) + ":generateContent", std::move(preq));
