@@ -22,7 +22,7 @@ namespace {
 using namespace gweb;
 using Json = nlohmann::json;
 
-constexpr const char* MODULE_VERSION = "2.1.0";
+constexpr const char* MODULE_VERSION = "2.2.0";
 constexpr const char* DEFAULT_MODEL = "gemini-2.5-flash";
 constexpr const char* GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta";
 
@@ -113,11 +113,21 @@ struct Stats {
     std::string first_request_ts;
     std::map<std::string, long long> requests_by_day;
     std::map<std::string, long long> requests_by_model;
+    std::map<std::string, std::map<std::string, long long>> requests_by_day_model;
 
     Json dump() const {
-        Json days = Json::object(), mods = Json::object();
+        Json days = Json::object(), mods = Json::object(), day_mods = Json::object();
         for (const auto& [k, v] : requests_by_day) days[k] = v;
         for (const auto& [k, v] : requests_by_model) mods[k] = v;
+        // Keep only the latest 7 days of per-model breakdown
+        size_t skip = requests_by_day_model.size() > 7 ? (requests_by_day_model.size() - 7) : 0;
+        size_t idx = 0;
+        for (const auto& [day, m] : requests_by_day_model) {
+            if (idx++ < skip) continue;
+            Json dm = Json::object();
+            for (const auto& [mn, cnt] : m) dm[mn] = cnt;
+            day_mods[day] = std::move(dm);
+        }
         return {
             {"total_requests", total_requests},
             {"total_tokens_in", total_tokens_in},
@@ -125,7 +135,8 @@ struct Stats {
             {"errors", errors},
             {"first_request_ts", first_request_ts},
             {"requests_by_day", days},
-            {"requests_by_model", mods}
+            {"requests_by_model", mods},
+            {"requests_by_day_model", day_mods}
         };
     }
 
@@ -146,6 +157,17 @@ struct Stats {
         if (j.contains("requests_by_model") && j["requests_by_model"].is_object()) {
             for (auto it = j["requests_by_model"].begin(); it != j["requests_by_model"].end(); ++it) {
                 if (it.value().is_number_integer()) requests_by_model[it.key()] = it.value().get<long long>();
+            }
+        }
+        requests_by_day_model.clear();
+        if (j.contains("requests_by_day_model") && j["requests_by_day_model"].is_object()) {
+            for (auto dit = j["requests_by_day_model"].begin(); dit != j["requests_by_day_model"].end(); ++dit) {
+                if (!dit.value().is_object()) continue;
+                for (auto mit = dit.value().begin(); mit != dit.value().end(); ++mit) {
+                    if (mit.value().is_number_integer()) {
+                        requests_by_day_model[dit.key()][mit.key()] = mit.value().get<long long>();
+                    }
+                }
             }
         }
     }
@@ -403,7 +425,7 @@ Response http_call(const Config& cfg, const std::string& path_suffix, Request re
     if (!cfg.api_key.empty()) {
         req.headers.emplace_back("x-goog-api-key", cfg.api_key);
     }
-    req.headers.emplace_back("User-Agent", "KoteLoader-Gemini/2.1.0");
+    req.headers.emplace_back("User-Agent", "KoteLoader-Gemini/2.2.0");
 #ifdef GEMINI_TESTING
     if (g_test_transport) return g_test_transport(url, req);
 #endif
@@ -419,7 +441,79 @@ struct ApiResult {
     long long out_tokens = 0;
 };
 
+struct Quota429Info {
+    bool is_zero_quota = false;
+    std::string retry_delay;
+};
+
+Quota429Info parse_429_info(const std::string& body) {
+    Quota429Info info;
+    Json j = Json::parse(body, nullptr, false);
+    std::string msg;
+    if (j.is_object() && j.contains("error") && j["error"].is_object()) {
+        const auto& err = j["error"];
+        msg = err.value("message", "");
+        if (err.contains("details") && err["details"].is_array()) {
+            for (const auto& d : err["details"]) {
+                if (!d.is_object()) continue;
+                std::string t = d.value("@type", "");
+                if (t.find("RetryInfo") != std::string::npos) {
+                    std::string rd = d.value("retryDelay", "");
+                    if (!rd.empty()) info.retry_delay = rd;
+                }
+                if (t.find("QuotaFailure") != std::string::npos &&
+                    d.contains("violations") && d["violations"].is_array()) {
+                    for (const auto& v : d["violations"]) {
+                        if (!v.is_object()) continue;
+                        std::string qv = v.value("quotaValue", "");
+                        if (qv == "0") info.is_zero_quota = true;
+                    }
+                }
+            }
+        }
+    }
+    if (msg.find("limit: 0") != std::string::npos ||
+        body.find("limit: 0") != std::string::npos ||
+        body.find("\"quotaValue\":\"0\"") != std::string::npos ||
+        body.find("\"quotaValue\": \"0\"") != std::string::npos) {
+        info.is_zero_quota = true;
+    }
+    if (info.retry_delay.empty()) {
+        size_t pos = msg.find("Please retry in ");
+        if (pos != std::string::npos) {
+            pos += 16;
+            size_t end = msg.find_first_of(" .\n\r", pos);
+            if (end != std::string::npos && end > pos) {
+                info.retry_delay = msg.substr(pos, end - pos);
+            }
+        }
+    }
+    return info;
+}
+
+bool is_chat_model(const std::string& name) {
+    std::string l = lower(name);
+    static const char* non_chat[] = {
+        "tts", "-image", "image-preview", "imagen", "lyria",
+        "transcribe", "robotics", "computer-use", "nano-banana",
+        "veo", "embedding", "aqa", "deep-research", "antigravity-preview"
+    };
+    for (const char* pat : non_chat) {
+        if (l.find(pat) != std::string::npos) return false;
+    }
+    return true;
+}
+
 std::string extract_error_message(int status, const std::string& body) {
+    if (status == 429) {
+        Quota429Info qi = parse_429_info(body);
+        if (qi.is_zero_quota) {
+            return "HTTP 429: Модель недоступна на текущем тарифе (квота 0). Проверь доступные модели через .gmodels check или подключи биллинг в AI Studio.";
+        }
+        if (!qi.retry_delay.empty()) {
+            return "HTTP 429: Превышен лимит запросов (RPM/RPD). Повтори через " + qi.retry_delay + ".";
+        }
+    }
     Json j = Json::parse(body, nullptr, false);
     if (j.is_object() && j.contains("error") && j["error"].is_object()) {
         std::string msg = j["error"].value("message", "");
@@ -542,6 +636,7 @@ void track_stats(koto_ctx* ctx, const koto_api* api, const Config& cfg, const Ap
     if (st.first_request_ts.empty()) st.first_request_ts = today;
     st.requests_by_day[today] += 1;
     st.requests_by_model[cfg.model_name] += 1;
+    st.requests_by_day_model[today][cfg.model_name] += 1;
     st.total_tokens_in += res.prompt_tokens;
     st.total_tokens_out += res.out_tokens;
     save_stats(ctx, api, st);
@@ -1117,8 +1212,13 @@ void cmd_gmodels(koto_ctx* ctx, const koto_api* api) {
         send_status_msg(ctx, api, EMOJI_ERROR, "API ключ не настроен.");
         return;
     }
+    std::string arg = lower(cmd_args_str(ctx, api));
+    bool mode_all = (arg == "all" || arg == "-a");
+    bool mode_check = (arg == "check" || arg == "-c" || arg == "test");
+    std::string p = get_prefix(ctx, api);
+
     if (api->is_outgoing && api->is_outgoing(ctx)) {
-        send_status_msg(ctx, api, EMOJI_WAIT, "Получаю список моделей...");
+        send_status_msg(ctx, api, EMOJI_WAIT, mode_check ? "Получаю список моделей для проверки..." : "Получаю список моделей...");
     }
     try {
         Request req; req.method = "GET"; req.timeout_seconds = 30;
@@ -1128,7 +1228,7 @@ void cmd_gmodels(koto_ctx* ctx, const koto_api* api) {
             return;
         }
         Json data = Json::parse(resp.body, nullptr, false);
-        std::vector<std::string> names;
+        std::vector<std::string> chat_models, other_models;
         if (data.is_object() && data.contains("models") && data["models"].is_array()) {
             for (const auto& m : data["models"]) {
                 if (!m.is_object()) continue;
@@ -1141,27 +1241,138 @@ void cmd_gmodels(koto_ctx* ctx, const koto_api* api) {
                 if (!supports) continue;
                 std::string n = m.value("name", "");
                 if (n.rfind("models/", 0) == 0) n = n.substr(7);
-                if (!n.empty()) names.push_back(std::move(n));
+                if (n.empty()) continue;
+                if (is_chat_model(n)) chat_models.push_back(std::move(n));
+                else other_models.push_back(std::move(n));
             }
         }
-        if (names.empty()) {
+        if (chat_models.empty() && other_models.empty()) {
             send_status_msg(ctx, api, EMOJI_LIST, "Моделей не найдено.");
             return;
         }
-        std::sort(names.begin(), names.end());
+        std::sort(chat_models.begin(), chat_models.end());
+        std::sort(other_models.begin(), other_models.end());
+
+        if (mode_check) {
+            if (api->is_outgoing && api->is_outgoing(ctx)) {
+                send_status_msg(ctx, api, EMOJI_WAIT,
+                    "Проверяю " + std::to_string(chat_models.size()) + " чат-моделей на твоём ключе (по 1 мини-запросу)...");
+            }
+            const std::string ping_body = R"({"contents":[{"role":"user","parts":[{"text":"1"}]}],"generationConfig":{"maxOutputTokens":1}})";
+            std::vector<std::pair<std::string, long long>> ok_list;
+            std::vector<std::pair<std::string, std::string>> rate_list;
+            std::vector<std::string> zero_list;
+            std::vector<std::pair<std::string, std::string>> err_list;
+
+            for (const auto& n : chat_models) {
+                auto t0 = std::chrono::steady_clock::now();
+                try {
+                    Request preq;
+                    preq.method = "POST";
+                    preq.timeout_seconds = 12;
+                    preq.headers = {{"Content-Type", "application/json; charset=utf-8"}};
+                    preq.body = ping_body;
+                    Response presp = http_call(cfg, "/models/" + encode(n) + ":generateContent", std::move(preq));
+                    auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+                        std::chrono::steady_clock::now() - t0).count();
+                    if (presp.status == 200) {
+                        ok_list.emplace_back(n, ms);
+                    } else if (presp.status == 429) {
+                        Quota429Info qi = parse_429_info(presp.body);
+                        if (qi.is_zero_quota) zero_list.push_back(n);
+                        else rate_list.emplace_back(n, qi.retry_delay);
+                    } else {
+                        err_list.emplace_back(n, "HTTP " + std::to_string(presp.status));
+                    }
+                } catch (const Error& e) {
+                    err_list.emplace_back(n, e.stage);
+                } catch (...) {
+                    err_list.emplace_back(n, "error");
+                }
+            }
+
+            api->c_reset(ctx);
+            put_emoji(ctx, api, EMOJI_LIST);
+            api->c_fmt(ctx, (" Проверка моделей (" + std::to_string(chat_models.size()) + ")\n\n").c_str(), KOTO_ENT_BOLD);
+
+            api->c_fmt(ctx, ("✅ Доступны (" + std::to_string(ok_list.size()) + "):\n").c_str(), KOTO_ENT_BOLD);
+            if (ok_list.empty()) {
+                api->c_text(ctx, "  (нет)\n");
+            } else {
+                for (const auto& [n, ms] : ok_list) {
+                    api->c_text(ctx, "• ");
+                    api->c_fmt(ctx, n.c_str(), KOTO_ENT_CODE);
+                    api->c_text(ctx, (" (" + std::to_string(ms) + " мс)").c_str());
+                    if (n == cfg.model_name) api->c_fmt(ctx, " ◀", KOTO_ENT_BOLD);
+                    api->c_text(ctx, "\n");
+                }
+            }
+            if (!rate_list.empty()) {
+                api->c_text(ctx, "\n");
+                api->c_fmt(ctx, ("⏳ Лимит временно исчерпан (" + std::to_string(rate_list.size()) + "):\n").c_str(), KOTO_ENT_BOLD);
+                for (const auto& [n, rd] : rate_list) {
+                    api->c_text(ctx, "• ");
+                    api->c_fmt(ctx, n.c_str(), KOTO_ENT_CODE);
+                    if (!rd.empty()) api->c_text(ctx, (" (ждать " + rd + ")").c_str());
+                    if (n == cfg.model_name) api->c_fmt(ctx, " ◀", KOTO_ENT_BOLD);
+                    api->c_text(ctx, "\n");
+                }
+            }
+            if (!zero_list.empty()) {
+                api->c_text(ctx, "\n");
+                api->c_fmt(ctx, ("🚫 Квота 0 / нужен биллинг (" + std::to_string(zero_list.size()) + "):\n").c_str(), KOTO_ENT_BOLD);
+                for (size_t i = 0; i < zero_list.size(); ++i) {
+                    if (i > 0) api->c_text(ctx, ", ");
+                    api->c_fmt(ctx, zero_list[i].c_str(), KOTO_ENT_CODE);
+                }
+                api->c_text(ctx, "\n");
+            }
+            if (!err_list.empty()) {
+                api->c_text(ctx, "\n");
+                api->c_fmt(ctx, ("⚠️ Прочие ошибки (" + std::to_string(err_list.size()) + "):\n").c_str(), KOTO_ENT_BOLD);
+                for (const auto& [n, why] : err_list) {
+                    api->c_text(ctx, "• ");
+                    api->c_fmt(ctx, n.c_str(), KOTO_ENT_CODE);
+                    api->c_text(ctx, (" — " + why + "\n").c_str());
+                }
+            }
+            api->c_text(ctx, "\n");
+            put_emoji(ctx, api, EMOJI_MODEL);
+            api->c_fmt(ctx, " Сменить: ", KOTO_ENT_BOLD);
+            api->c_fmt(ctx, (p + "gmodel <название>").c_str(), KOTO_ENT_CODE);
+            flush_msg(ctx, api);
+            return;
+        }
+
         api->c_reset(ctx);
         put_emoji(ctx, api, EMOJI_LIST);
-        api->c_fmt(ctx, (" Доступно моделей: " + std::to_string(names.size()) + "\n\n").c_str(), KOTO_ENT_BOLD);
-        for (const auto& n : names) {
+        api->c_fmt(ctx, (" Чат-модели Gemini (" + std::to_string(chat_models.size()) + "):\n\n").c_str(), KOTO_ENT_BOLD);
+        for (const auto& n : chat_models) {
             api->c_text(ctx, "• ");
             api->c_fmt(ctx, n.c_str(), KOTO_ENT_CODE);
             if (n == cfg.model_name) api->c_fmt(ctx, " ◀ текущая", KOTO_ENT_BOLD);
             api->c_text(ctx, "\n");
         }
+        if (mode_all && !other_models.empty()) {
+            api->c_text(ctx, "\n");
+            api->c_fmt(ctx, ("🎨 Прочие (image/tts/audio/спец. · " + std::to_string(other_models.size()) + "):\n").c_str(), KOTO_ENT_BOLD);
+            for (const auto& n : other_models) {
+                api->c_text(ctx, "• ");
+                api->c_fmt(ctx, n.c_str(), KOTO_ENT_CODE);
+                if (n == cfg.model_name) api->c_fmt(ctx, " ◀ текущая", KOTO_ENT_BOLD);
+                api->c_text(ctx, "\n");
+            }
+        } else if (!other_models.empty()) {
+            api->c_text(ctx, ("\nℹ️ Скрыто прочих (tts/image/lyria): " + std::to_string(other_models.size()) + " — ").c_str());
+            api->c_fmt(ctx, (p + "gmodels all").c_str(), KOTO_ENT_CODE);
+            api->c_text(ctx, "\n");
+        }
+        api->c_text(ctx, "\n🔍 Проверить доступность на ключе: ");
+        api->c_fmt(ctx, (p + "gmodels check").c_str(), KOTO_ENT_CODE);
         api->c_text(ctx, "\n");
         put_emoji(ctx, api, EMOJI_MODEL);
         api->c_fmt(ctx, " Сменить: ", KOTO_ENT_BOLD);
-        api->c_fmt(ctx, (get_prefix(ctx, api) + "gmodel <название>").c_str(), KOTO_ENT_CODE);
+        api->c_fmt(ctx, (p + "gmodel <название>").c_str(), KOTO_ENT_CODE);
         flush_msg(ctx, api);
     } catch (const Error& e) {
         send_status_msg(ctx, api, EMOJI_ERROR, "[" + e.stage + "] " + std::string(e.what()));
@@ -1181,9 +1392,15 @@ void cmd_gstats(koto_ctx* ctx, const koto_api* api) {
     long long today_req = st.requests_by_day.count(today) ? st.requests_by_day[today] : 0;
     long long total_tok = st.total_tokens_in + st.total_tokens_out;
 
+    std::vector<std::pair<std::string, long long>> today_mods;
+    if (auto it = st.requests_by_day_model.find(today); it != st.requests_by_day_model.end()) {
+        today_mods.assign(it->second.begin(), it->second.end());
+        std::sort(today_mods.begin(), today_mods.end(), [](const auto& a, const auto& b) { return a.second > b.second; });
+    }
+
     std::vector<std::pair<std::string, long long>> top(st.requests_by_model.begin(), st.requests_by_model.end());
     std::sort(top.begin(), top.end(), [](const auto& a, const auto& b) { return a.second > b.second; });
-    if (top.size() > 3) top.resize(3);
+    if (top.size() > 5) top.resize(5);
 
     api->c_reset(ctx);
     put_emoji(ctx, api, EMOJI_LIST);
@@ -1199,8 +1416,18 @@ void cmd_gstats(koto_ctx* ctx, const koto_api* api) {
     api->c_text(ctx, "Токены исходящие: "); api->c_fmt(ctx, format_grouped(st.total_tokens_out).c_str(), KOTO_ENT_CODE); api->c_text(ctx, "\n");
     api->c_text(ctx, "Токены итого: "); api->c_fmt(ctx, format_grouped(total_tok).c_str(), KOTO_ENT_BOLD); api->c_text(ctx, "\n\n");
 
+    if (!today_mods.empty()) {
+        api->c_fmt(ctx, "Сегодня по моделям:\n", KOTO_ENT_BOLD);
+        for (const auto& [name, cnt] : today_mods) {
+            api->c_text(ctx, "  • ");
+            api->c_fmt(ctx, name.c_str(), KOTO_ENT_CODE);
+            api->c_text(ctx, (" — " + std::to_string(cnt) + " зап.\n").c_str());
+        }
+        api->c_text(ctx, "\n");
+    }
+
     if (!top.empty()) {
-        api->c_fmt(ctx, "Топ моделей:\n", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, "Топ моделей (всего):\n", KOTO_ENT_BOLD);
         for (const auto& [name, cnt] : top) {
             api->c_text(ctx, "  • ");
             api->c_fmt(ctx, name.c_str(), KOTO_ENT_CODE);
@@ -1228,14 +1455,12 @@ void cmd_glimits(koto_ctx* ctx, const koto_api* api) {
 
     struct LimitRow { const char* model; int rpm; long long tpm; int rpd; };
     static const LimitRow table[] = {
-        {"gemini-2.5-flash",              10, 250000,  250},
-        {"gemini-2.5-flash-lite",         15, 250000, 1000},
-        {"gemini-2.5-pro",                 5, 250000,  100},
-        {"gemini-2.5-flash-preview-05-20",10, 250000,  500},
-        {"gemini-2.0-flash",              15, 1000000,1500},
-        {"gemini-2.0-flash-lite",         30, 1000000,1500},
-        {"gemini-1.5-flash",              15, 1000000,1500},
-        {"gemini-1.5-pro",                 2,  32000,   50},
+        {"gemini-2.5-flash",      10, 250000,  250},
+        {"gemini-2.5-flash-lite", 15, 250000, 1000},
+        {"gemini-2.5-pro",         5, 250000,  100},
+        {"gemini-3-flash-preview",10, 250000,  250},
+        {"gemma-4-31b-it",        30,  15000,14400},
+        {"gemma-4-26b-a4b-it",    30,  15000,14400},
     };
 
     try {
@@ -1255,9 +1480,13 @@ void cmd_glimits(koto_ctx* ctx, const koto_api* api) {
             }
         }
 
+        Stats st = load_stats(ctx, api);
+        std::string today = today_iso();
+        const auto* today_map = st.requests_by_day_model.count(today) ? &st.requests_by_day_model[today] : nullptr;
+
         api->c_reset(ctx);
         put_emoji(ctx, api, EMOJI_LIST);
-        api->c_fmt(ctx, " Лимиты Free Tier\n", KOTO_ENT_BOLD);
+        api->c_fmt(ctx, " Лимиты Free Tier (справка + локальный счётчик)\n", KOTO_ENT_BOLD);
         api->c_fmt(ctx, "RPM", KOTO_ENT_CODE); api->c_text(ctx, " = зап/мин  ");
         api->c_fmt(ctx, "TPM", KOTO_ENT_CODE); api->c_text(ctx, " = ток/мин  ");
         api->c_fmt(ctx, "RPD", KOTO_ENT_CODE); api->c_text(ctx, " = зап/день\n\n");
@@ -1266,17 +1495,24 @@ void cmd_glimits(koto_ctx* ctx, const koto_api* api) {
         for (const auto& row : table) {
             if (!avail.count(row.model)) continue;
             ++shown;
+            long long used = (today_map && today_map->count(row.model)) ? today_map->at(row.model) : 0;
+            long long left = std::max(0LL, static_cast<long long>(row.rpd) - used);
             std::string title = std::string(row.model) + (cfg.model_name == row.model ? " ◀" : "");
             api->c_text(ctx, "• ");
             api->c_fmt(ctx, title.c_str(), KOTO_ENT_BOLD);
             api->c_text(ctx, "\n  RPM: "); api->c_fmt(ctx, std::to_string(row.rpm).c_str(), KOTO_ENT_CODE);
             api->c_text(ctx, "  TPM: "); api->c_fmt(ctx, format_grouped(row.tpm).c_str(), KOTO_ENT_CODE);
             api->c_text(ctx, "  RPD: "); api->c_fmt(ctx, std::to_string(row.rpd).c_str(), KOTO_ENT_CODE);
+            api->c_text(ctx, "\n  Сегодня (бот): ");
+            api->c_fmt(ctx, (std::to_string(used) + " / ~" + std::to_string(row.rpd) + " (осталось ~" + std::to_string(left) + ")").c_str(), KOTO_ENT_CODE);
             api->c_text(ctx, "\n\n");
         }
         if (shown == 0) api->c_text(ctx, "ℹ️ Нет совпадений со справочной таблицей (смотри .gmodels).\n\n");
-        api->c_fmt(ctx, "📌 Актуальные лимиты: ", KOTO_ENT_ITALIC);
-        api->c_fmt(ctx, "ai.google.dev/pricing", KOTO_ENT_CODE);
+        api->c_fmt(ctx, "⚠️ Google API не отдаёт реальный остаток квот — счётчик локальный.\n", KOTO_ENT_ITALIC);
+        api->c_text(ctx, "🔍 Реальная доступность: ");
+        api->c_fmt(ctx, (get_prefix(ctx, api) + "gmodels check").c_str(), KOTO_ENT_CODE);
+        api->c_text(ctx, "\n📌 Дашборд квот: ");
+        api->c_fmt(ctx, "aistudio.google.com/rate-limit", KOTO_ENT_CODE);
         flush_msg(ctx, api);
     } catch (const Error& e) {
         send_status_msg(ctx, api, EMOJI_ERROR, "[" + e.stage + "] " + std::string(e.what()));
@@ -1364,7 +1600,7 @@ const koto_command COMMANDS[] = {
     {"gmem",        cmd_gmem,        KOTO_LEVEL_TRUSTED, "[ru] Вкл/выкл сохранение памяти в текущем чате [en] Toggle dialog memory in current chat.", nullptr},
     {"gkey",        cmd_gkey,        KOTO_LEVEL_OWNER,   "[ru] Установить Gemini API ключ (аргументом или reply) [en] Set Gemini API key (arg or reply).", "<ключ>"},
     {"gmodel",      cmd_gmodel,      KOTO_LEVEL_OWNER,   "[ru] Показать или сменить модель Gemini [en] Show or set Gemini model.", "[модель]"},
-    {"gmodels",     cmd_gmodels,     KOTO_LEVEL_OWNER,   "[ru] Список доступных моделей Gemini для ключа [en] List available Gemini models.", nullptr},
+    {"gmodels",     cmd_gmodels,     KOTO_LEVEL_OWNER,   "[ru] Список чат-моделей (.gmodels all — все, .gmodels check — проверить доступность на ключе) [en] List chat models (.gmodels all / check).", "[all|check]"},
     {"gsearch",     cmd_gsearch,     KOTO_LEVEL_OWNER,   "[ru] Вкл/выкл Google Search grounding [en] Toggle Google Search grounding.", nullptr},
     {"gproxy",      cmd_gproxy,      KOTO_LEVEL_OWNER,   "[ru] Прокси (socks5://, http://, https://-зеркало, test, off) [en] Proxy (socks5://, http://, https:// mirror, test, off).", "[url|test|off]"},
     {"gsys",        cmd_gsys,        KOTO_LEVEL_OWNER,   "[ru] Установить или сбросить системный промпт [en] Set or clear system prompt.", "[текст|clear]"},
@@ -1378,7 +1614,7 @@ const koto_command COMMANDS[] = {
 const koto_module MODULE = {
     KOTO_MODULE_ABI,
     "gemini",
-    "[ru] Google Gemini API (v2.1): прямые запросы через OpenSSL, SOCKS5/HTTP/HTTPS-зеркало, Google Search grounding, мультимодальный reply, память и статистика. Автор: Kote. [en] Google Gemini API (v2.1): direct OpenSSL, SOCKS5/HTTP/HTTPS mirror proxy, Search grounding, multimodal reply, memory & stats.",
+    "[ru] Google Gemini API (v2.2): прямые запросы через OpenSSL, SOCKS5/HTTP/HTTPS-зеркало, Google Search grounding, мультимодальный reply, проверка доступности моделей (.gmodels check), память и статистика. Автор: Kote. [en] Google Gemini API (v2.2): direct OpenSSL, SOCKS5/HTTP/HTTPS mirror proxy, Search grounding, multimodal reply, model availability check (.gmodels check), memory & stats.",
     MODULE_VERSION,
     26,
     KOTO_MOD_NO_TWIN,
