@@ -1729,43 +1729,31 @@
           "usage": "[@user/ID]"
         }
       ],
-      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@b5f6422/dist/android-arm64-v8a/dox.so",
+      "url": "https://raw.githubusercontent.com/AresUser1/KoteModules/main/dist/android-arm64-v8a/dox.so",
       "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/dox.cpp",
       "license": "MIT",
       "min_host_version": 28,
       "size": 1198656,
       "sha256": "0415eda15d02bada8a6e896c2d7945c5fed77553aa563cf5cc5531816f2964ea",
-      "size_arm64": 1808592,
-      "sha256_arm64": "f9d2d14c3dd79fd23dda7205b755715e72055fb4aa0a6c65ee057f62884dea83",
-      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@b5f6422/dist/android-arm64-v8a/dox.so",
-      "size_arm32": 404772,
-      "sha256_arm32": "fd95774f14dc52967744c9bc1f3612e7c3fd65bd4192fef75ac178d88adc697b",
-      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@b5f6422/dist/android-armeabi-v7a/dox.so",
+      "size_arm64": 1198656,
+      "sha256_arm64": "0415eda15d02bada8a6e896c2d7945c5fed77553aa563cf5cc5531816f2964ea",
+      "url_arm64": "https://raw.githubusercontent.com/AresUser1/KoteModules/main/dist/android-arm64-v8a/dox.so",
+      "size_arm32": 818128,
+      "sha256_arm32": "1a9c7525ce88c3bbe0a17b9b04a52c845f6b557f12ed9300ee0171e8bba3779b",
+      "url_arm32": "https://raw.githubusercontent.com/AresUser1/KoteModules/main/dist/android-armeabi-v7a/dox.so",
       "architectures": {
         "arm64-v8a": {
-          "sha256": "f9d2d14c3dd79fd23dda7205b755715e72055fb4aa0a6c65ee057f62884dea83",
-          "size": 1808592,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@b5f6422/dist/android-arm64-v8a/dox.so"
+          "sha256": "0415eda15d02bada8a6e896c2d7945c5fed77553aa563cf5cc5531816f2964ea",
+          "size": 1198656,
+          "url": "https://raw.githubusercontent.com/AresUser1/KoteModules/main/dist/android-arm64-v8a/dox.so"
         },
         "armeabi-v7a": {
-          "sha256": "fd95774f14dc52967744c9bc1f3612e7c3fd65bd4192fef75ac178d88adc697b",
-          "size": 404772,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@b5f6422/dist/android-armeabi-v7a/dox.so"
+          "sha256": "1a9c7525ce88c3bbe0a17b9b04a52c845f6b557f12ed9300ee0171e8bba3779b",
+          "size": 818128,
+          "url": "https://raw.githubusercontent.com/AresUser1/KoteModules/main/dist/android-armeabi-v7a/dox.so"
         }
       },
-      "verified": true,
-      "abis": {
-        "arm64-v8a": {
-          "url": "https://raw.githubusercontent.com/AresUser1/KoteModules/main/dist/android-arm64-v8a/dox.so",
-          "sha256": "0415eda15d02bada8a6e896c2d7945c5fed77553aa563cf5cc5531816f2964ea",
-          "size": 1198656
-        },
-        "armeabi-v7a": {
-          "url": "https://raw.githubusercontent.com/AresUser1/KoteModules/main/dist/android-armeabi-v7a/dox.so",
-          "sha256": "1a9c7525ce88c3bbe0a17b9b04a52c845f6b557f12ed9300ee0171e8bba3779b",
-          "size": 818128
-        }
-      }
+      "verified": true
     },
     {
       "name": "fake_osint",
@@ -1773,22 +1761,44 @@
       "description": "[ru] Шуточный OSINT-пробив (.osint) и PNG-карточка досье с аватаркой (.doxcard). Порт @hid000. [en] Joke OSINT lookup (.osint) and PNG dossier card with avatar (.doxcard). Port of @hid000.",
       "min_host_version": 119,
       "commands": [
-        ".osint",
-        ".doxcard"
+        {
+          "name": "osint",
+          "doc": "[ru] Максимальный шуточный текстовый OSINT-пробив (reply) [en] Detailed joke text OSINT lookup (reply)",
+          "usage": "(reply)"
+        },
+        {
+          "name": "doxcard",
+          "doc": "[ru] Генерация PNG-карточки досье с аватаркой (reply) [en] Generate PNG dossier card with avatar (reply)",
+          "usage": "(reply)"
+        }
       ],
       "sha256": "d58ac053ac5b659dc925d131d1e86fbcfe7396e91d9db7913be8008e737f7ae2",
       "size": 1243392,
-      "url": "https://raw.githubusercontent.com/AresUser1/KoteModules/main/modules/fake_osint.so",
-      "abis": {
+      "url": "https://raw.githubusercontent.com/AresUser1/KoteModules/main/dist/android-arm64-v8a/fake_osint.so",
+      "id": "fake_osint",
+      "display_name": "FakeOSINTUltimate",
+      "author": "hid000 / Kote",
+      "kind": "so",
+      "abi": "arm64-v8a, armeabi-v7a",
+      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/fake_osint.cpp",
+      "license": "MIT",
+      "verified": true,
+      "url_arm64": "https://raw.githubusercontent.com/AresUser1/KoteModules/main/dist/android-arm64-v8a/fake_osint.so",
+      "size_arm64": 1243392,
+      "sha256_arm64": "d58ac053ac5b659dc925d131d1e86fbcfe7396e91d9db7913be8008e737f7ae2",
+      "url_arm32": "https://raw.githubusercontent.com/AresUser1/KoteModules/main/dist/android-armeabi-v7a/fake_osint.so",
+      "size_arm32": 869236,
+      "sha256_arm32": "64ac9c726552d7ce6b9441bf449ca6ea13e87cc05bd61d222bbe19e7ca4c0b67",
+      "architectures": {
         "arm64-v8a": {
-          "url": "https://raw.githubusercontent.com/AresUser1/KoteModules/main/dist/android-arm64-v8a/fake_osint.so",
           "sha256": "d58ac053ac5b659dc925d131d1e86fbcfe7396e91d9db7913be8008e737f7ae2",
-          "size": 1243392
+          "size": 1243392,
+          "url": "https://raw.githubusercontent.com/AresUser1/KoteModules/main/dist/android-arm64-v8a/fake_osint.so"
         },
         "armeabi-v7a": {
-          "url": "https://raw.githubusercontent.com/AresUser1/KoteModules/main/dist/android-armeabi-v7a/fake_osint.so",
           "sha256": "64ac9c726552d7ce6b9441bf449ca6ea13e87cc05bd61d222bbe19e7ca4c0b67",
-          "size": 869236
+          "size": 869236,
+          "url": "https://raw.githubusercontent.com/AresUser1/KoteModules/main/dist/android-armeabi-v7a/fake_osint.so"
         }
       }
     },
@@ -5788,51 +5798,43 @@
       "id": "tt_dl",
       "name": "tt_dl",
       "display_name": "TikTok Downloader",
-      "author": "Коте",
+      "author": "Kote",
       "description": "[ru] Скачивание видео из TikTok через @tiktokdowlobot (видео, фото-альбомы). C++ ABI 3. [en] Download TikTok content via @tiktokdowlobot (video, photo albums). C++ ABI 3.",
       "version": "1.8.1",
       "kind": "so",
       "abi": "arm64-v8a, armeabi-v7a",
       "commands": [
-        ".tt"
+        {
+          "name": "tt",
+          "doc": "[ru] Скачать контент из TikTok через @tiktokdowlobot (видео, фото-альбомы). [en] Download TikTok content via @tiktokdowlobot (video, photo albums).",
+          "usage": "<url> | caption [full|short]"
+        }
       ],
       "size": 437824,
       "sha256": "e070f8482f54a506cae7088e8f9e2be9ead3726bb55b0947afec0f4606af5613",
-      "url": "https://raw.githubusercontent.com/AresUser1/KoteModules/main/modules/tt_dl.so",
+      "url": "https://raw.githubusercontent.com/AresUser1/KoteModules/main/dist/android-arm64-v8a/tt_dl.so",
       "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/tt_dl.cpp",
       "license": "MIT",
       "min_host_version": 74,
-      "size_arm64": 385912,
-      "sha256_arm64": "1aa0775eee06cc5f2ac27a81697326e071132ca0afadc45129f57c47d06bf730",
-      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@995adcd/dist/android-arm64-v8a/tt_dl.so",
-      "size_arm32": 240968,
-      "sha256_arm32": "1a85c63bf0396b72cc493548c319f2c844f1d5573da21bafb0d005f79f5f1bc9",
-      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@995adcd/dist/android-armeabi-v7a/tt_dl.so",
+      "size_arm64": 437824,
+      "sha256_arm64": "e070f8482f54a506cae7088e8f9e2be9ead3726bb55b0947afec0f4606af5613",
+      "url_arm64": "https://raw.githubusercontent.com/AresUser1/KoteModules/main/dist/android-arm64-v8a/tt_dl.so",
+      "size_arm32": 275296,
+      "sha256_arm32": "bcde41f1a356997184d4369b2cc4e2183a9db2f156286b26a91f8ae00524e989",
+      "url_arm32": "https://raw.githubusercontent.com/AresUser1/KoteModules/main/dist/android-armeabi-v7a/tt_dl.so",
       "architectures": {
         "arm64-v8a": {
-          "sha256": "1aa0775eee06cc5f2ac27a81697326e071132ca0afadc45129f57c47d06bf730",
-          "size": 385912,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@995adcd/dist/android-arm64-v8a/tt_dl.so"
+          "sha256": "e070f8482f54a506cae7088e8f9e2be9ead3726bb55b0947afec0f4606af5613",
+          "size": 437824,
+          "url": "https://raw.githubusercontent.com/AresUser1/KoteModules/main/dist/android-arm64-v8a/tt_dl.so"
         },
         "armeabi-v7a": {
-          "sha256": "1a85c63bf0396b72cc493548c319f2c844f1d5573da21bafb0d005f79f5f1bc9",
-          "size": 240968,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@995adcd/dist/android-armeabi-v7a/tt_dl.so"
+          "sha256": "bcde41f1a356997184d4369b2cc4e2183a9db2f156286b26a91f8ae00524e989",
+          "size": 275296,
+          "url": "https://raw.githubusercontent.com/AresUser1/KoteModules/main/dist/android-armeabi-v7a/tt_dl.so"
         }
       },
-      "verified": true,
-      "abis": {
-        "arm64-v8a": {
-          "url": "https://raw.githubusercontent.com/AresUser1/KoteModules/main/dist/android-arm64-v8a/tt_dl.so",
-          "sha256": "e070f8482f54a506cae7088e8f9e2be9ead3726bb55b0947afec0f4606af5613",
-          "size": 437824
-        },
-        "armeabi-v7a": {
-          "url": "https://raw.githubusercontent.com/AresUser1/KoteModules/main/dist/android-armeabi-v7a/tt_dl.so",
-          "sha256": "bcde41f1a356997184d4369b2cc4e2183a9db2f156286b26a91f8ae00524e989",
-          "size": 275296
-        }
-      }
+      "verified": true
     },
     {
       "id": "twinonline",
