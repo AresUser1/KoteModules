@@ -1714,7 +1714,7 @@
       "display_name": "Поиск данных (Dox)",
       "author": "Kote",
       "description": "[ru] Интеграция с Dox-ботами: автовыбор Telegram и поиск номера (C++ ABI 3). [en] Dox-bot integration: auto-select Telegram and phone lookup (C++ ABI 3).",
-      "version": "1.1.2",
+      "version": "1.1.3",
       "kind": "so",
       "abi": "arm64-v8a, armeabi-v7a",
       "commands": [
@@ -1733,8 +1733,8 @@
       "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/dox.cpp",
       "license": "MIT",
       "min_host_version": 28,
-      "size": 1808592,
-      "sha256": "f9d2d14c3dd79fd23dda7205b755715e72055fb4aa0a6c65ee057f62884dea83",
+      "size": 1198656,
+      "sha256": "0415eda15d02bada8a6e896c2d7945c5fed77553aa563cf5cc5531816f2964ea",
       "size_arm64": 1808592,
       "sha256_arm64": "f9d2d14c3dd79fd23dda7205b755715e72055fb4aa0a6c65ee057f62884dea83",
       "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@b5f6422/dist/android-arm64-v8a/dox.so",
@@ -1753,7 +1753,19 @@
           "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@b5f6422/dist/android-armeabi-v7a/dox.so"
         }
       },
-      "verified": true
+      "verified": true,
+      "abis": {
+        "arm64-v8a": {
+          "url": "https://raw.githubusercontent.com/AresUser1/KoteModules/main/dist/android-arm64-v8a/dox.so",
+          "sha256": "0415eda15d02bada8a6e896c2d7945c5fed77553aa563cf5cc5531816f2964ea",
+          "size": 1198656
+        },
+        "armeabi-v7a": {
+          "url": "https://raw.githubusercontent.com/AresUser1/KoteModules/main/dist/android-armeabi-v7a/dox.so",
+          "sha256": "1a9c7525ce88c3bbe0a17b9b04a52c845f6b557f12ed9300ee0171e8bba3779b",
+          "size": 818128
+        }
+      }
     },
     {
       "name": "fake_osint",

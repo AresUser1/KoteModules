@@ -231,7 +231,7 @@ static void cmd_setdoxbot(koto_ctx* ctx, const koto_api* api) {
 // ── .dox [@user/ID] (1:1 из dox.py) ───────────────────────────────────────────
 
 static void cmd_dox(koto_ctx* ctx, const koto_api* api) {
-    if (!api->check_permission(ctx, KOTO_LEVEL_OWNER)) return;
+    if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
     bool en = koto_is_lang_en(ctx, api) != 0;
 
     char bot_buf[256] = {0};
@@ -295,6 +295,7 @@ static void cmd_dox(koto_ctx* ctx, const koto_api* api) {
     koto_utils::db_set_int64(api, ctx, "dox_target", target_id);
     koto_utils::db_set_int64(api, ctx, "dox_origin_chat", cur_chat);
     koto_utils::db_set_int64(api, ctx, "dox_origin_msg", cur_msg);
+    koto_utils::db_set_int64(api, ctx, "dox_origin_out", api->is_outgoing(ctx) ? 1 : 0);
     koto_utils::db_set_int64(api, ctx, "dox_state", 1); // 1 = ждём меню кнопок
     koto_utils::db_set_int64(api, ctx, "dox_start_t", time(nullptr));
 
@@ -324,6 +325,7 @@ static int on_watch(koto_ctx* ctx, const koto_api* api) {
     long long start_t = koto_utils::db_get_int64(api, ctx, "dox_start_t", 0);
     long long origin_chat = koto_utils::db_get_int64(api, ctx, "dox_origin_chat", 0);
     long long origin_msg = koto_utils::db_get_int64(api, ctx, "dox_origin_msg", 0);
+    long long origin_out = koto_utils::db_get_int64(api, ctx, "dox_origin_out", 1);
     long long target_id = koto_utils::db_get_int64(api, ctx, "dox_target", 0);
 
     long long sender = api->sender_id(ctx);
@@ -359,7 +361,7 @@ static int on_watch(koto_ctx* ctx, const koto_api* api) {
     }
 
     auto deliver_origin = [&]() {
-        if (origin_chat != 0 && origin_msg != 0 && api->c_edit_message) {
+        if (origin_out != 0 && origin_chat != 0 && origin_msg != 0 && api->c_edit_message) {
             api->c_edit_message(ctx, origin_chat, origin_msg, 0);
         } else if (origin_chat != 0) {
             api->c_send(ctx, origin_chat, 0);
@@ -436,7 +438,7 @@ static int on_watch(koto_ctx* ctx, const koto_api* api) {
         api->c_fmt(ctx, en ? "⚠️ Request limit reached." : "⚠️ Лимит запросов исчерпан.", KOTO_ENT_BOLD);
         api->c_text(ctx, ((en ? "\nNew requests will be available in " : "\nНовые запросы будут доступны через ") + time_str + ".").c_str());
 
-        if (origin_chat != 0 && origin_msg != 0 && api->c_edit_message) {
+        if (origin_out != 0 && origin_chat != 0 && origin_msg != 0 && api->c_edit_message) {
             api->c_edit_message(ctx, origin_chat, origin_msg, 0);
         } else if (origin_chat != 0) {
             api->c_send(ctx, origin_chat, 0);
@@ -489,7 +491,7 @@ static int on_watch(koto_ctx* ctx, const koto_api* api) {
                 api->c_emoji(ctx, "❌", EMO_FAIL);
                 api->c_fmt(ctx, en ? " Error: Dox bot did not offer a 'Telegram' search button."
                                    : " Ошибка: Dox-бот не предложил кнопку 'Telegram' для поиска.", KOTO_ENT_BOLD);
-                if (origin_chat != 0 && origin_msg != 0 && api->c_edit_message) {
+                if (origin_out != 0 && origin_chat != 0 && origin_msg != 0 && api->c_edit_message) {
                     api->c_edit_message(ctx, origin_chat, origin_msg, 0);
                 } else if (origin_chat != 0) {
                     api->c_send(ctx, origin_chat, 0);
@@ -512,7 +514,7 @@ static int on_watch(koto_ctx* ctx, const koto_api* api) {
         api->c_fmt(ctx, en ? " Phone number: " : " Номер телефона: ", KOTO_ENT_BOLD);
         api->c_fmt(ctx, phone.c_str(), KOTO_ENT_CODE);
 
-        if (origin_chat != 0 && origin_msg != 0 && api->c_edit_message) {
+        if (origin_out != 0 && origin_chat != 0 && origin_msg != 0 && api->c_edit_message) {
             api->c_edit_message(ctx, origin_chat, origin_msg, 0);
         } else if (origin_chat != 0) {
             api->c_send(ctx, origin_chat, 0);
@@ -545,7 +547,7 @@ static int on_watch(koto_ctx* ctx, const koto_api* api) {
         api->c_fmt(ctx, en ? " Phone number not found in search results."
                            : " Номер телефона не найден в результате поиска.", KOTO_ENT_BOLD);
 
-        if (origin_chat != 0 && origin_msg != 0 && api->c_edit_message) {
+        if (origin_out != 0 && origin_chat != 0 && origin_msg != 0 && api->c_edit_message) {
             api->c_edit_message(ctx, origin_chat, origin_msg, 0);
         } else if (origin_chat != 0) {
             api->c_send(ctx, origin_chat, 0);
@@ -571,7 +573,7 @@ static const koto_command COMMANDS[] = {
     {
         "dox",
         &cmd_dox,
-        KOTO_LEVEL_OWNER,
+        KOTO_LEVEL_TRUSTED,
         "[ru] Ищет информацию о пользователе (1:1 как в dox.py). [en] Searches for user info.",
         "[@user/ID]"
     }
@@ -581,7 +583,7 @@ static const koto_module MODULE = {
     KOTO_MODULE_ABI,
     "dox",
     "[ru] Интеграция с Dox-ботами: автовыбор Telegram и поиск номера (C++ ABI 3). [en] Dox-bot integration: auto-select Telegram and phone lookup (C++ ABI 3).",
-    "1.1.2",
+    "1.1.3",
     28,
     0,
     COMMANDS,
