@@ -4,6 +4,58 @@
   "updated": "2026-12-22",
   "modules": [
     {
+      "id": "quotes",
+      "name": "Quotes",
+      "description": "[ru] Создание стикеров-цитат и фейк-цитат из сообщений Telegram через сервис Quotes API. C++ ABI 3. [en] Create quote stickers and fake quotes from Telegram messages via Quotes API. C++ ABI 3.",
+      "version": "1.2.1",
+      "type": "native",
+      "author": "Kote",
+      "commands": [
+        {
+          "name": "q",
+          "doc": "[ru] Создать цитату-стикер из реплая (поддержка кол-ва, цвета и !file). [en] Create a quote sticker from reply (supports count, color, and !file).",
+          "usage": "[count] [color] [!file]"
+        },
+        {
+          "name": "fq",
+          "doc": "[ru] Создать фейковую цитату (.fq @user текст или .fq текст в реплай). [en] Create a fake quote (.fq @user text or .fq text in reply).",
+          "usage": "<@user/text>"
+        },
+        {
+          "name": "qcfg",
+          "doc": "[ru] Настройки генератора цитат (цвет, размер, эмодзи, эндпоинт). [en] Quote generator settings (color, size, emoji, endpoint).",
+          "usage": "[param] [value]"
+        }
+      ],
+      "platforms": [
+        "android-arm64-v8a",
+        "android-armeabi-v7a"
+      ],
+      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@995adcd/dist/android-arm64-v8a/quotes.so",
+      "size": 1103968,
+      "sha256": "28d03068f72fc35c84a6aa5a40d0eff29e2fffed0b599c4382ec7ec21efd5eeb",
+      "size_arm64": 1103968,
+      "sha256_arm64": "28d03068f72fc35c84a6aa5a40d0eff29e2fffed0b599c4382ec7ec21efd5eeb",
+      "size_arm32": 732400,
+      "sha256_arm32": "279798e432da154f5c42518348282b4a426ce69134a05c3da095beabe16a5321",
+      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@995adcd/dist/android-arm64-v8a/quotes.so",
+      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@995adcd/dist/android-armeabi-v7a/quotes.so",
+      "architectures": {
+        "arm64-v8a": {
+          "sha256": "28d03068f72fc35c84a6aa5a40d0eff29e2fffed0b599c4382ec7ec21efd5eeb",
+          "size": 1103968,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@995adcd/dist/android-arm64-v8a/quotes.so"
+        },
+        "armeabi-v7a": {
+          "sha256": "279798e432da154f5c42518348282b4a426ce69134a05c3da095beabe16a5321",
+          "size": 732400,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@995adcd/dist/android-armeabi-v7a/quotes.so"
+        }
+      },
+      "verified": true,
+      "min_host_version": 24
+    },
+    {
       "id": "VoiceToText",
       "name": "VoiceToText",
       "display_name": "Voice to Text",
@@ -1702,6 +1754,31 @@
         }
       },
       "verified": true
+    },
+    {
+      "name": "fake_osint",
+      "version": "1.0.0",
+      "description": "[ru] Шуточный OSINT-пробив (.osint) и PNG-карточка досье с аватаркой (.doxcard). Порт @hid000. [en] Joke OSINT lookup (.osint) and PNG dossier card with avatar (.doxcard). Port of @hid000.",
+      "min_host_version": 119,
+      "commands": [
+        ".osint",
+        ".doxcard"
+      ],
+      "sha256": "d58ac053ac5b659dc925d131d1e86fbcfe7396e91d9db7913be8008e737f7ae2",
+      "size": 1243392,
+      "url": "https://raw.githubusercontent.com/AresUser1/KoteModules/main/modules/fake_osint.so",
+      "abis": {
+        "arm64-v8a": {
+          "url": "https://raw.githubusercontent.com/AresUser1/KoteModules/main/dist/android-arm64-v8a/fake_osint.so",
+          "sha256": "d58ac053ac5b659dc925d131d1e86fbcfe7396e91d9db7913be8008e737f7ae2",
+          "size": 1243392
+        },
+        "armeabi-v7a": {
+          "url": "https://raw.githubusercontent.com/AresUser1/KoteModules/main/dist/android-armeabi-v7a/fake_osint.so",
+          "sha256": "64ac9c726552d7ce6b9441bf449ca6ea13e87cc05bd61d222bbe19e7ca4c0b67",
+          "size": 869236
+        }
+      }
     },
     {
       "id": "file_creator",
@@ -4709,58 +4786,6 @@
       "verified": true
     },
     {
-      "id": "quotes",
-      "name": "Quotes",
-      "description": "[ru] Создание стикеров-цитат и фейк-цитат из сообщений Telegram через сервис Quotes API. C++ ABI 3. [en] Create quote stickers and fake quotes from Telegram messages via Quotes API. C++ ABI 3.",
-      "version": "1.2.1",
-      "type": "native",
-      "author": "Kote",
-      "commands": [
-        {
-          "name": "q",
-          "doc": "[ru] Создать цитату-стикер из реплая (поддержка кол-ва, цвета и !file). [en] Create a quote sticker from reply (supports count, color, and !file).",
-          "usage": "[count] [color] [!file]"
-        },
-        {
-          "name": "fq",
-          "doc": "[ru] Создать фейковую цитату (.fq @user текст или .fq текст в реплай). [en] Create a fake quote (.fq @user text or .fq text in reply).",
-          "usage": "<@user/text>"
-        },
-        {
-          "name": "qcfg",
-          "doc": "[ru] Настройки генератора цитат (цвет, размер, эмодзи, эндпоинт). [en] Quote generator settings (color, size, emoji, endpoint).",
-          "usage": "[param] [value]"
-        }
-      ],
-      "platforms": [
-        "android-arm64-v8a",
-        "android-armeabi-v7a"
-      ],
-      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@995adcd/dist/android-arm64-v8a/quotes.so",
-      "size": 1103968,
-      "sha256": "28d03068f72fc35c84a6aa5a40d0eff29e2fffed0b599c4382ec7ec21efd5eeb",
-      "size_arm64": 1103968,
-      "sha256_arm64": "28d03068f72fc35c84a6aa5a40d0eff29e2fffed0b599c4382ec7ec21efd5eeb",
-      "size_arm32": 732400,
-      "sha256_arm32": "279798e432da154f5c42518348282b4a426ce69134a05c3da095beabe16a5321",
-      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@995adcd/dist/android-arm64-v8a/quotes.so",
-      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@995adcd/dist/android-armeabi-v7a/quotes.so",
-      "architectures": {
-        "arm64-v8a": {
-          "sha256": "28d03068f72fc35c84a6aa5a40d0eff29e2fffed0b599c4382ec7ec21efd5eeb",
-          "size": 1103968,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@995adcd/dist/android-arm64-v8a/quotes.so"
-        },
-        "armeabi-v7a": {
-          "sha256": "279798e432da154f5c42518348282b4a426ce69134a05c3da095beabe16a5321",
-          "size": 732400,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@995adcd/dist/android-armeabi-v7a/quotes.so"
-        }
-      },
-      "verified": true,
-      "min_host_version": 24
-    },
-    {
       "id": "randomanimepic",
       "name": "randomanimepic",
       "display_name": "RandomAnimePic",
@@ -5752,23 +5777,19 @@
       "name": "tt_dl",
       "display_name": "TikTok Downloader",
       "author": "Коте",
-      "description": "[ru] Скачивание видео из TikTok (видео, гифки, фото-альбомы). C++ ABI 3. [en] Download TikTok content (video, GIF, photo albums). C++ ABI 3.",
-      "version": "1.7.2",
+      "description": "[ru] Скачивание видео из TikTok через @tiktokdowlobot (видео, фото-альбомы). C++ ABI 3. [en] Download TikTok content via @tiktokdowlobot (video, photo albums). C++ ABI 3.",
+      "version": "1.8.1",
       "kind": "so",
       "abi": "arm64-v8a, armeabi-v7a",
       "commands": [
-        {
-          "name": "tt",
-          "doc": "[ru] Скачать контент из TikTok (видео, GIF, фото). [en] Download content from TikTok (video, GIF, photo).",
-          "usage": "<url> | caption [full|short]"
-        }
+        ".tt"
       ],
-      "size": 385912,
-      "sha256": "1aa0775eee06cc5f2ac27a81697326e071132ca0afadc45129f57c47d06bf730",
-      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@995adcd/dist/android-arm64-v8a/tt_dl.so",
+      "size": 437824,
+      "sha256": "e070f8482f54a506cae7088e8f9e2be9ead3726bb55b0947afec0f4606af5613",
+      "url": "https://raw.githubusercontent.com/AresUser1/KoteModules/main/modules/tt_dl.so",
       "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/tt_dl.cpp",
       "license": "MIT",
-      "min_host_version": 24,
+      "min_host_version": 74,
       "size_arm64": 385912,
       "sha256_arm64": "1aa0775eee06cc5f2ac27a81697326e071132ca0afadc45129f57c47d06bf730",
       "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@995adcd/dist/android-arm64-v8a/tt_dl.so",
@@ -5787,7 +5808,19 @@
           "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@995adcd/dist/android-armeabi-v7a/tt_dl.so"
         }
       },
-      "verified": true
+      "verified": true,
+      "abis": {
+        "arm64-v8a": {
+          "url": "https://raw.githubusercontent.com/AresUser1/KoteModules/main/dist/android-arm64-v8a/tt_dl.so",
+          "sha256": "e070f8482f54a506cae7088e8f9e2be9ead3726bb55b0947afec0f4606af5613",
+          "size": 437824
+        },
+        "armeabi-v7a": {
+          "url": "https://raw.githubusercontent.com/AresUser1/KoteModules/main/dist/android-armeabi-v7a/tt_dl.so",
+          "sha256": "bcde41f1a356997184d4369b2cc4e2183a9db2f156286b26a91f8ae00524e989",
+          "size": 275296
+        }
+      }
     },
     {
       "id": "twinonline",

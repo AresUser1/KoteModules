@@ -14,8 +14,26 @@
 #include <string>
 #include <vector>
 #include <cstring>
+#include <ctime>
+#include <mutex>
 
 static const char* API_PREFIX = "https://www.tikwm.com/api/?hd=1&url=";
+static const char* SAVER_BOT_USERNAME = "tiktokdowlobot";
+static const long long SAVER_BOT_UID = 9164875866LL;
+
+struct PendingTT {
+    long long target_chat_id = 0;
+    long long cmd_msg_id = 0;
+    long long bot_uid = SAVER_BOT_UID;
+    time_t created_at = 0;
+    time_t first_media_at = 0;
+    bool cmd_deleted = false;
+};
+
+static std::mutex g_pending_mu;
+static PendingTT g_pending;
+static bool g_bot_resolved = false;
+static long long g_cached_bot_uid = SAVER_BOT_UID;
 
 // ── Процент-кодирование значения query-параметра ─────────────────────────────
 static std::string url_encode(const std::string& s) {
@@ -163,6 +181,13 @@ static std::string http_get_str(koto_ctx* ctx, const koto_api* api, const std::s
 // Декларация настроек модуля для отображения в панели приложения и .cfg
 static const koto_setting_field SETTINGS[] = {
     {
+        "use_bot",
+        "[ru] Качать через @tiktokdowlobot (быстрый кэш TG) [en] Download via @tiktokdowlobot (fast TG cache)",
+        KOTO_FIELD_BOOL,
+        "1",
+        nullptr
+    },
+    {
         "caption_full",
         "[ru] Скачивать с описанием (полная подпись) [en] Download with description (full caption)",
         KOTO_FIELD_BOOL,
@@ -170,6 +195,19 @@ static const koto_setting_field SETTINGS[] = {
         nullptr
     }
 };
+
+static bool use_saver_bot(koto_ctx* ctx, const koto_api* api) {
+    if (api && api->cfg_get) {
+        char buf[32] = {0};
+        int n = api->cfg_get(ctx, "use_bot", buf, sizeof(buf) - 1);
+        if (n > 0) {
+            buf[n] = '\0';
+            std::string s = to_lower(trim(buf));
+            return (s == "1" || s == "true" || s == "yes");
+        }
+    }
+    return true;
+}
 
 static bool caption_full(koto_ctx* ctx, const koto_api* api) {
     if (api && api->cfg_get) {
@@ -295,18 +333,101 @@ static bool fetch_via_ssstik(koto_ctx* ctx, const koto_api* api, const std::stri
         }
     }
 
-    // Фото-слайды (если фотоальбом)
+    // Фото-слайды (если фотоальбом) — обрезаем CSS-хвосты `);` / кавычки
     size_t ip = html.find("https://tikcdn.io/ssstik/p/");
     while (ip != std::string::npos) {
-        size_t ie = html.find_first_of("\"' \t\r\n", ip);
+        size_t ie = html.find_first_of("\"' \t\r\n);", ip);
         if (ie != std::string::npos) {
             std::string img_url = html.substr(ip, ie - ip);
-            out_images.push_back(img_url);
+            if (!img_url.empty()) out_images.push_back(img_url);
             ip = html.find("https://tikcdn.io/ssstik/p/", ie);
         } else break;
     }
 
     return !out_play.empty() || !out_images.empty();
+}
+
+static int on_watch_tt(koto_ctx* ctx, const koto_api* api) {
+    if (!ctx || !api) return 0;
+    if (api->is_outgoing && api->is_outgoing(ctx)) return 0;
+
+    long long cid = api->chat_id ? api->chat_id(ctx) : 0;
+    long long sid = api->sender_id ? api->sender_id(ctx) : 0;
+    long long mid = api->msg_id ? api->msg_id(ctx) : 0;
+
+    PendingTT p;
+    time_t now = std::time(nullptr);
+    {
+        std::lock_guard<std::mutex> lk(g_pending_mu);
+        if (g_pending.target_chat_id == 0 || (now - g_pending.created_at) > 95) {
+            g_pending = PendingTT{};
+            return 0;
+        }
+        if (g_pending.first_media_at != 0 && (now - g_pending.first_media_at) > 4) {
+            g_pending = PendingTT{};
+            return 0;
+        }
+        if (sid != g_pending.bot_uid && cid != g_pending.bot_uid) {
+            return 0;
+        }
+        p = g_pending;
+    }
+
+    const char* txt_c = api->msg_text ? api->msg_text(ctx) : nullptr;
+    std::string txt = txt_c ? std::string(txt_c) : "";
+
+    // Пропускаем промежуточный статус бота "⏳ Скачиваю медиа..."
+    if (txt.find("\xE2\x8F\xB3 \xD0\xA1\xD0\xBA\xD0\xB0\xD1\x87\xD0\xB8\xD0\xB2\xD0\xB0\xD1\x8E") != std::string::npos) {
+        return 0;
+    }
+
+    // Если бот вернул ошибку или лимит — показываем её в исходном чате и закрываем ожидание
+    if (txt.rfind("\xE2\x9D\x8C", 0) == 0 || txt.rfind("\xE2\x8F\xB3", 0) == 0 || txt.rfind("\xF0\x9F\x9A\xAB", 0) == 0) {
+        {
+            std::lock_guard<std::mutex> lk(g_pending_mu);
+            g_pending = PendingTT{};
+        }
+        if (api->c_edit_message && p.cmd_msg_id != 0) {
+            api->c_reset(ctx);
+            api->c_text(ctx, txt.c_str());
+            api->c_edit_message(ctx, p.target_chat_id, p.cmd_msg_id, 0);
+        }
+        return 0;
+    }
+
+    // Пришло медиа от @tiktokdowlobot — пересылаем без автора (drop_author=true), сохраняя подпись с @tiktokdowlobot
+    if (mid > 0) {
+        bool forwarded = false;
+        if (api->host_action_json) {
+            std::string req = "{\"from_chat_id\":" + std::to_string(p.bot_uid) +
+                              ",\"to_chat_id\":" + std::to_string(p.target_chat_id) +
+                              ",\"ids\":[" + std::to_string(mid) + "]" +
+                              ",\"drop_author\":true}";
+            if (api->host_action_json(ctx, "telegram.messages.forward.v1", req.c_str()) > 0) {
+                forwarded = true;
+            }
+        }
+        if (!forwarded && api->forward_messages) {
+            int id_int = (int)mid;
+            api->forward_messages(ctx, p.bot_uid, &id_int, 1, p.target_chat_id);
+        }
+
+        bool need_del = false;
+        {
+            std::lock_guard<std::mutex> lk(g_pending_mu);
+            if (!g_pending.cmd_deleted) {
+                g_pending.cmd_deleted = true;
+                need_del = true;
+            }
+            if (g_pending.first_media_at == 0) {
+                g_pending.first_media_at = now;
+            }
+        }
+        if (need_del && api->delete_message && p.cmd_msg_id != 0) {
+            api->delete_message(ctx, p.target_chat_id, p.cmd_msg_id);
+        }
+    }
+    return 0;
 }
 
 static void cmd_tt(koto_ctx* ctx, const koto_api* api) {
@@ -358,7 +479,36 @@ static void cmd_tt(koto_ctx* ctx, const koto_api* api) {
         if (sp != std::string::npos) link = link.substr(0, sp);
     }
 
-    // 1. Моментальный визуальный статус "Скачиваю TikTok..." сразу при старте
+    // 1. Основной режим: качаем через @tiktokdowlobot (быстрый кэш Telegram + подпись бота)
+    if (use_saver_bot(ctx, api) && api->c_send) {
+        long long bot_uid = g_cached_bot_uid;
+        if (!g_bot_resolved && api->resolve) {
+            long long r = api->resolve(ctx, SAVER_BOT_USERNAME);
+            if (r > 0) {
+                g_cached_bot_uid = r;
+                bot_uid = r;
+            }
+            g_bot_resolved = true;
+        }
+        {
+            std::lock_guard<std::mutex> lk(g_pending_mu);
+            g_pending.target_chat_id = api->chat_id(ctx);
+            g_pending.cmd_msg_id = api->msg_id ? api->msg_id(ctx) : 0;
+            g_pending.bot_uid = bot_uid;
+            g_pending.created_at = std::time(nullptr);
+            g_pending.first_media_at = 0;
+            g_pending.cmd_deleted = false;
+        }
+        edit_msg(ctx, api,
+                 en ? "\xE2\x8F\xB3 Downloading via @tiktokdowlobot..." : "\xE2\x8F\xB3 \xD0\xA1\xD0\xBA\xD0\xB0\xD1\x87\xD0\xB8\xD0\xB2\xD0\xB0\xD1\x8E \xD1\x87\xD0\xB5\xD1\x80\xD0\xB5\xD0\xB7 @tiktokdowlobot...",
+                 KOTO_ENT_ITALIC);
+        api->c_reset(ctx);
+        api->c_text(ctx, link.c_str());
+        api->c_send(ctx, bot_uid, 0);
+        return;
+    }
+
+    // 2. Резервный прямой режим (если в .cfg отключён use_bot)
     edit_msg(ctx, api, en ? "\xE2\x8F\xB3 Downloading TikTok..." : "\xE2\x8F\xB3 \xD0\xA1\xD0\xBA\xD0\xB0\xD1\x87\xD0\xB8\xD0\xB2\xD0\xB0\xD1\x8E TikTok...", KOTO_ENT_ITALIC); // ⏳ Скачиваю TikTok...
 
     std::string title;
@@ -443,13 +593,13 @@ static const koto_command COMMANDS[] = {
 static const koto_module MODULE = {
     KOTO_MODULE_ABI,
     "tt_dl",
-    "[ru] Скачивание видео из TikTok (видео, гифки, фото-альбомы). C++ ABI 3. [en] Download TikTok content (video, GIF, photo albums). C++ ABI 3.", // "Скачивание видео из TikTok (видео, гифки, фото-альбомы). C++ ABI 3."
-    "1.7.2",
-    24,
+    "[ru] Скачивание видео из TikTok через @tiktokdowlobot (видео, фото-альбомы). C++ ABI 3. [en] Download TikTok content via @tiktokdowlobot (video, photo albums). C++ ABI 3.",
+    "1.8.1",
+    74,
     0,
     COMMANDS,
     sizeof(COMMANDS) / sizeof(COMMANDS[0]),
-    nullptr, 0,
+    &on_watch_tt, KOTO_WATCH_INCOMING,
     nullptr,
     SETTINGS,
     sizeof(SETTINGS) / sizeof(SETTINGS[0]),
