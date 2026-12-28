@@ -1898,6 +1898,103 @@
       }
     },
     {
+      "id": "firstcomment",
+      "name": "firstcomment",
+      "display_name": "FirstComment (Автокомментарии)",
+      "author": "ReMMods / Kote",
+      "description": "[ru] Автокомментарии под новыми постами в каналах с поддержкой премиум-эмодзи и инлайн-панелью. C++ ABI 3. [en] Auto-comments under new channel posts with Premium Emoji support and inline panel. C++ ABI 3.",
+      "version": "1.0.0",
+      "kind": "so",
+      "abi": "arm64-v8a, armeabi-v7a",
+      "commands": [
+        {
+          "name": "fchelp",
+          "doc": "[ru] Инструкция FirstComment [en] FirstComment guide",
+          "usage": ""
+        },
+        {
+          "name": "fctoggle",
+          "doc": "[ru] Вкл/выкл автокомментарии [en] Toggle auto-comments",
+          "usage": ""
+        },
+        {
+          "name": "fcadd",
+          "doc": "[ru] Добавить канал [en] Add channel",
+          "usage": "<@channel|id>"
+        },
+        {
+          "name": "fcdel",
+          "doc": "[ru] Удалить канал или панель [en] Remove channel or panel",
+          "usage": "[@channel|id]"
+        },
+        {
+          "name": "fclist",
+          "doc": "[ru] Сводка каналов и текстов [en] Summary of channels and texts",
+          "usage": ""
+        },
+        {
+          "name": "fctext",
+          "doc": "[ru] Заменить общий текст [en] Replace global text",
+          "usage": "<text>"
+        },
+        {
+          "name": "fcaddtext",
+          "doc": "[ru] Добавить текст в общий пул [en] Add text to global pool",
+          "usage": "<text>"
+        },
+        {
+          "name": "fccleartexts",
+          "doc": "[ru] Очистить общие тексты [en] Clear global texts",
+          "usage": ""
+        },
+        {
+          "name": "fcclearalltexts",
+          "doc": "[ru] Очистить все тексты [en] Clear all texts",
+          "usage": ""
+        },
+        {
+          "name": "fcchaddtext",
+          "doc": "[ru] Добавить текст для канала [en] Add channel text",
+          "usage": "<@channel|id> <text>"
+        },
+        {
+          "name": "fcchcleartexts",
+          "doc": "[ru] Очистить тексты канала [en] Clear channel texts",
+          "usage": "<@channel|id>"
+        },
+        {
+          "name": "fcdelay",
+          "doc": "[ru] Задержка отправки (0-60с) [en] Comment delay (0-60s)",
+          "usage": "<seconds>"
+        }
+      ],
+      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/firstcomment.cpp",
+      "license": "MIT",
+      "min_host_version": 121,
+      "verified": true,
+      "url": "https://raw.githubusercontent.com/AresUser1/KoteModules/main/dist/android-arm64-v8a/firstcomment.so",
+      "size": 654816,
+      "sha256": "0508244081483ae7d2cc19b76cd759b1dd1f61d7e9ddbce5d981eb971f4c47e2",
+      "url_arm64": "https://raw.githubusercontent.com/AresUser1/KoteModules/main/dist/android-arm64-v8a/firstcomment.so",
+      "size_arm64": 654816,
+      "sha256_arm64": "0508244081483ae7d2cc19b76cd759b1dd1f61d7e9ddbce5d981eb971f4c47e2",
+      "url_arm32": "https://raw.githubusercontent.com/AresUser1/KoteModules/main/dist/android-armeabi-v7a/firstcomment.so",
+      "size_arm32": 463100,
+      "sha256_arm32": "e9f06198260ae16076f8d44f1d3437edd07281acc8903d3eb2cbe41dad376328",
+      "architectures": {
+        "arm64-v8a": {
+          "sha256": "0508244081483ae7d2cc19b76cd759b1dd1f61d7e9ddbce5d981eb971f4c47e2",
+          "size": 654816,
+          "url": "https://raw.githubusercontent.com/AresUser1/KoteModules/main/dist/android-arm64-v8a/firstcomment.so"
+        },
+        "armeabi-v7a": {
+          "sha256": "e9f06198260ae16076f8d44f1d3437edd07281acc8903d3eb2cbe41dad376328",
+          "size": 463100,
+          "url": "https://raw.githubusercontent.com/AresUser1/KoteModules/main/dist/android-armeabi-v7a/firstcomment.so"
+        }
+      }
+    },
+    {
       "id": "fonts",
       "name": "fonts",
       "display_name": "Fonts",
