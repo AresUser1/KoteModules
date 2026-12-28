@@ -1903,7 +1903,7 @@
       "display_name": "FirstComment (Автокомментарии)",
       "author": "ReMMods / Kote",
       "description": "[ru] Автокомментарии под новыми постами в каналах с поддержкой премиум-эмодзи и инлайн-панелью. C++ ABI 3. [en] Auto-comments under new channel posts with Premium Emoji support and inline panel. C++ ABI 3.",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "kind": "so",
       "abi": "arm64-v8a, armeabi-v7a",
       "commands": [
@@ -1973,23 +1973,23 @@
       "min_host_version": 121,
       "verified": true,
       "url": "https://raw.githubusercontent.com/AresUser1/KoteModules/main/dist/android-arm64-v8a/firstcomment.so",
-      "size": 654816,
-      "sha256": "0508244081483ae7d2cc19b76cd759b1dd1f61d7e9ddbce5d981eb971f4c47e2",
+      "size": 655696,
+      "sha256": "d1ccebc494e541e2b55dde365d67c0ddb3cf0fcdac604222191a291c14cc5934",
       "url_arm64": "https://raw.githubusercontent.com/AresUser1/KoteModules/main/dist/android-arm64-v8a/firstcomment.so",
-      "size_arm64": 654816,
-      "sha256_arm64": "0508244081483ae7d2cc19b76cd759b1dd1f61d7e9ddbce5d981eb971f4c47e2",
+      "size_arm64": 655696,
+      "sha256_arm64": "d1ccebc494e541e2b55dde365d67c0ddb3cf0fcdac604222191a291c14cc5934",
       "url_arm32": "https://raw.githubusercontent.com/AresUser1/KoteModules/main/dist/android-armeabi-v7a/firstcomment.so",
-      "size_arm32": 463100,
-      "sha256_arm32": "e9f06198260ae16076f8d44f1d3437edd07281acc8903d3eb2cbe41dad376328",
+      "size_arm32": 464252,
+      "sha256_arm32": "8bbf5a67b0ed33962da7c04150dc1cc24c9e5041956a438a1646d46eb5f2b369",
       "architectures": {
         "arm64-v8a": {
-          "sha256": "0508244081483ae7d2cc19b76cd759b1dd1f61d7e9ddbce5d981eb971f4c47e2",
-          "size": 654816,
+          "sha256": "d1ccebc494e541e2b55dde365d67c0ddb3cf0fcdac604222191a291c14cc5934",
+          "size": 655696,
           "url": "https://raw.githubusercontent.com/AresUser1/KoteModules/main/dist/android-arm64-v8a/firstcomment.so"
         },
         "armeabi-v7a": {
-          "sha256": "e9f06198260ae16076f8d44f1d3437edd07281acc8903d3eb2cbe41dad376328",
-          "size": 463100,
+          "sha256": "8bbf5a67b0ed33962da7c04150dc1cc24c9e5041956a438a1646d46eb5f2b369",
+          "size": 464252,
           "url": "https://raw.githubusercontent.com/AresUser1/KoteModules/main/dist/android-armeabi-v7a/firstcomment.so"
         }
       }

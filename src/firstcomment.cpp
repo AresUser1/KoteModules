@@ -395,6 +395,17 @@ bool resolve_channel_arg(koto_ctx* ctx, const koto_api* api, const std::string& 
         long long v = std::strtoll(s.c_str(), nullptr, 10);
         if (v != 0) {
             out_cid = marked_channel_id(v);
+            if (api->chat_full_json) {
+                std::vector<char> cbuf(8192, 0);
+                int cn = api->chat_full_json(ctx, out_cid, cbuf.data(), (int)cbuf.size() - 1);
+                if (cn > 0) {
+                    auto cj = json::parse(cbuf.data(), nullptr, false);
+                    if (cj.is_object()) {
+                        out_title = cj.value("title", std::string{});
+                        out_uname = cj.value("username", std::string{});
+                    }
+                }
+            }
             return true;
         }
     }
@@ -653,8 +664,13 @@ void cmd_fclist(koto_ctx* ctx, const koto_api* api) {
             std::string k = std::to_string(marked_channel_id(cid));
             std::string lbl = channel_display_str(meta, cid);
             api->c_text(ctx, "\n");
-            api->c_fmt(ctx, (std::to_string(i + 1) + ". " + lbl + " ").c_str(), KOTO_ENT_BOLD);
-            api->c_fmt(ctx, k.c_str(), KOTO_ENT_CODE);
+            if (lbl != k) {
+                api->c_fmt(ctx, (std::to_string(i + 1) + ". " + lbl + " ").c_str(), KOTO_ENT_BOLD);
+                api->c_fmt(ctx, k.c_str(), KOTO_ENT_CODE);
+            } else {
+                api->c_fmt(ctx, (std::to_string(i + 1) + ". ").c_str(), KOTO_ENT_BOLD);
+                api->c_fmt(ctx, k.c_str(), KOTO_ENT_CODE);
+            }
             api->c_text(ctx, "\n  ⌛ ");
             api->c_fmt(ctx, fmt_time(lsent.value(k, 0LL), en).c_str(), KOTO_ENT_CODE);
             api->c_text(ctx, "\n");
@@ -847,14 +863,15 @@ int on_watch(koto_ctx* ctx, const koto_api* api) {
     }
 
     // Получаем привязанный чат комментариев и root_msg_id через telegram.channel.discussion.v1
+    long long mcid = marked_channel_id(cid);
     json disc;
-    int attempts = (delay == 0.0) ? 2 : 1;
+    int attempts = (delay == 0.0) ? 3 : 2;
     for (int a = 0; a < attempts; ++a) {
-        disc = host_call(ctx, api, "telegram.channel.discussion.v1", {{"chat_id", cid}, {"msg_id", mid}});
+        disc = host_call(ctx, api, "telegram.channel.discussion.v1", {{"chat_id", mcid}, {"msg_id", mid}});
         if (disc.value("ok", false) && disc.value("discussion_chat_id", 0LL) != 0 && disc.value("root_msg_id", 0) > 0) {
             break;
         }
-        if (a + 1 < attempts) std::this_thread::sleep_for(std::chrono::milliseconds(500));
+        if (a + 1 < attempts) std::this_thread::sleep_for(std::chrono::milliseconds(450 * (a + 1)));
     }
     long long disc_cid = disc.value("discussion_chat_id", 0LL);
     int root_mid = disc.value("root_msg_id", 0);
@@ -911,13 +928,13 @@ static const koto_module MODULE = {
     .abi_version = KOTO_MODULE_ABI,
     .name = "firstcomment",
     .description = "[ru] Автокомментарии под новыми постами в каналах с поддержкой премиум-эмодзи и инлайн-панелью. C++ ABI 3. [en] Auto-comments under new channel posts with Premium Emoji support and inline panel. C++ ABI 3.",
-    .version = "1.0.0",
+    .version = "1.0.1",
     .min_host_version = 121,
     .flags = 0,
     .commands = COMMANDS,
     .command_count = (int)(sizeof(COMMANDS) / sizeof(COMMANDS[0])),
     .on_watch = &on_watch,
-    .watch_flags = KOTO_WATCH_INCOMING,
+    .watch_flags = KOTO_WATCH_ALL,
     .on_callback = &on_callback,
     .settings = SETTINGS,
     .settings_count = (int)(sizeof(SETTINGS) / sizeof(SETTINGS[0])),
