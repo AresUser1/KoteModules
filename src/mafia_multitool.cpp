@@ -25,7 +25,7 @@
 #include <mutex>
 
 static const char* MODULE_NAME = "mafia_multitool";
-static const char* MODULE_VERSION = "1.4.9";
+static const char* MODULE_VERSION = "1.5.0";
 
 static const char* COMBAT_BOT = "CombatMafiaSOBot";
 static const char* TRUE_BOT   = "TrueMafiaBlackBot";
@@ -489,6 +489,7 @@ struct Settings {
     long long arena_id = 0;
     bool enabled_combat = false;
     bool enabled_true = false;
+    bool auto_role = false;
     int vote_delay_ms = 0;
     std::string active_bot = "auto"; // "auto", "combat", "true", "baku", "koto", "oso"
     std::string combat_mode = "last"; // "last", "prelast", "name"
@@ -523,6 +524,15 @@ static long long g_last_alive_msg_id = 0;
 static long long g_last_vote_chat = 0;
 static long long g_last_vote_msg_id = 0;
 static std::map<long long, long long> g_last_pm_vote_msg_by_uid;
+static std::set<std::pair<long long, int>> g_auto_role_forwarded;
+
+struct MroleRunState {
+    std::set<long long> claimed_uids;
+    std::set<long long> done_uids;
+    int forwarded_count = 0;
+    time_t created_at = 0;
+};
+static std::map<std::pair<long long, long long>, MroleRunState> g_mrole_runs;
 
 static std::string normalize_bot_key(std::string key) {
     key = to_lower(trim(key));
@@ -550,6 +560,7 @@ static Settings load_settings(koto_ctx* ctx, const koto_api* api) {
     s.arena_id        = api->db_get_int(ctx, "arena_id", 0);
     s.enabled_combat  = api->db_get_int(ctx, "enabled_combat", 0) != 0;
     s.enabled_true    = api->db_get_int(ctx, "enabled_true", 0) != 0;
+    s.auto_role       = api->db_get_int(ctx, "auto_role", 0) != 0;
     s.vote_delay_ms   = (int)api->db_get_int(ctx, "vote_delay_ms", 0);
 
     char buf[512];
@@ -606,6 +617,7 @@ static void save_settings(koto_ctx* ctx, const koto_api* api, const Settings& s)
     api->db_set_int(ctx, "arena_id", s.arena_id);
     api->db_set_int(ctx, "enabled_combat", s.enabled_combat ? 1 : 0);
     api->db_set_int(ctx, "enabled_true", s.enabled_true ? 1 : 0);
+    api->db_set_int(ctx, "auto_role", s.auto_role ? 1 : 0);
     api->db_set_int(ctx, "vote_delay_ms", s.vote_delay_ms);
 
     api->db_set(ctx, "active_bot", s.active_bot.c_str());
@@ -983,7 +995,8 @@ static void render_msettings(koto_ctx* ctx, const koto_api* api, const Settings&
     api->c_text(ctx, en ? "Active bot: " : "Активный бот: ");
     api->c_fmt(ctx, (bot_display_label(s.active_bot, en) + "\n").c_str(), KOTO_ENT_BOLD);
     api->c_text(ctx, ("Combat:    " + std::string(en ? (s.enabled_combat ? "✅ ON" : "❌ OFF") : (s.enabled_combat ? "✅ ВКЛ" : "❌ ВЫКЛ")) + "\n").c_str());
-    api->c_text(ctx, ("TrueMafia: " + std::string(en ? (s.enabled_true ? "✅ ON" : "❌ OFF") : (s.enabled_true ? "✅ ВКЛ" : "❌ ВЫКЛ")) + "\n\n").c_str());
+    api->c_text(ctx, ("TrueMafia: " + std::string(en ? (s.enabled_true ? "✅ ON" : "❌ OFF") : (s.enabled_true ? "✅ ВКЛ" : "❌ ВЫКЛ")) + "\n").c_str());
+    api->c_text(ctx, ((en ? "Auto-roles: " : "Авто-роли:  ") + std::string(en ? (s.auto_role ? "✅ ON" : "❌ OFF") : (s.auto_role ? "✅ ВКЛ" : "❌ ВЫКЛ")) + "\n\n").c_str());
     api->c_text(ctx, ((en ? "Strategy:  " : "Стратегия: ") + strat + "\n").c_str());
     api->c_text(ctx, ((en ? "Delay:     " : "Задержка:  ") + std::to_string(s.vote_delay_ms) + (en ? " ms\n\n" : " мс\n\n")).c_str());
     api->c_text(ctx, ((en ? "🎭 Live players: " : "🎭 Живые игроки: ") + std::string(en ? (s.human_mode ? "✅ ON" : "❌ OFF") : (s.human_mode ? "✅ ВКЛ" : "❌ ВЫКЛ")) + "\n").c_str());
@@ -1034,6 +1047,11 @@ static void render_msettings(koto_ctx* ctx, const koto_api* api, const Settings&
                : (panel_on ? "🖥️ Мини-панель: ВКЛ" : "🖥️ Мини-панель: ВЫКЛ"),
             "mcfg:panel", 1,
             panel_on ? KOTO_BTN_SUCCESS : KOTO_BTN_DEFAULT);
+    add_btn(ctx, api,
+            en ? (s.auto_role ? "🕵️ Auto-roles: ON" : "🕵️ Auto-roles: OFF")
+               : (s.auto_role ? "🕵️ Авто-роли: ВКЛ" : "🕵️ Авто-роли: ВЫКЛ"),
+            "mcfg:autorole", 0,
+            s.auto_role ? KOTO_BTN_SUCCESS : KOTO_BTN_DEFAULT);
 
     add_btn(ctx, api, en ? "❄️ Freeze" : "❄️ Заморозка", "mcfg:freeze", 1, KOTO_BTN_PRIMARY);
     add_btn(ctx, api, en ? "❌ Close" : "❌ Закрыть", "mcfg:close", 0, KOTO_BTN_DANGER);
@@ -1722,25 +1740,43 @@ static bool is_allies_text(const std::string& text) {
     return false;
 }
 
+static bool has_ty_role_line(const std::string& text) {
+    bool starts_ty = (text.rfind("Ты - ", 0) == 0 || text.rfind("Ты — ", 0) == 0 ||
+                      text.find("\nТы - ") != std::string::npos || text.find("\nТы — ") != std::string::npos);
+    if (!starts_ty) return false;
+    return text.find('!') != std::string::npos || text.find('\n') != std::string::npos;
+}
+
+static bool is_excluded_bot_msg(const std::string& text) {
+    if (text.find("присоединился") != std::string::npos) return true;
+    if (text.find("Голосование") != std::string::npos) return true;
+    if (text.find("голосование") != std::string::npos) return true;
+    if (text.find("проголосовал за") != std::string::npos) return true;
+    if (text.find("принесла в жертву") != std::string::npos) return true;
+    if (text.find("изменены права") != std::string::npos) return true;
+    if (text.find("Кого бы хотел убить?") != std::string::npos) return true;
+    if (text.find("Живые игроки:") != std::string::npos) return true;
+    if (text.find("Итоги голосования") != std::string::npos) return true;
+    if (text.find("В игре начался") != std::string::npos) return true;
+    if (text.find("Игра началась") != std::string::npos) return true;
+    if (text.find("разошлись, не повесив") != std::string::npos) return true;
+    return false;
+}
+
+static bool is_any_role_text(const std::string& text) {
+    if (text.empty()) return false;
+    if (is_excluded_bot_msg(text)) return false;
+    if (text.find("Твоя роль") != std::string::npos || text.find("твоя роль") != std::string::npos) return true;
+    if (has_ty_role_line(text)) return true;
+    return false;
+}
+
 bool is_role_text(const std::string& text, const std::string& bot_key) {
     if (text.empty()) return false;
-
-    // Исключаем игровые и системные сообщения, которые бот шлёт в ЛС, но которые НЕ являются ролью
-    if (text.find("присоединился") != std::string::npos) return false;
-    if (text.find("Голосование") != std::string::npos) return false;
-    if (text.find("голосование") != std::string::npos) return false;
-    if (text.find("проголосовал за") != std::string::npos) return false;
-    if (text.find("принесла в жертву") != std::string::npos) return false;
-    if (text.find("изменены права") != std::string::npos) return false;
-    if (text.find("Кого бы хотел убить?") != std::string::npos) return false;
-    if (text.find("Живые игроки:") != std::string::npos) return false;
-    if (text.find("Итоги голосования") != std::string::npos) return false;
-    if (text.find("В игре начался") != std::string::npos) return false;
-    if (text.find("Игра началась") != std::string::npos) return false;
-    if (text.find("разошлись, не повесив") != std::string::npos) return false;
+    if (is_excluded_bot_msg(text)) return false;
 
     if (bot_key == "combat" || bot_key == "true") {
-        return text.find("Твоя роль в игре:") != std::string::npos;
+        return text.find("Твоя роль в игре:") != std::string::npos || has_ty_role_line(text);
     }
     if (bot_key == "baku") {
         return (text.find("Твоя роль") != std::string::npos ||
@@ -1750,18 +1786,116 @@ bool is_role_text(const std::string& text, const std::string& bot_key) {
         return text.find("Твоя роль:") != std::string::npos;
     }
     if (bot_key == "oso") {
-        return (text.rfind("Ты —", 0) == 0 || text.rfind("Ты -", 0) == 0 || text.find("\nТы —") != std::string::npos);
+        return (has_ty_role_line(text) || text.rfind("Ты —", 0) == 0 || text.rfind("Ты -", 0) == 0 ||
+                text.find("\nТы —") != std::string::npos || text.find("\nТы -") != std::string::npos);
+    }
+    return is_any_role_text(text);
+}
+
+static bool scan_and_forward_role_for_uid(koto_ctx* ctx, const koto_api* api,
+                                          long long uid, long long bot_id,
+                                          const std::string& bot_key,
+                                          long long dest_chat, time_t now_ts) {
+    char hbuf[65536];
+    int hlen = api->twin_get_history_json(ctx, uid, bot_id, 0, 15, 0, hbuf, sizeof(hbuf));
+    if (hlen <= 0) return false;
+
+    auto msgs = parse_history_json(std::string(hbuf, hlen));
+    int role_mid = 0;
+    int allies_mid = 0;
+
+    for (const auto& m : msgs) {
+        if (m.out) {
+            std::string t = trim(m.text);
+            if (t.rfind("/start", 0) == 0) {
+                break; // Граница текущей игры: строго после последнего /start
+            }
+            continue;
+        }
+        if (m.date > 0 && (now_ts - m.date > 7200)) break;
+
+        if (role_mid == 0 && is_role_text(m.text, bot_key)) {
+            role_mid = m.id;
+        }
+        if (allies_mid == 0 && is_allies_text(m.text)) {
+            allies_mid = m.id;
+        }
+        if (role_mid != 0 && allies_mid != 0) break;
+    }
+
+    if (role_mid != 0 || allies_mid != 0) {
+        std::vector<int> fwd_ids;
+        // Пересылаем в хронологическом порядке (работает независимо от того, что пришло первым — роль или союз)
+        if (role_mid != 0 && allies_mid != 0) {
+            if (allies_mid < role_mid) {
+                fwd_ids.push_back(allies_mid);
+                fwd_ids.push_back(role_mid);
+            } else {
+                fwd_ids.push_back(role_mid);
+                fwd_ids.push_back(allies_mid);
+            }
+        } else if (role_mid != 0) {
+            fwd_ids.push_back(role_mid);
+        } else {
+            fwd_ids.push_back(allies_mid);
+        }
+        api->twin_forward_messages(ctx, uid, bot_id, fwd_ids.data(), (int)fwd_ids.size(), dest_chat);
+        return true;
     }
     return false;
 }
 
-// ── .mrole [combat|true|baku|koto|oso] ───────────────────────────────────────
-static void cmd_mrole(koto_ctx* ctx, const koto_api* api) {
+// ── .mautorole [on|off] ──────────────────────────────────────────────────────
+static void cmd_mautorole(koto_ctx* ctx, const koto_api* api) {
     if (is_running_on_twin(ctx, api)) return;
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
     bool en = is_en_lang(ctx, api);
     Settings s = load_settings(ctx, api);
-    if (!check_tourney(ctx, api, s)) return;
+
+    const char* args_ptr = api->cmd_args(ctx);
+    std::string arg = args_ptr ? to_lower(trim(args_ptr)) : "";
+    if (arg == "on" || arg == "1" || arg == "вкл") {
+        s.auto_role = true;
+    } else if (arg == "off" || arg == "0" || arg == "выкл") {
+        s.auto_role = false;
+    } else if (arg.empty()) {
+        s.auto_role = !s.auto_role;
+    } else {
+        api->c_reset(ctx);
+        api->c_text(ctx, en ? "❌ Usage: .mautorole [on|off]" : "❌ Использование: .mautorole [on|off]");
+        api->c_edit(ctx, 0);
+        return;
+    }
+    save_settings(ctx, api, s);
+
+    api->c_reset(ctx);
+    if (s.auto_role) {
+        std::string msg = en
+            ? "✅ Auto-role forwarding ENABLED.\nEach account will instantly forward its role and allies from bot PM to the log chat."
+            : "✅ Авто-слив ролей ВКЛЮЧЁН.\nКаждый аккаунт сразу перешлёт роль и союзников из ЛС бота в турнирный лог-чат без команды.";
+        if (s.tourney_chat_id == 0) {
+            msg += en ? "\n⚠️ Set a log chat first: .mset tourney" : "\n⚠️ Сначала задай лог-чат: .mset tourney";
+        } else {
+            msg += (en ? "\n📍 Log chat: " : "\n📍 Лог-чат: ") + get_chat_title(ctx, api, s.tourney_chat_id);
+        }
+        api->c_text(ctx, msg.c_str());
+    } else {
+        api->c_text(ctx, en ? "❌ Auto-role forwarding DISABLED." : "❌ Авто-слив ролей ВЫКЛЮЧЕН.");
+    }
+    api->c_edit(ctx, 0);
+}
+
+// ── .mrole [combat|true|baku|koto|oso] ───────────────────────────────────────
+static void cmd_mrole(koto_ctx* ctx, const koto_api* api) {
+    bool is_twin = is_running_on_twin(ctx, api);
+    if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = is_en_lang(ctx, api);
+    Settings s = load_settings(ctx, api);
+    if (!is_twin) {
+        if (!check_tourney(ctx, api, s)) return;
+    } else {
+        if (s.tourney_chat_id != 0 && api->chat_id(ctx) != s.tourney_chat_id) return;
+    }
 
     const char* args_ptr = api->cmd_args(ctx);
     std::string bot_choice = args_ptr ? to_lower(trim(args_ptr)) : "";
@@ -1817,16 +1951,58 @@ static void cmd_mrole(koto_ctx* ctx, const koto_api* api) {
             }
         }
     } else {
-        api->c_reset(ctx);
-        api->c_text(ctx, en ? "❌ Specify a bot: .mrole [combat|true|baku|koto|oso]" : "❌ Укажите бота: .mrole [combat|true|baku|koto|oso]");
-        api->c_edit(ctx, 0);
+        if (!is_twin) {
+            api->c_reset(ctx);
+            api->c_text(ctx, en ? "❌ Specify a bot: .mrole [combat|true|baku|koto|oso]" : "❌ Укажите бота: .mrole [combat|true|baku|koto|oso]");
+            api->c_edit(ctx, 0);
+        }
         return;
     }
 
     long long cur_chat = api->chat_id(ctx);
+    long long cmd_mid = api->msg_id ? api->msg_id(ctx) : 0;
     long long dest_chat = s.tourney_chat_id ? s.tourney_chat_id : cur_chat;
     if (dest_chat == 0) dest_chat = cur_chat;
+    long long me_uid = api->get_me ? api->get_me(ctx) : 0;
+    auto run_key = std::make_pair(cur_chat, cmd_mid);
+    time_t now_ts = std::time(nullptr);
 
+    // Твинки работают параллельно в своих потоках, каждый сканирует СВОЙ ЛС
+    if (is_twin) {
+        if (me_uid <= 0) return;
+        // Проверяем, не заморожен ли этот твинк
+        auto accounts = get_active_accounts(ctx, api, s);
+        bool is_active = false;
+        for (const auto& a : accounts) {
+            if (a.uid == me_uid) { is_active = true; break; }
+        }
+        if (!is_active) return;
+
+        {
+            std::lock_guard<std::mutex> lk(g_cache_mu);
+            auto& st = g_mrole_runs[run_key];
+            if (st.created_at == 0) st.created_at = now_ts;
+            if (!st.claimed_uids.insert(me_uid).second) return;
+        }
+
+        long long bot_id = safe_resolve_bot(ctx, api, target_bot_username);
+        bool ok = false;
+        if (bot_id > 0) {
+            ok = scan_and_forward_role_for_uid(ctx, api, me_uid, bot_id, target_bot_key, dest_chat, now_ts);
+        }
+
+        {
+            std::lock_guard<std::mutex> lk(g_cache_mu);
+            auto it = g_mrole_runs.find(run_key);
+            if (it != g_mrole_runs.end()) {
+                it->second.done_uids.insert(me_uid);
+                if (ok) it->second.forwarded_count++;
+            }
+        }
+        return;
+    }
+
+    // Основа: запускает свой скан, ждёт параллельные твинки и подхватывает тех, кого нет в этом чате
     auto accounts = get_active_accounts(ctx, api, s);
     api->c_reset(ctx);
     std::string scan_msg = en
@@ -1846,54 +2022,90 @@ static void cmd_mrole(koto_ctx* ctx, const koto_api* api) {
         return;
     }
 
-    int forwarded_count = 0;
-    time_t now_ts = std::time(nullptr);
+    bool main_active = false;
+    for (const auto& a : accounts) {
+        if (a.uid == me_uid) { main_active = true; break; }
+    }
 
-    for (const auto& acc : accounts) {
-        char hbuf[65536];
-        int hlen = api->twin_get_history_json(ctx, acc.uid, bot_id, 0, 50, 0, hbuf, sizeof(hbuf));
-        if (hlen <= 0) continue;
-
-        auto msgs = parse_history_json(std::string(hbuf, hlen));
-        int role_mid = 0;
-        int allies_mid = 0;
-
-        for (const auto& m : msgs) {
-            if (m.out) continue;
-            // В ЛС с ботом все входящие сообщения гарантированно от этого бота
-            if (m.sender_id != 0 && bot_id == 0) {
-                bot_id = m.sender_id;
-            }
-            if (m.date > 0 && (now_ts - m.date > 7200)) continue;
-
-            if (role_mid == 0 && is_role_text(m.text, target_bot_key)) {
-                role_mid = m.id;
-            }
-            if (allies_mid == 0 && is_allies_text(m.text)) {
-                allies_mid = m.id;
-            }
-            if (role_mid != 0 && allies_mid != 0) break;
+    {
+        std::lock_guard<std::mutex> lk(g_cache_mu);
+        // Чистим устаревшие записи
+        for (auto it = g_mrole_runs.begin(); it != g_mrole_runs.end(); ) {
+            if (now_ts - it->second.created_at > 60) it = g_mrole_runs.erase(it);
+            else ++it;
         }
+        auto& st = g_mrole_runs[run_key];
+        if (st.created_at == 0) st.created_at = now_ts;
+        if (main_active && me_uid > 0) st.claimed_uids.insert(me_uid);
+    }
 
-        if (role_mid != 0 || allies_mid != 0) {
-            std::vector<int> fwd_ids;
-            // Пересылаем в хронологическом порядке: сначала роль, затем союзников
-            if (role_mid != 0 && allies_mid != 0) {
-                if (allies_mid < role_mid) {
-                    fwd_ids.push_back(allies_mid);
-                    fwd_ids.push_back(role_mid);
-                } else {
-                    fwd_ids.push_back(role_mid);
-                    fwd_ids.push_back(allies_mid);
+    if (main_active && me_uid > 0) {
+        bool ok = scan_and_forward_role_for_uid(ctx, api, me_uid, bot_id, target_bot_key, dest_chat, now_ts);
+        std::lock_guard<std::mutex> lk(g_cache_mu);
+        auto it = g_mrole_runs.find(run_key);
+        if (it != g_mrole_runs.end()) {
+            it->second.done_uids.insert(me_uid);
+            if (ok) it->second.forwarded_count++;
+        }
+    }
+
+    // Даём параллельным твинкам в чате завершить пересылку (до 2.5 сек, обычно <0.5 сек)
+    if (accounts.size() > 1) {
+        auto wait_start = std::chrono::steady_clock::now();
+        while (true) {
+            auto elapsed_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+                std::chrono::steady_clock::now() - wait_start).count();
+            bool all_active_done = true;
+            bool all_claimed_done = true;
+            size_t claimed_sz = 0;
+            {
+                std::lock_guard<std::mutex> lk(g_cache_mu);
+                auto it = g_mrole_runs.find(run_key);
+                if (it != g_mrole_runs.end()) {
+                    claimed_sz = it->second.claimed_uids.size();
+                    for (long long uid : it->second.claimed_uids) {
+                        if (!it->second.done_uids.count(uid)) { all_claimed_done = false; break; }
+                    }
+                    for (const auto& a : accounts) {
+                        if (!it->second.done_uids.count(a.uid)) { all_active_done = false; break; }
+                    }
                 }
-            } else if (role_mid != 0) {
-                fwd_ids.push_back(role_mid);
-            } else {
-                fwd_ids.push_back(allies_mid);
             }
-            api->twin_forward_messages(ctx, acc.uid, bot_id, fwd_ids.data(), (int)fwd_ids.size(), dest_chat);
-            forwarded_count++;
-            std::this_thread::sleep_for(std::chrono::milliseconds(100));
+            if (all_active_done) break;
+            if (elapsed_ms >= 2500) break;
+            if (elapsed_ms >= 350 && all_claimed_done && claimed_sz <= 1) break; // Твинков нет в этом чате
+            std::this_thread::sleep_for(std::chrono::milliseconds(50));
+        }
+    }
+
+    // Подхватываем оставшихся активных твинков, которые не поймали команду в этом чате
+    for (const auto& acc : accounts) {
+        bool need_fallback = false;
+        {
+            std::lock_guard<std::mutex> lk(g_cache_mu);
+            auto it = g_mrole_runs.find(run_key);
+            if (it != g_mrole_runs.end() && it->second.claimed_uids.insert(acc.uid).second) {
+                need_fallback = true;
+            }
+        }
+        if (need_fallback) {
+            bool ok = scan_and_forward_role_for_uid(ctx, api, acc.uid, bot_id, target_bot_key, dest_chat, now_ts);
+            std::lock_guard<std::mutex> lk(g_cache_mu);
+            auto it = g_mrole_runs.find(run_key);
+            if (it != g_mrole_runs.end()) {
+                it->second.done_uids.insert(acc.uid);
+                if (ok) it->second.forwarded_count++;
+            }
+        }
+    }
+
+    int forwarded_count = 0;
+    {
+        std::lock_guard<std::mutex> lk(g_cache_mu);
+        auto it = g_mrole_runs.find(run_key);
+        if (it != g_mrole_runs.end()) {
+            forwarded_count = it->second.forwarded_count;
+            g_mrole_runs.erase(it);
         }
     }
 
@@ -1908,8 +2120,8 @@ static void cmd_mrole(koto_ctx* ctx, const koto_api* api) {
         api->c_text(ctx, res_text.c_str());
     } else {
         api->c_text(ctx, (en
-            ? ("❌ No recent roles found in @" + target_bot_username + " PM (check if the game has started and roles were dealt).")
-            : ("❌ Свежие роли в ЛС @" + target_bot_username + " не найдены (проверьте, началась ли игра и выдана ли роль).")).c_str());
+            ? ("❌ No recent roles found in @" + target_bot_username + " PM after /start (check if the game has started and roles were dealt).")
+            : ("❌ Свежие роли в ЛС @" + target_bot_username + " после /start не найдены (проверьте, началась ли игра и выдана ли роль).")).c_str());
     }
     api->c_edit(ctx, 0);
 }
@@ -2777,6 +2989,40 @@ static int on_watch(koto_ctx* ctx, const koto_api* api) {
     Settings s = load_settings_fast(ctx, api);
     bool in_arena = (s.arena_id != 0 && cur_chat == s.arena_id);
 
+    // 0a. Мгновенный асинхронный авто-слив ролей и союзников из ЛС ботов в лог-чат (основа + незамороженные твинки)
+    if (s.auto_role && s.tourney_chat_id != 0 && cur_chat > 0 && !text.empty() &&
+        (!api->is_outgoing || !api->is_outgoing(ctx))) {
+        if (is_any_role_text(text) || is_allies_text(text)) {
+            long long me_uid = api->get_me ? api->get_me(ctx) : 0;
+            int mid_i = api->msg_id ? (int)api->msg_id(ctx) : 0;
+            if (me_uid > 0 && mid_i > 0) {
+                bool frozen = false;
+                if (!s.frozen_twins.empty()) {
+                    std::string uid_s = std::to_string(me_uid);
+                    if (s.frozen_twins.count(uid_s) > 0) {
+                        frozen = true;
+                    } else if (api->get_me_name) {
+                        char nbuf[256] = {0};
+                        if (api->get_me_name(ctx, nbuf, sizeof(nbuf)) > 0 && s.frozen_twins.count(nbuf) > 0) {
+                            frozen = true;
+                        }
+                    }
+                }
+                if (!frozen) {
+                    bool should_fwd = false;
+                    {
+                        std::lock_guard<std::mutex> lk(g_cache_mu);
+                        if (g_auto_role_forwarded.size() > 512) g_auto_role_forwarded.clear();
+                        should_fwd = g_auto_role_forwarded.insert({me_uid, mid_i}).second;
+                    }
+                    if (should_fwd) {
+                        api->twin_forward_messages(ctx, me_uid, cur_chat, &mid_i, 1, s.tourney_chat_id);
+                    }
+                }
+            }
+        }
+    }
+
     // 0. Безопасное кэширование свежих кнопок 👍/👎 (линч) в арене для мгновенного .mlike / .mdis
     if (in_arena && !is_alive_list && !is_combat_vote && api->msg_buttons_json) {
         char bbuf[8192];
@@ -2984,6 +3230,7 @@ static const koto_command MAFIA_COMMANDS[] = {
     {"mblike",    cmd_mblike,    KOTO_LEVEL_TRUSTED, "[ru] Baku: подтвердить линч (лайк) [en] Baku: confirm lynch (like)", NULL},
     {"mbdis",     cmd_mbdis,     KOTO_LEVEL_TRUSTED, "[ru] Baku: оправдать (дизлайк) [en] Baku: spare player (dislike)", NULL},
     {"mrole",     cmd_mrole,     KOTO_LEVEL_TRUSTED, "[ru] Скан ролей из ЛС в лог-чат [en] Scan roles from bot PM to log chat", "[combat|true|baku|koto|oso]"},
+    {"mautorole", cmd_mautorole, KOTO_LEVEL_TRUSTED, "[ru] Вкл/выкл авто-слив ролей из ЛС в лог-чат [en] Toggle instant auto-forwarding of roles to log chat", "[on|off]"},
     {"mlike",     cmd_mlike,     KOTO_LEVEL_TRUSTED, "[ru] Combat/Oso/True/Koto: подтвердить линч [en] Combat/Oso/True/Koto: confirm lynch", "[oso|true|koto]"},
     {"mdis",      cmd_mdis,      KOTO_LEVEL_TRUSTED, "[ru] Combat/Oso/True/Koto: оправдать [en] Combat/Oso/True/Koto: spare player", "[oso|true|koto]"},
     {"mprofile",  cmd_mprofile,  KOTO_LEVEL_TRUSTED, "[ru] Отправить /profile в Combat со всех акк. [en] Send /profile to Combat from all accounts", NULL},
@@ -3075,6 +3322,17 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
         save_settings(ctx, api, s);
         api->cb_answer(ctx, en ? (s.human_mode ? "Live mode: ON ✅" : "Live mode: OFF ❌")
                                : (s.human_mode ? "Режим живых: ВКЛ ✅" : "Режим живых: ВЫКЛ ❌"), 0);
+        render_msettings(ctx, api, s);
+        api->c_edit(ctx, 0);
+        return;
+    }
+
+    if (data == "mcfg:autorole") {
+        Settings s = load_settings(ctx, api);
+        s.auto_role = !s.auto_role;
+        save_settings(ctx, api, s);
+        api->cb_answer(ctx, en ? (s.auto_role ? "Auto-roles: ON ✅" : "Auto-roles: OFF ❌")
+                               : (s.auto_role ? "Авто-роли: ВКЛ ✅" : "Авто-роли: ВЫКЛ ❌"), 0);
         render_msettings(ctx, api, s);
         api->c_edit(ctx, 0);
         return;
