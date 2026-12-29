@@ -25,7 +25,7 @@
 #include <mutex>
 
 static const char* MODULE_NAME = "mafia_multitool";
-static const char* MODULE_VERSION = "1.5.0";
+static const char* MODULE_VERSION = "1.5.1";
 
 static const char* COMBAT_BOT = "CombatMafiaSOBot";
 static const char* TRUE_BOT   = "TrueMafiaBlackBot";
@@ -1792,57 +1792,143 @@ bool is_role_text(const std::string& text, const std::string& bot_key) {
     return is_any_role_text(text);
 }
 
+static bool role_might_have_allies(const std::string& text) {
+    if (text.empty()) return false;
+    static const char* TEAM_KEYS[] = {
+        "Мафия", "мафия", "мафии", "мафию",
+        "Дон", "дон", "Босс", "босс",
+        "Адвокат", "адвокат", "Якудза", "якудза",
+        "Триада", "триада", "Клан", "клан",
+        "Любов", "любов", "союз", "Союз",
+        "напарник", "Напарник", "команд", "Команд",
+        "Mafia", "mafia", "Don"
+    };
+    for (const char* k : TEAM_KEYS) {
+        if (text.find(k) != std::string::npos) return true;
+    }
+    return false;
+}
+
 static bool scan_and_forward_role_for_uid(koto_ctx* ctx, const koto_api* api,
                                           long long uid, long long bot_id,
                                           const std::string& bot_key,
                                           long long dest_chat, time_t now_ts) {
-    char hbuf[65536];
-    int hlen = api->twin_get_history_json(ctx, uid, bot_id, 0, 15, 0, hbuf, sizeof(hbuf));
-    if (hlen <= 0) return false;
+    auto fetch_once = [&](int& role_mid, int& role_date, std::string& role_text,
+                          int& allies_mid, bool& has_fresh_start) -> bool {
+        char hbuf[65536];
+        int hlen = api->twin_get_history_json(ctx, uid, bot_id, 0, 15, 0, hbuf, sizeof(hbuf));
+        if (hlen <= 0) return false;
 
-    auto msgs = parse_history_json(std::string(hbuf, hlen));
-    int role_mid = 0;
-    int allies_mid = 0;
+        auto msgs = parse_history_json(std::string(hbuf, hlen));
+        role_mid = 0;
+        role_date = 0;
+        role_text.clear();
+        allies_mid = 0;
+        has_fresh_start = false;
 
-    for (const auto& m : msgs) {
-        if (m.out) {
-            std::string t = trim(m.text);
-            if (t.rfind("/start", 0) == 0) {
-                break; // Граница текущей игры: строго после последнего /start
+        for (const auto& m : msgs) {
+            if (m.out) {
+                std::string t = trim(m.text);
+                if (t.rfind("/start", 0) == 0) {
+                    if (m.date > 0 && (now_ts - m.date <= 90)) has_fresh_start = true;
+                    break; // Граница текущей игры: строго после последнего /start
+                }
+                continue;
             }
-            continue;
-        }
-        if (m.date > 0 && (now_ts - m.date > 7200)) break;
-
-        if (role_mid == 0 && is_role_text(m.text, bot_key)) {
-            role_mid = m.id;
-        }
-        if (allies_mid == 0 && is_allies_text(m.text)) {
-            allies_mid = m.id;
-        }
-        if (role_mid != 0 && allies_mid != 0) break;
-    }
-
-    if (role_mid != 0 || allies_mid != 0) {
-        std::vector<int> fwd_ids;
-        // Пересылаем в хронологическом порядке (работает независимо от того, что пришло первым — роль или союз)
-        if (role_mid != 0 && allies_mid != 0) {
-            if (allies_mid < role_mid) {
-                fwd_ids.push_back(allies_mid);
-                fwd_ids.push_back(role_mid);
-            } else {
-                fwd_ids.push_back(role_mid);
-                fwd_ids.push_back(allies_mid);
+            if (m.date > 0 && (now_ts - m.date > 7200)) break;
+            if (m.date > 0 && (now_ts - m.date <= 90) && m.text.find("присоединился") != std::string::npos) {
+                has_fresh_start = true;
             }
-        } else if (role_mid != 0) {
-            fwd_ids.push_back(role_mid);
-        } else {
-            fwd_ids.push_back(allies_mid);
+
+            if (role_mid == 0 && is_role_text(m.text, bot_key)) {
+                role_mid = m.id;
+                role_date = m.date;
+                role_text = m.text;
+            }
+            if (allies_mid == 0 && is_allies_text(m.text)) {
+                allies_mid = m.id;
+            }
+            if (role_mid != 0 && allies_mid != 0) break;
         }
-        api->twin_forward_messages(ctx, uid, bot_id, fwd_ids.data(), (int)fwd_ids.size(), dest_chat);
         return true;
+    };
+
+    auto forward_unique = [&](const std::vector<int>& raw_ids) -> int {
+        std::vector<int> to_send;
+        {
+            std::lock_guard<std::mutex> lk(g_cache_mu);
+            if (g_auto_role_forwarded.size() > 512) g_auto_role_forwarded.clear();
+            for (int id : raw_ids) {
+                if (id > 0 && g_auto_role_forwarded.insert({uid, id}).second) {
+                    to_send.push_back(id);
+                }
+            }
+        }
+        if (!to_send.empty()) {
+            std::sort(to_send.begin(), to_send.end());
+            api->twin_forward_messages(ctx, uid, bot_id, to_send.data(), (int)to_send.size(), dest_chat);
+        }
+        return (int)to_send.size();
+    };
+
+    int role_mid = 0, role_date = 0, allies_mid = 0;
+    std::string role_text;
+    bool has_fresh_start = false;
+
+    if (!fetch_once(role_mid, role_date, role_text, allies_mid, has_fresh_start)) {
+        return false;
     }
-    return false;
+
+    bool any_found = false;
+    std::vector<int> initial_ids;
+    if (role_mid != 0) initial_ids.push_back(role_mid);
+    if (allies_mid != 0) initial_ids.push_back(allies_mid);
+    if (!initial_ids.empty()) {
+        forward_unique(initial_ids);
+        any_found = true;
+    }
+
+    // Если пришло только одно из двух сообщений (роль или союз), а второе может прилететь через 1–3 секунды —
+    // дожидаемся и досылаем его сразу по мере прихода (работает в обе стороны: роль→союз и союз→роль).
+    auto need_wait_second = [&]() -> bool {
+        if (role_mid != 0 && allies_mid != 0) return false;
+        if (allies_mid != 0 && role_mid == 0) return true; // Союз есть, ждём роль
+        if (role_mid != 0 && allies_mid == 0) {
+            bool fresh = (role_date == 0 || (std::time(nullptr) - role_date <= 20));
+            return fresh && role_might_have_allies(role_text); // Командная роль только пришла, ждём союз
+        }
+        return has_fresh_start; // Только что нажали /start, бот ещё досылает роль
+    };
+
+    if (need_wait_second()) {
+        int max_polls = 4; // 4 x 900ms = 3.6s (покрывает задержку 1-3 сек)
+        for (int attempt = 0; attempt < max_polls; ++attempt) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(900));
+            int r2 = 0, rd2 = 0, a2 = 0;
+            std::string rt2;
+            bool fs2 = false;
+            if (!fetch_once(r2, rd2, rt2, a2, fs2)) break;
+
+            std::vector<int> delta;
+            if (r2 != 0 && role_mid == 0) {
+                role_mid = r2;
+                role_date = rd2;
+                role_text = rt2;
+                delta.push_back(r2);
+            }
+            if (a2 != 0 && allies_mid == 0) {
+                allies_mid = a2;
+                delta.push_back(a2);
+            }
+            if (!delta.empty()) {
+                forward_unique(delta);
+                any_found = true;
+            }
+            if (!need_wait_second()) break;
+        }
+    }
+
+    return any_found;
 }
 
 // ── .mautorole [on|off] ──────────────────────────────────────────────────────
@@ -2072,7 +2158,7 @@ static void cmd_mrole(koto_ctx* ctx, const koto_api* api) {
                 }
             }
             if (all_active_done) break;
-            if (elapsed_ms >= 2500) break;
+            if (elapsed_ms >= 6500) break;
             if (elapsed_ms >= 350 && all_claimed_done && claimed_sz <= 1) break; // Твинков нет в этом чате
             std::this_thread::sleep_for(std::chrono::milliseconds(50));
         }
