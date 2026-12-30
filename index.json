@@ -4,106 +4,6 @@
   "updated": "2026-12-22",
   "modules": [
     {
-      "id": "quotes",
-      "name": "Quotes",
-      "description": "[ru] Создание стикеров-цитат и фейк-цитат из сообщений Telegram через сервис Quotes API. C++ ABI 3. [en] Create quote stickers and fake quotes from Telegram messages via Quotes API. C++ ABI 3.",
-      "version": "1.2.1",
-      "type": "native",
-      "author": "Kote",
-      "commands": [
-        {
-          "name": "q",
-          "doc": "[ru] Создать цитату-стикер из реплая (поддержка кол-ва, цвета и !file). [en] Create a quote sticker from reply (supports count, color, and !file).",
-          "usage": "[count] [color] [!file]"
-        },
-        {
-          "name": "fq",
-          "doc": "[ru] Создать фейковую цитату (.fq @user текст или .fq текст в реплай). [en] Create a fake quote (.fq @user text or .fq text in reply).",
-          "usage": "<@user/text>"
-        },
-        {
-          "name": "qcfg",
-          "doc": "[ru] Настройки генератора цитат (цвет, размер, эмодзи, эндпоинт). [en] Quote generator settings (color, size, emoji, endpoint).",
-          "usage": "[param] [value]"
-        }
-      ],
-      "platforms": [
-        "android-arm64-v8a",
-        "android-armeabi-v7a"
-      ],
-      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@995adcd/dist/android-arm64-v8a/quotes.so",
-      "size": 1103968,
-      "sha256": "28d03068f72fc35c84a6aa5a40d0eff29e2fffed0b599c4382ec7ec21efd5eeb",
-      "size_arm64": 1103968,
-      "sha256_arm64": "28d03068f72fc35c84a6aa5a40d0eff29e2fffed0b599c4382ec7ec21efd5eeb",
-      "size_arm32": 732400,
-      "sha256_arm32": "279798e432da154f5c42518348282b4a426ce69134a05c3da095beabe16a5321",
-      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@995adcd/dist/android-arm64-v8a/quotes.so",
-      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@995adcd/dist/android-armeabi-v7a/quotes.so",
-      "architectures": {
-        "arm64-v8a": {
-          "sha256": "28d03068f72fc35c84a6aa5a40d0eff29e2fffed0b599c4382ec7ec21efd5eeb",
-          "size": 1103968,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@995adcd/dist/android-arm64-v8a/quotes.so"
-        },
-        "armeabi-v7a": {
-          "sha256": "279798e432da154f5c42518348282b4a426ce69134a05c3da095beabe16a5321",
-          "size": 732400,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@995adcd/dist/android-armeabi-v7a/quotes.so"
-        }
-      },
-      "verified": true,
-      "min_host_version": 24
-    },
-    {
-      "id": "VoiceToText",
-      "name": "VoiceToText",
-      "display_name": "Voice to Text",
-      "author": "Kote",
-      "description": "[ru] Преобразование голосовых сообщений и кружков в текст (by kote). [en] Voice and video note speech-to-text transcriber (by kote).",
-      "version": "1.0.1",
-      "kind": "so",
-      "abi": "arm64-v8a, armeabi-v7a",
-      "commands": [
-        {
-          "name": "v2t",
-          "doc": "[ru] Перевести голосовое или видео-кружок в текст (by kote) [en] Transcribe voice/video to text (by kote).",
-          "usage": "<reply> [ru|en]"
-        },
-        {
-          "name": "v2tauto",
-          "doc": "[ru] Включить/выключить авто-перевод голосовых в чате [en] Toggle auto-transcription in chat.",
-          "usage": "[on|off]"
-        }
-      ],
-      "size": 1062648,
-      "sha256": "e3ebbe37a9a961b1b542861b636b59ac12bc4d5c7a203b3a3c8ff0a98c99d782",
-      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@995adcd/dist/android-arm64-v8a/VoiceToText.so",
-      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/voicetotext.cpp",
-      "license": "MIT",
-      "min_host_version": 26,
-      "size_arm64": 1062648,
-      "sha256_arm64": "e3ebbe37a9a961b1b542861b636b59ac12bc4d5c7a203b3a3c8ff0a98c99d782",
-      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@995adcd/dist/android-arm64-v8a/VoiceToText.so",
-      "size_arm32": 693428,
-      "sha256_arm32": "2dcfe93d036d9273f46380231bdfc47f5a242800a60d0f3eb0bf681390fba85a",
-      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@995adcd/dist/android-armeabi-v7a/VoiceToText.so",
-      "source": "https://github.com/AresUser1/KoteModules/blob/main/src/voicetotext.cpp",
-      "architectures": {
-        "arm64-v8a": {
-          "sha256": "e3ebbe37a9a961b1b542861b636b59ac12bc4d5c7a203b3a3c8ff0a98c99d782",
-          "size": 1062648,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@995adcd/dist/android-arm64-v8a/VoiceToText.so"
-        },
-        "armeabi-v7a": {
-          "sha256": "2dcfe93d036d9273f46380231bdfc47f5a242800a60d0f3eb0bf681390fba85a",
-          "size": 693428,
-          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@995adcd/dist/android-armeabi-v7a/VoiceToText.so"
-        }
-      },
-      "verified": true
-    },
-    {
       "id": "administration",
       "name": "administration",
       "display_name": "Администрирование чатов",
@@ -450,6 +350,53 @@
           "sha256": "b0dbb50e077adb6c929e4ee096f86c8077e9f3d2d054127c4d64a1f4dbb9f3b5",
           "size": 698512,
           "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@b5f6422/dist/android-armeabi-v7a/anisearch.so"
+        }
+      },
+      "verified": true
+    },
+    {
+      "id": "antisleep",
+      "name": "antisleep",
+      "display_name": "Антисон (AntiSleep)",
+      "author": "Kote",
+      "description": "[ru] Антисон — невидимый сквозной оверлей, который не даёт Android усыплять KoteLoader и модули в фоне. [en] AntiSleep — invisible passthrough overlay that keeps KoteLoader and modules awake in the background.",
+      "version": "1.0.0",
+      "kind": "so",
+      "abi": "arm64-v8a, armeabi-v7a",
+      "commands": [
+        {
+          "name": "antisleep",
+          "doc": "[ru] Вкл/выкл невидимый антисон-оверлей (0 сна на Android) [en] Toggle invisible anti-sleep overlay (no Android doze)",
+          "usage": "[on|off|status]"
+        },
+        {
+          "name": "nosleep",
+          "doc": "[ru] Вкл/выкл невидимый антисон-оверлей (алиас .antisleep) [en] Toggle invisible anti-sleep overlay (alias for .antisleep)",
+          "usage": "[on|off|status]"
+        }
+      ],
+      "size": 418808,
+      "sha256": "dace9f7c6491873cb247c0aa771ad1db5106d0efb2f3d93b69a8d954bbf0e0ee",
+      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@9a32211/dist/android-arm64-v8a/antisleep.so",
+      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/antisleep.cpp",
+      "license": "MIT",
+      "min_host_version": 24,
+      "size_arm64": 418808,
+      "sha256_arm64": "dace9f7c6491873cb247c0aa771ad1db5106d0efb2f3d93b69a8d954bbf0e0ee",
+      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@9a32211/dist/android-arm64-v8a/antisleep.so",
+      "size_arm32": 256572,
+      "sha256_arm32": "da0bf792878fd9e871e4e535a72375b3aa670c33a1c1701e65df627cb68ef7cb",
+      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@9a32211/dist/android-armeabi-v7a/antisleep.so",
+      "architectures": {
+        "arm64-v8a": {
+          "sha256": "dace9f7c6491873cb247c0aa771ad1db5106d0efb2f3d93b69a8d954bbf0e0ee",
+          "size": 418808,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@9a32211/dist/android-arm64-v8a/antisleep.so"
+        },
+        "armeabi-v7a": {
+          "sha256": "da0bf792878fd9e871e4e535a72375b3aa670c33a1c1701e65df627cb68ef7cb",
+          "size": 256572,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@9a32211/dist/android-armeabi-v7a/antisleep.so"
         }
       },
       "verified": true
@@ -4930,6 +4877,58 @@
       "verified": true
     },
     {
+      "id": "quotes",
+      "name": "Quotes",
+      "description": "[ru] Создание стикеров-цитат и фейк-цитат из сообщений Telegram через сервис Quotes API. C++ ABI 3. [en] Create quote stickers and fake quotes from Telegram messages via Quotes API. C++ ABI 3.",
+      "version": "1.2.1",
+      "type": "native",
+      "author": "Kote",
+      "commands": [
+        {
+          "name": "q",
+          "doc": "[ru] Создать цитату-стикер из реплая (поддержка кол-ва, цвета и !file). [en] Create a quote sticker from reply (supports count, color, and !file).",
+          "usage": "[count] [color] [!file]"
+        },
+        {
+          "name": "fq",
+          "doc": "[ru] Создать фейковую цитату (.fq @user текст или .fq текст в реплай). [en] Create a fake quote (.fq @user text or .fq text in reply).",
+          "usage": "<@user/text>"
+        },
+        {
+          "name": "qcfg",
+          "doc": "[ru] Настройки генератора цитат (цвет, размер, эмодзи, эндпоинт). [en] Quote generator settings (color, size, emoji, endpoint).",
+          "usage": "[param] [value]"
+        }
+      ],
+      "platforms": [
+        "android-arm64-v8a",
+        "android-armeabi-v7a"
+      ],
+      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@995adcd/dist/android-arm64-v8a/quotes.so",
+      "size": 1103968,
+      "sha256": "28d03068f72fc35c84a6aa5a40d0eff29e2fffed0b599c4382ec7ec21efd5eeb",
+      "size_arm64": 1103968,
+      "sha256_arm64": "28d03068f72fc35c84a6aa5a40d0eff29e2fffed0b599c4382ec7ec21efd5eeb",
+      "size_arm32": 732400,
+      "sha256_arm32": "279798e432da154f5c42518348282b4a426ce69134a05c3da095beabe16a5321",
+      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@995adcd/dist/android-arm64-v8a/quotes.so",
+      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@995adcd/dist/android-armeabi-v7a/quotes.so",
+      "architectures": {
+        "arm64-v8a": {
+          "sha256": "28d03068f72fc35c84a6aa5a40d0eff29e2fffed0b599c4382ec7ec21efd5eeb",
+          "size": 1103968,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@995adcd/dist/android-arm64-v8a/quotes.so"
+        },
+        "armeabi-v7a": {
+          "sha256": "279798e432da154f5c42518348282b4a426ce69134a05c3da095beabe16a5321",
+          "size": 732400,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@995adcd/dist/android-armeabi-v7a/quotes.so"
+        }
+      },
+      "verified": true,
+      "min_host_version": 24
+    },
+    {
       "id": "randomanimepic",
       "name": "randomanimepic",
       "display_name": "RandomAnimePic",
@@ -6256,6 +6255,54 @@
           "sha256": "8d7d22da60f46cd05ef79d8b369675d8b10ab8a7047955e8e467a5daa4928d2e",
           "size": 709440,
           "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@995adcd/dist/android-armeabi-v7a/virustotalchecker.so"
+        }
+      },
+      "verified": true
+    },
+    {
+      "id": "VoiceToText",
+      "name": "VoiceToText",
+      "display_name": "Voice to Text",
+      "author": "Kote",
+      "description": "[ru] Преобразование голосовых сообщений и кружков в текст (by kote). [en] Voice and video note speech-to-text transcriber (by kote).",
+      "version": "1.0.1",
+      "kind": "so",
+      "abi": "arm64-v8a, armeabi-v7a",
+      "commands": [
+        {
+          "name": "v2t",
+          "doc": "[ru] Перевести голосовое или видео-кружок в текст (by kote) [en] Transcribe voice/video to text (by kote).",
+          "usage": "<reply> [ru|en]"
+        },
+        {
+          "name": "v2tauto",
+          "doc": "[ru] Включить/выключить авто-перевод голосовых в чате [en] Toggle auto-transcription in chat.",
+          "usage": "[on|off]"
+        }
+      ],
+      "size": 1062648,
+      "sha256": "e3ebbe37a9a961b1b542861b636b59ac12bc4d5c7a203b3a3c8ff0a98c99d782",
+      "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@995adcd/dist/android-arm64-v8a/VoiceToText.so",
+      "git_url": "https://github.com/AresUser1/KoteModules/blob/main/src/voicetotext.cpp",
+      "license": "MIT",
+      "min_host_version": 26,
+      "size_arm64": 1062648,
+      "sha256_arm64": "e3ebbe37a9a961b1b542861b636b59ac12bc4d5c7a203b3a3c8ff0a98c99d782",
+      "url_arm64": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@995adcd/dist/android-arm64-v8a/VoiceToText.so",
+      "size_arm32": 693428,
+      "sha256_arm32": "2dcfe93d036d9273f46380231bdfc47f5a242800a60d0f3eb0bf681390fba85a",
+      "url_arm32": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@995adcd/dist/android-armeabi-v7a/VoiceToText.so",
+      "source": "https://github.com/AresUser1/KoteModules/blob/main/src/voicetotext.cpp",
+      "architectures": {
+        "arm64-v8a": {
+          "sha256": "e3ebbe37a9a961b1b542861b636b59ac12bc4d5c7a203b3a3c8ff0a98c99d782",
+          "size": 1062648,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@995adcd/dist/android-arm64-v8a/VoiceToText.so"
+        },
+        "armeabi-v7a": {
+          "sha256": "2dcfe93d036d9273f46380231bdfc47f5a242800a60d0f3eb0bf681390fba85a",
+          "size": 693428,
+          "url": "https://cdn.jsdelivr.net/gh/AresUser1/KoteModules@995adcd/dist/android-armeabi-v7a/VoiceToText.so"
         }
       },
       "verified": true
