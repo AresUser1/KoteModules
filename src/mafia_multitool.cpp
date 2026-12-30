@@ -25,7 +25,7 @@
 #include <mutex>
 
 static const char* MODULE_NAME = "mafia_multitool";
-static const char* MODULE_VERSION = "1.6.1";
+static const char* MODULE_VERSION = "1.7.0";
 
 static const char* COMBAT_BOT = "CombatMafiaSOBot";
 static const char* TRUE_BOT   = "TrueMafiaBlackBot";
@@ -492,6 +492,7 @@ struct Settings {
     bool auto_role = false;
     bool auto_unknown = false;
     std::string color_source = "auto"; // "auto", "main", "twins"
+    int unknown_delay_sec = 10;        // 1..60 сек ожидания пересланных ролей/союзов
     int vote_delay_ms = 0;
     std::string active_bot = "auto"; // "auto", "combat", "true", "baku", "koto", "oso"
     std::string combat_mode = "last"; // "last", "prelast", "name"
@@ -587,9 +588,12 @@ static Settings load_settings(koto_ctx* ctx, const koto_api* api) {
     s.arena_id        = api->db_get_int(ctx, "arena_id", 0);
     s.enabled_combat  = api->db_get_int(ctx, "enabled_combat", 0) != 0;
     s.enabled_true    = api->db_get_int(ctx, "enabled_true", 0) != 0;
-    s.auto_role       = api->db_get_int(ctx, "auto_role", 0) != 0;
-    s.auto_unknown    = api->db_get_int(ctx, "auto_unknown", 0) != 0;
-    s.vote_delay_ms   = (int)api->db_get_int(ctx, "vote_delay_ms", 0);
+    s.auto_role         = api->db_get_int(ctx, "auto_role", 0) != 0;
+    s.auto_unknown      = api->db_get_int(ctx, "auto_unknown", 0) != 0;
+    s.unknown_delay_sec = (int)api->db_get_int(ctx, "unknown_delay_sec", 10);
+    if (s.unknown_delay_sec < 1) s.unknown_delay_sec = 1;
+    if (s.unknown_delay_sec > 60) s.unknown_delay_sec = 60;
+    s.vote_delay_ms     = (int)api->db_get_int(ctx, "vote_delay_ms", 0);
 
     char buf[512];
     if (api->db_get(ctx, "active_bot", buf, sizeof(buf)) > 0) {
@@ -651,6 +655,7 @@ static void save_settings(koto_ctx* ctx, const koto_api* api, const Settings& s)
     api->db_set_int(ctx, "enabled_true", s.enabled_true ? 1 : 0);
     api->db_set_int(ctx, "auto_role", s.auto_role ? 1 : 0);
     api->db_set_int(ctx, "auto_unknown", s.auto_unknown ? 1 : 0);
+    api->db_set_int(ctx, "unknown_delay_sec", s.unknown_delay_sec);
     api->db_set_int(ctx, "vote_delay_ms", s.vote_delay_ms);
 
     api->db_set(ctx, "active_bot", s.active_bot.c_str());
@@ -1037,7 +1042,8 @@ static void render_msettings(koto_ctx* ctx, const koto_api* api, const Settings&
         return en ? "Auto" : "Авто";
     };
     api->c_text(ctx, ((en ? "Auto-unknown: " : "Неизвестные:  ") + std::string(en ? (s.auto_unknown ? "✅ ON" : "❌ OFF") : (s.auto_unknown ? "✅ ВКЛ" : "❌ ВЫКЛ")) +
-                      " (" + (en ? "color: " : "цвет: ") + color_src_label(s.color_source) + ")\n\n").c_str());
+                      " (" + (en ? "color: " : "цвет: ") + color_src_label(s.color_source) +
+                      ", " + std::to_string(s.unknown_delay_sec) + (en ? "s)\n\n" : "с)\n\n")).c_str());
     api->c_text(ctx, ((en ? "Strategy:  " : "Стратегия: ") + strat + "\n").c_str());
     api->c_text(ctx, ((en ? "Delay:     " : "Задержка:  ") + std::to_string(s.vote_delay_ms) + (en ? " ms\n\n" : " мс\n\n")).c_str());
     api->c_text(ctx, ((en ? "🎭 Live players: " : "🎭 Живые игроки: ") + std::string(en ? (s.human_mode ? "✅ ON" : "❌ OFF") : (s.human_mode ? "✅ ВКЛ" : "❌ ВЫКЛ")) + "\n").c_str());
@@ -1102,6 +1108,10 @@ static void render_msettings(koto_ctx* ctx, const koto_api* api, const Settings&
             (en ? "🎨 Color: " : "🎨 Цвет: ") + color_src_label(s.color_source),
             "mcfg:colorsrc", 0,
             KOTO_BTN_PRIMARY);
+    add_btn(ctx, api,
+            (en ? "⏱ Wait: " : "⏱ Таймер: ") + std::to_string(s.unknown_delay_sec) + (en ? "s" : "с"),
+            "mcfg:unkdelay", 0,
+            KOTO_BTN_DEFAULT);
 
     add_btn(ctx, api, en ? "❄️ Freeze" : "❄️ Заморозка", "mcfg:freeze", 1, KOTO_BTN_PRIMARY);
     add_btn(ctx, api, en ? "❌ Close" : "❌ Закрыть", "mcfg:close", 0, KOTO_BTN_DANGER);
@@ -1930,6 +1940,112 @@ static void record_allies_from_text(const std::string& text, time_t now_ts) {
     }
 }
 
+static std::string extract_role_name(const std::string& text) {
+    if (text.empty()) return "";
+    std::stringstream ss(text);
+    std::string line;
+    while (std::getline(ss, line)) {
+        line = trim(line);
+        if (line.empty()) continue;
+        // Mafioso / TrueMafia: "Ты — 👨🏼‍⚕ Доктор!" / "Ты - 🤵🏻 Дон (глава мафии)!"
+        const char* pfxs[] = {"Ты — ", "Ты - ", "Ты —", "Ты -"};
+        for (const char* pfx : pfxs) {
+            size_t plen = std::strlen(pfx);
+            if (line.rfind(pfx, 0) == 0) {
+                std::string r = trim(line.substr(plen));
+                size_t bang = r.find('!');
+                if (bang != std::string::npos) r = trim(r.substr(0, bang));
+                if (!r.empty() && r.size() <= 80) return r;
+            }
+        }
+        // Combat / Koto / Baku: "Твоя роль в игре: ..." / "Твоя роль: ..."
+        size_t rp = line.find("Твоя роль");
+        if (rp == std::string::npos) rp = line.find("твоя роль");
+        if (rp != std::string::npos) {
+            size_t col = line.find(':', rp);
+            if (col != std::string::npos) {
+                std::string r = trim(line.substr(col + 1));
+                size_t bang = r.find('!');
+                if (bang != std::string::npos) r = trim(r.substr(0, bang));
+                if (!r.empty() && r.size() <= 80) return r;
+            }
+        }
+    }
+    return "";
+}
+
+static void record_single_role(const std::string& player_name, const std::string& text, time_t now_ts) {
+    std::string name = trim(player_name);
+    if (name.empty()) return;
+    std::string role = extract_role_name(text);
+    if (role.empty()) role = "роль открыта";
+
+    std::lock_guard<std::mutex> lk(g_cache_mu);
+    g_unk.known_allies.erase(
+        std::remove_if(g_unk.known_allies.begin(), g_unk.known_allies.end(),
+                       [now_ts](const KnownAllyEntry& e) { return now_ts - e.seen_at > 1800; }),
+        g_unk.known_allies.end());
+
+    for (auto& ex : g_unk.known_allies) {
+        if (is_same_player(ex.name, name)) {
+            ex.seen_at = now_ts;
+            if (!role.empty()) ex.role = role;
+            return;
+        }
+    }
+    g_unk.known_allies.push_back({name, role, now_ts});
+}
+
+static bool is_any_role_text(const std::string& text);
+
+static void scan_tourney_chat_for_roles(koto_ctx* ctx, const koto_api* api,
+                                        long long tourney_chat_id, time_t since_ts,
+                                        const std::vector<AccountInfo>& accounts) {
+    if (tourney_chat_id == 0 || !api->get_history_json) return;
+    char hbuf[65536];
+    int hlen = api->get_history_json(ctx, tourney_chat_id, 0, 30, 0, hbuf, sizeof(hbuf));
+    if (hlen <= 2) return;
+
+    time_t now_ts = std::time(nullptr);
+    auto msgs = parse_history_json(std::string(hbuf, hlen));
+    for (const auto& m : msgs) {
+        if (since_ts > 0 && m.date > 0 && m.date < since_ts) break;
+        if (m.text.empty()) continue;
+
+        if (is_allies_text(m.text)) {
+            record_allies_from_text(m.text, now_ts);
+            continue;
+        }
+        if (is_any_role_text(m.text)) {
+            std::string sender_name;
+            if (m.sender_id > 0) {
+                for (const auto& a : accounts) {
+                    if (a.uid == m.sender_id) { sender_name = a.name; break; }
+                }
+                if (sender_name.empty() && api->user_name) {
+                    char ubuf[256] = {0};
+                    if (api->user_name(ctx, m.sender_id, ubuf, sizeof(ubuf)) > 0) {
+                        sender_name = trim(ubuf);
+                    }
+                }
+                if (sender_name.empty() && api->user_first_name) {
+                    char fbuf[128] = {0}, lbuf[128] = {0};
+                    int fl = api->user_first_name(ctx, m.sender_id, fbuf, sizeof(fbuf));
+                    int ll = api->user_last_name ? api->user_last_name(ctx, m.sender_id, lbuf, sizeof(lbuf)) : 0;
+                    if (fl > 0) {
+                        sender_name = std::string(fbuf, fl);
+                        if (ll > 0) sender_name += " " + std::string(lbuf, ll);
+                        sender_name = trim(sender_name);
+                    }
+                }
+            }
+            if (!sender_name.empty()) {
+                record_single_role(sender_name, m.text, now_ts);
+            }
+        }
+    }
+}
+
 static std::string detect_my_team_color(const std::vector<AlivePlayerEntry>& alive,
                                         const std::vector<AccountInfo>& accounts,
                                         const std::string& color_source = "auto") {
@@ -2220,6 +2336,37 @@ static bool scan_and_forward_role_for_uid(koto_ctx* ctx, const koto_api* api,
     return any_found;
 }
 
+// ── .munkdelay <sec> ─────────────────────────────────────────────────────────
+static void cmd_munkdelay(koto_ctx* ctx, const koto_api* api) {
+    if (is_running_on_twin(ctx, api)) return;
+    if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = is_en_lang(ctx, api);
+    Settings s = load_settings(ctx, api);
+
+    const char* args_ptr = api->cmd_args(ctx);
+    std::string arg = args_ptr ? trim(args_ptr) : "";
+    if (arg.empty()) {
+        api->c_reset(ctx);
+        api->c_text(ctx, ((en ? "⏱ Unknowns collection timer: " : "⏱ Таймер сбора ролей для неизвестных: ") +
+                          std::to_string(s.unknown_delay_sec) + (en ? " sec.\nUsage: .munkdelay <1-60>" : " сек.\nИспользование: .munkdelay <1-60>")).c_str());
+        api->c_edit(ctx, 0);
+        return;
+    }
+    int sec = std::atoi(arg.c_str());
+    if (sec < 1 || sec > 60) {
+        api->c_reset(ctx);
+        api->c_text(ctx, en ? "❌ Specify a number from 1 to 60 seconds." : "❌ Укажи число от 1 до 60 секунд.");
+        api->c_edit(ctx, 0);
+        return;
+    }
+    s.unknown_delay_sec = sec;
+    save_settings(ctx, api, s);
+    api->c_reset(ctx);
+    api->c_text(ctx, ((en ? "✅ Unknowns collection timer set to " : "✅ Таймер сбора ролей для неизвестных: ") +
+                      std::to_string(sec) + (en ? " sec." : " сек.")).c_str());
+    api->c_edit(ctx, 0);
+}
+
 // ── .mcolorsrc [auto|main|twins] ─────────────────────────────────────────────
 static void cmd_mcolorsrc(koto_ctx* ctx, const koto_api* api) {
     if (is_running_on_twin(ctx, api)) return;
@@ -2343,6 +2490,18 @@ static void cmd_munk(koto_ctx* ctx, const koto_api* api) {
             : "❌ Список живых игроков ещё не получен. Укажи арену (.mset arena) и дождись старта игры.");
         api->c_edit(ctx, 0);
         return;
+    }
+
+    // Добираем все свежие пересланные роли и союзы из лог-чата (включая игроков вне юзербота)
+    time_t since_ts = 0;
+    {
+        std::lock_guard<std::mutex> lk(g_cache_mu);
+        if (g_unk.game_started_at > 0) since_ts = g_unk.game_started_at - 10;
+    }
+    if (s.tourney_chat_id != 0) {
+        scan_tourney_chat_for_roles(ctx, api, s.tourney_chat_id, since_ts, accounts);
+        std::lock_guard<std::mutex> lk(g_cache_mu);
+        allies = g_unk.known_allies;
     }
 
     // Пересчитываем цвет с учётом актуальной настройки color_source (auto/main/twins)
@@ -3496,13 +3655,20 @@ static int on_watch(koto_ctx* ctx, const koto_api* api) {
     Settings s = load_settings_fast(ctx, api);
     bool in_arena = (s.arena_id != 0 && cur_chat == s.arena_id);
 
-    // 0a. Сбор союзников из ЛС ботов (всегда, для .munk и .mautounknown) + мгновенный авто-слив ролей (.mautorole)
+    // 0a. Сбор ролей и союзников из ЛС ботов (всегда, для .munk и .mautounknown) + мгновенный авто-слив ролей (.mautorole)
     if (cur_chat > 0 && !text.empty() && (!api->is_outgoing || !api->is_outgoing(ctx))) {
         bool is_ally = is_allies_text(text);
+        bool is_role = !is_ally && is_any_role_text(text);
+        time_t now_pm = std::time(nullptr);
         if (is_ally) {
-            record_allies_from_text(text, std::time(nullptr));
+            record_allies_from_text(text, now_pm);
+        } else if (is_role && api->get_me_name) {
+            char nbuf[256] = {0};
+            if (api->get_me_name(ctx, nbuf, sizeof(nbuf)) > 0) {
+                record_single_role(nbuf, text, now_pm);
+            }
         }
-        if (s.auto_role && s.tourney_chat_id != 0 && (is_ally || is_any_role_text(text))) {
+        if (s.auto_role && s.tourney_chat_id != 0 && (is_ally || is_role)) {
             long long me_uid = api->get_me ? api->get_me(ctx) : 0;
             int mid_i = api->msg_id ? (int)api->msg_id(ctx) : 0;
             if (me_uid > 0 && mid_i > 0) {
@@ -3529,6 +3695,33 @@ static int on_watch(koto_ctx* ctx, const koto_api* api) {
                         api->twin_forward_messages(ctx, me_uid, cur_chat, &mid_i, 1, s.tourney_chat_id);
                     }
                 }
+            }
+        }
+    }
+
+    // 0a2. Сбор пересланных ролей и союзов прямо в турнирном лог-чате (включая игроков вне юзербота!)
+    if (s.tourney_chat_id != 0 && cur_chat == s.tourney_chat_id && !text.empty()) {
+        time_t now_tc = std::time(nullptr);
+        if (is_allies_text(text)) {
+            record_allies_from_text(text, now_tc);
+        } else if (is_any_role_text(text)) {
+            std::string sender_name;
+            if (api->is_outgoing && api->is_outgoing(ctx)) {
+                char nbuf[256] = {0};
+                if (api->get_me_name && api->get_me_name(ctx, nbuf, sizeof(nbuf)) > 0) {
+                    sender_name = trim(nbuf);
+                }
+            } else {
+                long long sid = api->sender_id ? api->sender_id(ctx) : 0;
+                if (sid > 0 && api->user_name) {
+                    char ubuf[256] = {0};
+                    if (api->user_name(ctx, sid, ubuf, sizeof(ubuf)) > 0) {
+                        sender_name = trim(ubuf);
+                    }
+                }
+            }
+            if (!sender_name.empty()) {
+                record_single_role(sender_name, text, now_tc);
             }
         }
     }
@@ -3597,27 +3790,19 @@ static int on_watch(koto_ctx* ctx, const koto_api* api) {
                 }
 
                 if (s.auto_unknown && s.tourney_chat_id != 0 && !alive.empty()) {
-                    // Даём 1.5–3.5 сек на приход союзов со всех твинков (в их параллельных потоках)
-                    auto wait_t0 = std::chrono::steady_clock::now();
-                    size_t last_allies_cnt = 0;
-                    auto last_change = wait_t0;
-                    while (true) {
-                        size_t cur_cnt = 0;
-                        {
-                            std::lock_guard<std::mutex> lk(g_cache_mu);
-                            cur_cnt = g_unk.known_allies.size();
-                        }
-                        auto now_clk = std::chrono::steady_clock::now();
-                        if (cur_cnt != last_allies_cnt) {
-                            last_allies_cnt = cur_cnt;
-                            last_change = now_clk;
-                        }
-                        auto total_ms = std::chrono::duration_cast<std::chrono::milliseconds>(now_clk - wait_t0).count();
-                        auto quiet_ms = std::chrono::duration_cast<std::chrono::milliseconds>(now_clk - last_change).count();
-                        if (total_ms >= 3500) break;
-                        if (cur_cnt > 0 && quiet_ms >= 1000 && total_ms >= 1500) break;
-                        std::this_thread::sleep_for(std::chrono::milliseconds(250));
+                    // Ждём настраиваемый таймер (по умолчанию 10 сек), пока все твинки и люди вне юба перешлют роли/союзы в лог-чат
+                    int wait_sec = s.unknown_delay_sec;
+                    if (wait_sec < 1) wait_sec = 1;
+                    if (wait_sec > 60) wait_sec = 60;
+                    std::this_thread::sleep_for(std::chrono::seconds(wait_sec));
+
+                    // Контрольно сканируем лог-чат за последние ~10+ сек, чтобы не упустить ни одной пересланной роли/союза (в т.ч. от игроков вне юба!)
+                    time_t since_ts = 0;
+                    {
+                        std::lock_guard<std::mutex> lk(g_cache_mu);
+                        if (g_unk.game_started_at > 0) since_ts = g_unk.game_started_at - 10;
                     }
+                    scan_tourney_chat_for_roles(ctx, api, s.tourney_chat_id, since_ts, accounts);
 
                     std::vector<KnownAllyEntry> allies_snap;
                     bool post_now = false;
@@ -3850,6 +4035,7 @@ static const koto_command MAFIA_COMMANDS[] = {
     {"mautorole",   cmd_mautorole,   KOTO_LEVEL_TRUSTED, "[ru] Вкл/выкл авто-слив ролей из ЛС в лог-чат [en] Toggle instant auto-forwarding of roles to log chat", "[on|off]"},
     {"mautounknown",cmd_mautounknown,KOTO_LEVEL_TRUSTED, "[ru] Вкл/выкл автосписок неизвестных противников [en] Toggle auto-list of unknown enemies", "[on|off]"},
     {"mcolorsrc",   cmd_mcolorsrc,   KOTO_LEVEL_TRUSTED, "[ru] Источник цвета команды (auto/main/twins) [en] Team color detection source (auto/main/twins)", "[auto|main|twins]"},
+    {"munkdelay",   cmd_munkdelay,   KOTO_LEVEL_TRUSTED, "[ru] Таймер сбора ролей для неизвестных (1-60 сек) [en] Unknowns collection timer (1-60 sec)", "[sec]"},
     {"munk",        cmd_munk,        KOTO_LEVEL_TRUSTED, "[ru] Список неизвестных противников в текущей игре [en] List unknown enemies in the current game", NULL},
     {"munknown",    cmd_munk,        KOTO_LEVEL_TRUSTED, "[ru] Список неизвестных противников (алиас .munk) [en] List unknown enemies (alias for .munk)", NULL},
     {"mlike",     cmd_mlike,     KOTO_LEVEL_TRUSTED, "[ru] Combat/Oso/True/Koto: подтвердить линч [en] Combat/Oso/True/Koto: confirm lynch", "[oso|true|koto]"},
@@ -3979,6 +4165,22 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
         std::string lbl = (s.color_source == "main") ? (en ? "Color: Main" : "Цвет: Основа")
                         : (s.color_source == "twins") ? (en ? "Color: Twins" : "Цвет: Твинки")
                         : (en ? "Color: Auto" : "Цвет: Авто");
+        api->cb_answer(ctx, lbl.c_str(), 0);
+        render_msettings(ctx, api, s);
+        api->c_edit(ctx, 0);
+        return;
+    }
+
+    if (data == "mcfg:unkdelay") {
+        Settings s = load_settings(ctx, api);
+        if (s.unknown_delay_sec < 5) s.unknown_delay_sec = 5;
+        else if (s.unknown_delay_sec < 10) s.unknown_delay_sec = 10;
+        else if (s.unknown_delay_sec < 15) s.unknown_delay_sec = 15;
+        else if (s.unknown_delay_sec < 20) s.unknown_delay_sec = 20;
+        else if (s.unknown_delay_sec < 30) s.unknown_delay_sec = 30;
+        else s.unknown_delay_sec = 5;
+        save_settings(ctx, api, s);
+        std::string lbl = (en ? "⏱ Wait: " : "⏱ Таймер: ") + std::to_string(s.unknown_delay_sec) + (en ? "s" : "с");
         api->cb_answer(ctx, lbl.c_str(), 0);
         render_msettings(ctx, api, s);
         api->c_edit(ctx, 0);
