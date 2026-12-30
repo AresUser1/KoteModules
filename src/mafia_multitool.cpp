@@ -25,7 +25,7 @@
 #include <mutex>
 
 static const char* MODULE_NAME = "mafia_multitool";
-static const char* MODULE_VERSION = "1.5.1";
+static const char* MODULE_VERSION = "1.6.0";
 
 static const char* COMBAT_BOT = "CombatMafiaSOBot";
 static const char* TRUE_BOT   = "TrueMafiaBlackBot";
@@ -490,6 +490,7 @@ struct Settings {
     bool enabled_combat = false;
     bool enabled_true = false;
     bool auto_role = false;
+    bool auto_unknown = false;
     int vote_delay_ms = 0;
     std::string active_bot = "auto"; // "auto", "combat", "true", "baku", "koto", "oso"
     std::string combat_mode = "last"; // "last", "prelast", "name"
@@ -534,6 +535,31 @@ struct MroleRunState {
 };
 static std::map<std::pair<long long, long long>, MroleRunState> g_mrole_runs;
 
+struct AlivePlayerEntry {
+    int num = 0;
+    std::string color;
+    std::string name;
+};
+
+struct KnownAllyEntry {
+    std::string name;
+    std::string role;
+    time_t seen_at = 0;
+};
+
+struct UnknownTrackerState {
+    bool waiting_first_alive = false;
+    bool alive_captured = false;
+    bool unknown_posted = false;
+    bool handling_alive = false;
+    time_t game_started_at = 0;
+    long long alive_msg_id = 0;
+    std::string my_color;
+    std::vector<AlivePlayerEntry> alive_players;
+    std::vector<KnownAllyEntry> known_allies;
+};
+static UnknownTrackerState g_unk;
+
 static std::string normalize_bot_key(std::string key) {
     key = to_lower(trim(key));
     if (key == "combat" || key == "combatmafia" || key == "combatmafiasobot") return "combat";
@@ -561,6 +587,7 @@ static Settings load_settings(koto_ctx* ctx, const koto_api* api) {
     s.enabled_combat  = api->db_get_int(ctx, "enabled_combat", 0) != 0;
     s.enabled_true    = api->db_get_int(ctx, "enabled_true", 0) != 0;
     s.auto_role       = api->db_get_int(ctx, "auto_role", 0) != 0;
+    s.auto_unknown    = api->db_get_int(ctx, "auto_unknown", 0) != 0;
     s.vote_delay_ms   = (int)api->db_get_int(ctx, "vote_delay_ms", 0);
 
     char buf[512];
@@ -618,6 +645,7 @@ static void save_settings(koto_ctx* ctx, const koto_api* api, const Settings& s)
     api->db_set_int(ctx, "enabled_combat", s.enabled_combat ? 1 : 0);
     api->db_set_int(ctx, "enabled_true", s.enabled_true ? 1 : 0);
     api->db_set_int(ctx, "auto_role", s.auto_role ? 1 : 0);
+    api->db_set_int(ctx, "auto_unknown", s.auto_unknown ? 1 : 0);
     api->db_set_int(ctx, "vote_delay_ms", s.vote_delay_ms);
 
     api->db_set(ctx, "active_bot", s.active_bot.c_str());
@@ -996,7 +1024,8 @@ static void render_msettings(koto_ctx* ctx, const koto_api* api, const Settings&
     api->c_fmt(ctx, (bot_display_label(s.active_bot, en) + "\n").c_str(), KOTO_ENT_BOLD);
     api->c_text(ctx, ("Combat:    " + std::string(en ? (s.enabled_combat ? "✅ ON" : "❌ OFF") : (s.enabled_combat ? "✅ ВКЛ" : "❌ ВЫКЛ")) + "\n").c_str());
     api->c_text(ctx, ("TrueMafia: " + std::string(en ? (s.enabled_true ? "✅ ON" : "❌ OFF") : (s.enabled_true ? "✅ ВКЛ" : "❌ ВЫКЛ")) + "\n").c_str());
-    api->c_text(ctx, ((en ? "Auto-roles: " : "Авто-роли:  ") + std::string(en ? (s.auto_role ? "✅ ON" : "❌ OFF") : (s.auto_role ? "✅ ВКЛ" : "❌ ВЫКЛ")) + "\n\n").c_str());
+    api->c_text(ctx, ((en ? "Auto-roles:   " : "Авто-роли:    ") + std::string(en ? (s.auto_role ? "✅ ON" : "❌ OFF") : (s.auto_role ? "✅ ВКЛ" : "❌ ВЫКЛ")) + "\n").c_str());
+    api->c_text(ctx, ((en ? "Auto-unknown: " : "Неизвестные:  ") + std::string(en ? (s.auto_unknown ? "✅ ON" : "❌ OFF") : (s.auto_unknown ? "✅ ВКЛ" : "❌ ВЫКЛ")) + "\n\n").c_str());
     api->c_text(ctx, ((en ? "Strategy:  " : "Стратегия: ") + strat + "\n").c_str());
     api->c_text(ctx, ((en ? "Delay:     " : "Задержка:  ") + std::to_string(s.vote_delay_ms) + (en ? " ms\n\n" : " мс\n\n")).c_str());
     api->c_text(ctx, ((en ? "🎭 Live players: " : "🎭 Живые игроки: ") + std::string(en ? (s.human_mode ? "✅ ON" : "❌ OFF") : (s.human_mode ? "✅ ВКЛ" : "❌ ВЫКЛ")) + "\n").c_str());
@@ -1052,6 +1081,11 @@ static void render_msettings(koto_ctx* ctx, const koto_api* api, const Settings&
                : (s.auto_role ? "🕵️ Авто-роли: ВКЛ" : "🕵️ Авто-роли: ВЫКЛ"),
             "mcfg:autorole", 0,
             s.auto_role ? KOTO_BTN_SUCCESS : KOTO_BTN_DEFAULT);
+    add_btn(ctx, api,
+            en ? (s.auto_unknown ? "❓ Unknowns: ON" : "❓ Unknowns: OFF")
+               : (s.auto_unknown ? "❓ Неизвестные: ВКЛ" : "❓ Неизвестные: ВЫКЛ"),
+            "mcfg:autounknown", 1,
+            s.auto_unknown ? KOTO_BTN_SUCCESS : KOTO_BTN_DEFAULT);
 
     add_btn(ctx, api, en ? "❄️ Freeze" : "❄️ Заморозка", "mcfg:freeze", 1, KOTO_BTN_PRIMARY);
     add_btn(ctx, api, en ? "❌ Close" : "❌ Закрыть", "mcfg:close", 0, KOTO_BTN_DANGER);
@@ -1734,10 +1768,245 @@ static bool is_allies_text(const std::string& text) {
         text.find("напарник") != std::string::npos ||
         text.find("Напарник") != std::string::npos ||
         text.find("Запомни своих") != std::string::npos ||
-        text.find("запомни своих") != std::string::npos) {
+        text.find("запомни своих") != std::string::npos ||
+        text.find("Команда Мафия") != std::string::npos ||
+        text.find("Команда Полиция") != std::string::npos) {
+        return true;
+    }
+    if (text.find("Команда ") != std::string::npos &&
+        (text.find(" — ") != std::string::npos || text.find(" - ") != std::string::npos)) {
         return true;
     }
     return false;
+}
+
+static std::string strip_leading_team_color(const std::string& s, std::string& out_color) {
+    static const char* TEAM_COLORS[] = {
+        "🟠", "🔵", "🟢", "🔴", "🟣", "⚫️", "⚫", "🟡", "🌝", "🌚"
+    };
+    std::string t = trim(s);
+    for (const char* c : TEAM_COLORS) {
+        size_t clen = std::strlen(c);
+        if (t.rfind(c, 0) == 0) {
+            out_color = (std::string(c) == "⚫️") ? "⚫" : std::string(c);
+            return trim(t.substr(clen));
+        }
+    }
+    out_color.clear();
+    return t;
+}
+
+static std::vector<AlivePlayerEntry> parse_alive_players_block(const std::string& text) {
+    std::vector<AlivePlayerEntry> res;
+    size_t start = text.find("Живые игроки");
+    if (start == std::string::npos) return res;
+    size_t end = text.find("Из них", start);
+    std::string section = (end != std::string::npos && end > start)
+                          ? text.substr(start, end - start)
+                          : text.substr(start);
+
+    std::stringstream ss(section);
+    std::string line;
+    bool first_line = true;
+    while (std::getline(ss, line)) {
+        line = trim(line);
+        if (line.empty()) continue;
+        if (first_line) {
+            first_line = false;
+            if (line.find("Живые игроки") != std::string::npos) continue;
+        }
+
+        // Ищем "<число>." в начале строки (до него может быть цвет 🔵 или эмодзи роли 🤵🏻‍♀️)
+        size_t scan_lim = std::min<size_t>(line.size(), 32);
+        size_t num_start = std::string::npos;
+        size_t dot_pos = std::string::npos;
+        for (size_t i = 0; i < scan_lim; ++i) {
+            if (std::isdigit((unsigned char)line[i])) {
+                size_t j = i;
+                while (j < line.size() && std::isdigit((unsigned char)line[j]) && (j - i) < 3) j++;
+                if (j < line.size() && line[j] == '.') {
+                    num_start = i;
+                    dot_pos = j;
+                    break;
+                }
+            }
+        }
+        if (dot_pos == std::string::npos) continue;
+
+        int num = std::atoi(line.substr(num_start, dot_pos - num_start).c_str());
+        if (num <= 0 || num > 200) continue;
+
+        std::string pre = trim(line.substr(0, num_start));
+        std::string after = trim(line.substr(dot_pos + 1));
+        if (after.empty()) continue;
+
+        std::string color;
+        // Сначала ищем цвет сразу ПОСЛЕ номера (формат Mafioso: "4. 🟠 𝚖𝚍~ 🔴 ...")
+        std::string clean_name = strip_leading_team_color(after, color);
+        // Если после номера цвета нет — ищем цвет ДО номера (формат Combat: "🔵 1. ...")
+        if (color.empty() && !pre.empty()) {
+            strip_leading_team_color(pre, color);
+            if (color.empty()) {
+                static const char* TEAM_COLORS[] = { "🟠", "🔵", "🟢", "🔴", "🟣", "⚫", "🟡", "🌝", "🌚" };
+                for (const char* c : TEAM_COLORS) {
+                    if (pre.find(c) != std::string::npos) { color = c; break; }
+                }
+            }
+        }
+        if (clean_name.empty()) continue;
+        res.push_back({num, color, clean_name});
+    }
+    return res;
+}
+
+static void record_allies_from_text(const std::string& text, time_t now_ts) {
+    if (!is_allies_text(text)) return;
+    std::stringstream ss(text);
+    std::string line;
+    std::vector<KnownAllyEntry> parsed;
+    while (std::getline(ss, line)) {
+        line = trim(line);
+        if (line.empty()) continue;
+        if (line.find("Команда ") != std::string::npos ||
+            line.find("союзник") != std::string::npos ||
+            line.find("Союзник") != std::string::npos ||
+            line.find("Запомни своих") != std::string::npos ||
+            line.find("напарник") != std::string::npos) {
+            continue;
+        }
+        // Ищем разделитель " — " (em-dash) или " - " с конца строки
+        size_t sep = line.rfind(" — ");
+        size_t sep_len = 5; // " " (1) + "—" (3 UTF-8 bytes) + " " (1)
+        if (sep == std::string::npos) {
+            sep = line.rfind(" - ");
+            sep_len = 3;
+        }
+        if (sep == std::string::npos || sep == 0) continue;
+
+        std::string left = trim(line.substr(0, sep));
+        std::string role = trim(line.substr(sep + sep_len));
+        if (left.empty()) continue;
+        std::string dummy_color;
+        std::string name = strip_leading_team_color(left, dummy_color);
+        if (name.empty()) continue;
+        parsed.push_back({name, role, now_ts});
+    }
+    if (parsed.empty()) return;
+
+    std::lock_guard<std::mutex> lk(g_cache_mu);
+    // Чистим устаревшие (>30 мин)
+    g_unk.known_allies.erase(
+        std::remove_if(g_unk.known_allies.begin(), g_unk.known_allies.end(),
+                       [now_ts](const KnownAllyEntry& e) { return now_ts - e.seen_at > 1800; }),
+        g_unk.known_allies.end());
+
+    for (const auto& item : parsed) {
+        bool exists = false;
+        for (auto& ex : g_unk.known_allies) {
+            if (is_same_player(ex.name, item.name)) {
+                ex.seen_at = now_ts;
+                if (!item.role.empty()) ex.role = item.role;
+                exists = true;
+                break;
+            }
+        }
+        if (!exists) g_unk.known_allies.push_back(item);
+    }
+}
+
+static std::string detect_my_team_color(const std::vector<AlivePlayerEntry>& alive,
+                                        const std::vector<AccountInfo>& accounts) {
+    for (const auto& acc : accounts) {
+        for (const auto& p : alive) {
+            if (!p.color.empty() && is_same_player(acc.name, p.name)) {
+                return p.color;
+            }
+        }
+    }
+    return "";
+}
+
+static bool build_unknown_report(koto_ctx* ctx, const koto_api* api, bool en,
+                                 const std::vector<AlivePlayerEntry>& alive,
+                                 const std::string& my_color,
+                                 const std::vector<KnownAllyEntry>& allies,
+                                 const std::vector<AccountInfo>& accounts) {
+    if (alive.empty()) return false;
+
+    std::vector<AlivePlayerEntry> enemies;
+    std::set<std::string> enemy_colors;
+    for (const auto& p : alive) {
+        if (!my_color.empty()) {
+            if (!p.color.empty() && p.color == my_color) continue;
+            if (!p.color.empty()) enemy_colors.insert(p.color);
+            enemies.push_back(p);
+        } else {
+            bool is_ours = false;
+            for (const auto& acc : accounts) {
+                if (is_same_player(acc.name, p.name)) { is_ours = true; break; }
+            }
+            if (!is_ours) enemies.push_back(p);
+        }
+    }
+
+    std::vector<AlivePlayerEntry> unknowns;
+    std::vector<std::pair<AlivePlayerEntry, std::string>> known_enemies;
+
+    for (const auto& e : enemies) {
+        std::string found_role;
+        for (const auto& a : allies) {
+            if (is_same_player(e.name, a.name)) {
+                found_role = a.role;
+                break;
+            }
+        }
+        if (!found_role.empty()) {
+            known_enemies.push_back({e, found_role});
+        } else {
+            unknowns.push_back(e);
+        }
+    }
+
+    api->c_reset(ctx);
+    std::string hdr = en
+        ? ("❓ Unknown enemies (" + std::to_string(unknowns.size()) + " of " + std::to_string(enemies.size()) + ")\n")
+        : ("❓ Неизвестные противники (" + std::to_string(unknowns.size()) + " из " + std::to_string(enemies.size()) + ")\n");
+    api->c_fmt(ctx, hdr.c_str(), KOTO_ENT_BOLD);
+
+    if (!my_color.empty()) {
+        std::string ec_str;
+        for (const auto& c : enemy_colors) {
+            if (!ec_str.empty()) ec_str += " ";
+            ec_str += c;
+        }
+        std::string sub = en
+            ? (my_color + " Ours | " + (ec_str.empty() ? "?" : ec_str) + " Enemies\n\n")
+            : (my_color + " Наши | " + (ec_str.empty() ? "?" : ec_str) + " Противники\n\n");
+        api->c_text(ctx, sub.c_str());
+    } else {
+        api->c_text(ctx, "\n");
+    }
+
+    if (unknowns.empty()) {
+        api->c_text(ctx, en ? "✅ All enemies are known!\n" : "✅ Все противники известны!\n");
+    } else {
+        for (const auto& u : unknowns) {
+            std::string row = std::to_string(u.num) + ". " + (u.color.empty() ? "" : (u.color + " ")) + u.name + "\n";
+            api->c_text(ctx, row.c_str());
+        }
+    }
+
+    if (!known_enemies.empty()) {
+        std::string khdr = en
+            ? ("\n✅ Known from allies (" + std::to_string(known_enemies.size()) + "):\n")
+            : ("\n✅ Известны из союзов (" + std::to_string(known_enemies.size()) + "):\n");
+        api->c_fmt(ctx, khdr.c_str(), KOTO_ENT_BOLD);
+        for (const auto& kv : known_enemies) {
+            std::string row = "• " + std::to_string(kv.first.num) + ". " + kv.first.name + " — " + kv.second + "\n";
+            api->c_text(ctx, row.c_str());
+        }
+    }
+    return true;
 }
 
 static bool has_ty_role_line(const std::string& text) {
@@ -1847,6 +2116,7 @@ static bool scan_and_forward_role_for_uid(koto_ctx* ctx, const koto_api* api,
             }
             if (allies_mid == 0 && is_allies_text(m.text)) {
                 allies_mid = m.id;
+                record_allies_from_text(m.text, now_ts);
             }
             if (role_mid != 0 && allies_mid != 0) break;
         }
@@ -1929,6 +2199,103 @@ static bool scan_and_forward_role_for_uid(koto_ctx* ctx, const koto_api* api,
     }
 
     return any_found;
+}
+
+// ── .mautounknown [on|off] ───────────────────────────────────────────────────
+static void cmd_mautounknown(koto_ctx* ctx, const koto_api* api) {
+    if (is_running_on_twin(ctx, api)) return;
+    if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = is_en_lang(ctx, api);
+    Settings s = load_settings(ctx, api);
+
+    const char* args_ptr = api->cmd_args(ctx);
+    std::string arg = args_ptr ? to_lower(trim(args_ptr)) : "";
+    if (arg == "on" || arg == "1" || arg == "вкл") {
+        s.auto_unknown = true;
+    } else if (arg == "off" || arg == "0" || arg == "выкл") {
+        s.auto_unknown = false;
+    } else if (arg.empty()) {
+        s.auto_unknown = !s.auto_unknown;
+    } else {
+        api->c_reset(ctx);
+        api->c_text(ctx, en ? "❌ Usage: .mautounknown [on|off]" : "❌ Использование: .mautounknown [on|off]");
+        api->c_edit(ctx, 0);
+        return;
+    }
+    save_settings(ctx, api, s);
+
+    api->c_reset(ctx);
+    if (s.auto_unknown) {
+        std::string msg = en
+            ? "✅ Auto-unknown enemies list ENABLED.\nOnce per game (after \"Игра начинается!\") the bot will detect your team color, subtract known allies from all accounts, and post unknown enemy nicknames to the log chat."
+            : "✅ Автосписок неизвестных противников ВКЛЮЧЁН.\nОдин раз за игру (после «Игра начинается!») бот определит ваш цвет, вычтет всех известных союзников с основы и твинков и отправит список неизвестных в лог-чат.";
+        if (s.tourney_chat_id == 0) {
+            msg += en ? "\n⚠️ Set a log chat first: .mset tourney" : "\n⚠️ Сначала задай лог-чат: .mset tourney";
+        }
+        if (s.arena_id == 0) {
+            msg += en ? "\n⚠️ Set an arena first: .mset arena" : "\n⚠️ Сначала задай арену: .mset arena";
+        }
+        api->c_text(ctx, msg.c_str());
+    } else {
+        api->c_text(ctx, en ? "❌ Auto-unknown enemies list DISABLED." : "❌ Автосписок неизвестных противников ВЫКЛЮЧЕН.");
+    }
+    api->c_edit(ctx, 0);
+}
+
+// ── .munk / .munknown ────────────────────────────────────────────────────────
+static void cmd_munk(koto_ctx* ctx, const koto_api* api) {
+    if (is_running_on_twin(ctx, api)) return;
+    if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = is_en_lang(ctx, api);
+    Settings s = load_settings(ctx, api);
+    auto accounts = get_active_accounts(ctx, api, s);
+
+    std::vector<AlivePlayerEntry> alive;
+    std::string my_color;
+    std::vector<KnownAllyEntry> allies;
+    {
+        std::lock_guard<std::mutex> lk(g_cache_mu);
+        alive = g_unk.alive_players;
+        my_color = g_unk.my_color;
+        allies = g_unk.known_allies;
+    }
+
+    // Если список живых ещё не поймался в on_watch — подтягиваем последний из арены
+    if (alive.empty() && s.arena_id != 0 && api->get_history_json) {
+        char hbuf[65536];
+        int hlen = api->get_history_json(ctx, s.arena_id, 0, 20, 0, hbuf, sizeof(hbuf));
+        if (hlen > 2) {
+            auto msgs = parse_history_json(std::string(hbuf, hlen));
+            for (const auto& m : msgs) {
+                if (m.text.find("Живые игроки") != std::string::npos) {
+                    alive = parse_alive_players_block(m.text);
+                    if (!alive.empty()) {
+                        my_color = detect_my_team_color(alive, accounts);
+                        std::lock_guard<std::mutex> lk(g_cache_mu);
+                        g_unk.alive_players = alive;
+                        g_unk.my_color = my_color;
+                        g_unk.alive_captured = true;
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
+    if (alive.empty()) {
+        api->c_reset(ctx);
+        api->c_text(ctx, en
+            ? "❌ Alive players list not captured yet. Set arena (.mset arena) and wait for a game to start."
+            : "❌ Список живых игроков ещё не получен. Укажи арену (.mset arena) и дождись старта игры.");
+        api->c_edit(ctx, 0);
+        return;
+    }
+
+    if (my_color.empty()) {
+        my_color = detect_my_team_color(alive, accounts);
+    }
+    build_unknown_report(ctx, api, en, alive, my_color, allies, accounts);
+    api->c_edit(ctx, 0);
 }
 
 // ── .mautorole [on|off] ──────────────────────────────────────────────────────
@@ -3075,10 +3442,13 @@ static int on_watch(koto_ctx* ctx, const koto_api* api) {
     Settings s = load_settings_fast(ctx, api);
     bool in_arena = (s.arena_id != 0 && cur_chat == s.arena_id);
 
-    // 0a. Мгновенный асинхронный авто-слив ролей и союзников из ЛС ботов в лог-чат (основа + незамороженные твинки)
-    if (s.auto_role && s.tourney_chat_id != 0 && cur_chat > 0 && !text.empty() &&
-        (!api->is_outgoing || !api->is_outgoing(ctx))) {
-        if (is_any_role_text(text) || is_allies_text(text)) {
+    // 0a. Сбор союзников из ЛС ботов (всегда, для .munk и .mautounknown) + мгновенный авто-слив ролей (.mautorole)
+    if (cur_chat > 0 && !text.empty() && (!api->is_outgoing || !api->is_outgoing(ctx))) {
+        bool is_ally = is_allies_text(text);
+        if (is_ally) {
+            record_allies_from_text(text, std::time(nullptr));
+        }
+        if (s.auto_role && s.tourney_chat_id != 0 && (is_ally || is_any_role_text(text))) {
             long long me_uid = api->get_me ? api->get_me(ctx) : 0;
             int mid_i = api->msg_id ? (int)api->msg_id(ctx) : 0;
             if (me_uid > 0 && mid_i > 0) {
@@ -3103,6 +3473,113 @@ static int on_watch(koto_ctx* ctx, const koto_api* api) {
                     }
                     if (should_fwd) {
                         api->twin_forward_messages(ctx, me_uid, cur_chat, &mid_i, 1, s.tourney_chat_id);
+                    }
+                }
+            }
+        }
+    }
+
+    // 0b. Трекер игры на арене: "Игра начинается!" -> один раз парсим первый "Живые игроки" -> автосписок неизвестных
+    if (in_arena && !text.empty()) {
+        time_t now_ts = std::time(nullptr);
+        if (text.find("Игра начинается") != std::string::npos || text.find("Игра началась") != std::string::npos) {
+            std::lock_guard<std::mutex> lk(g_cache_mu);
+            if (now_ts - g_unk.game_started_at > 5) {
+                g_unk.waiting_first_alive = true;
+                g_unk.alive_captured = false;
+                g_unk.unknown_posted = false;
+                g_unk.handling_alive = false;
+                g_unk.game_started_at = now_ts;
+                g_unk.alive_msg_id = 0;
+                g_unk.my_color.clear();
+                g_unk.alive_players.clear();
+                // Оставляем только сверхсвежие союзы (<=20 сек), пришедшие одновременно со стартом игры
+                g_unk.known_allies.erase(
+                    std::remove_if(g_unk.known_allies.begin(), g_unk.known_allies.end(),
+                                   [now_ts](const KnownAllyEntry& e) { return now_ts - e.seen_at > 20; }),
+                    g_unk.known_allies.end());
+            }
+        } else if (text.find("Живые игроки") != std::string::npos) {
+            bool should_handle = false;
+            bool is_twin_w = is_running_on_twin(ctx, api);
+            long long mid_w = api->msg_id ? api->msg_id(ctx) : 0;
+
+            if (!is_twin_w) {
+                std::lock_guard<std::mutex> lk(g_cache_mu);
+                if (g_unk.waiting_first_alive && !g_unk.handling_alive && (now_ts - g_unk.game_started_at <= 120)) {
+                    g_unk.handling_alive = true;
+                    g_unk.waiting_first_alive = false;
+                    g_unk.alive_msg_id = mid_w;
+                    should_handle = true;
+                }
+            } else {
+                // Если основа не в арене — первый твинк подхватит через 400 мс
+                bool maybe_needed = false;
+                {
+                    std::lock_guard<std::mutex> lk(g_cache_mu);
+                    maybe_needed = g_unk.waiting_first_alive && !g_unk.handling_alive && (now_ts - g_unk.game_started_at <= 120);
+                }
+                if (maybe_needed) {
+                    std::this_thread::sleep_for(std::chrono::milliseconds(400));
+                    std::lock_guard<std::mutex> lk(g_cache_mu);
+                    if (g_unk.waiting_first_alive && !g_unk.handling_alive && (now_ts - g_unk.game_started_at <= 120)) {
+                        g_unk.handling_alive = true;
+                        g_unk.waiting_first_alive = false;
+                        g_unk.alive_msg_id = mid_w;
+                        should_handle = true;
+                    }
+                }
+            }
+
+            if (should_handle) {
+                auto alive = parse_alive_players_block(text);
+                auto accounts = get_active_accounts(ctx, api, s);
+                std::string my_color = detect_my_team_color(alive, accounts);
+                {
+                    std::lock_guard<std::mutex> lk(g_cache_mu);
+                    g_unk.alive_players = alive;
+                    g_unk.my_color = my_color;
+                    g_unk.alive_captured = !alive.empty();
+                }
+
+                if (s.auto_unknown && s.tourney_chat_id != 0 && !alive.empty()) {
+                    // Даём 1.5–3.5 сек на приход союзов со всех твинков (в их параллельных потоках)
+                    auto wait_t0 = std::chrono::steady_clock::now();
+                    size_t last_allies_cnt = 0;
+                    auto last_change = wait_t0;
+                    while (true) {
+                        size_t cur_cnt = 0;
+                        {
+                            std::lock_guard<std::mutex> lk(g_cache_mu);
+                            cur_cnt = g_unk.known_allies.size();
+                        }
+                        auto now_clk = std::chrono::steady_clock::now();
+                        if (cur_cnt != last_allies_cnt) {
+                            last_allies_cnt = cur_cnt;
+                            last_change = now_clk;
+                        }
+                        auto total_ms = std::chrono::duration_cast<std::chrono::milliseconds>(now_clk - wait_t0).count();
+                        auto quiet_ms = std::chrono::duration_cast<std::chrono::milliseconds>(now_clk - last_change).count();
+                        if (total_ms >= 3500) break;
+                        if (cur_cnt > 0 && quiet_ms >= 1000 && total_ms >= 1500) break;
+                        std::this_thread::sleep_for(std::chrono::milliseconds(250));
+                    }
+
+                    std::vector<KnownAllyEntry> allies_snap;
+                    bool post_now = false;
+                    {
+                        std::lock_guard<std::mutex> lk(g_cache_mu);
+                        if (!g_unk.unknown_posted) {
+                            g_unk.unknown_posted = true;
+                            allies_snap = g_unk.known_allies;
+                            post_now = true;
+                        }
+                    }
+                    if (post_now) {
+                        bool en = is_en_lang(ctx, api);
+                        if (build_unknown_report(ctx, api, en, alive, my_color, allies_snap, accounts)) {
+                            api->c_send(ctx, s.tourney_chat_id, 0);
+                        }
                     }
                 }
             }
@@ -3315,8 +3792,11 @@ static const koto_command MAFIA_COMMANDS[] = {
     {"mbvesh",    cmd_mbvesh,    KOTO_LEVEL_TRUSTED, "[ru] Baku: голос за игрока через ЛС [en] Baku: vote for a player via PM", "<nick|num|UID>"},
     {"mblike",    cmd_mblike,    KOTO_LEVEL_TRUSTED, "[ru] Baku: подтвердить линч (лайк) [en] Baku: confirm lynch (like)", NULL},
     {"mbdis",     cmd_mbdis,     KOTO_LEVEL_TRUSTED, "[ru] Baku: оправдать (дизлайк) [en] Baku: spare player (dislike)", NULL},
-    {"mrole",     cmd_mrole,     KOTO_LEVEL_TRUSTED, "[ru] Скан ролей из ЛС в лог-чат [en] Scan roles from bot PM to log chat", "[combat|true|baku|koto|oso]"},
-    {"mautorole", cmd_mautorole, KOTO_LEVEL_TRUSTED, "[ru] Вкл/выкл авто-слив ролей из ЛС в лог-чат [en] Toggle instant auto-forwarding of roles to log chat", "[on|off]"},
+    {"mrole",       cmd_mrole,       KOTO_LEVEL_TRUSTED, "[ru] Скан ролей из ЛС в лог-чат [en] Scan roles from bot PM to log chat", "[combat|true|baku|koto|oso]"},
+    {"mautorole",   cmd_mautorole,   KOTO_LEVEL_TRUSTED, "[ru] Вкл/выкл авто-слив ролей из ЛС в лог-чат [en] Toggle instant auto-forwarding of roles to log chat", "[on|off]"},
+    {"mautounknown",cmd_mautounknown,KOTO_LEVEL_TRUSTED, "[ru] Вкл/выкл автосписок неизвестных противников [en] Toggle auto-list of unknown enemies", "[on|off]"},
+    {"munk",        cmd_munk,        KOTO_LEVEL_TRUSTED, "[ru] Список неизвестных противников в текущей игре [en] List unknown enemies in the current game", NULL},
+    {"munknown",    cmd_munk,        KOTO_LEVEL_TRUSTED, "[ru] Список неизвестных противников (алиас .munk) [en] List unknown enemies (alias for .munk)", NULL},
     {"mlike",     cmd_mlike,     KOTO_LEVEL_TRUSTED, "[ru] Combat/Oso/True/Koto: подтвердить линч [en] Combat/Oso/True/Koto: confirm lynch", "[oso|true|koto]"},
     {"mdis",      cmd_mdis,      KOTO_LEVEL_TRUSTED, "[ru] Combat/Oso/True/Koto: оправдать [en] Combat/Oso/True/Koto: spare player", "[oso|true|koto]"},
     {"mprofile",  cmd_mprofile,  KOTO_LEVEL_TRUSTED, "[ru] Отправить /profile в Combat со всех акк. [en] Send /profile to Combat from all accounts", NULL},
@@ -3419,6 +3899,17 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
         save_settings(ctx, api, s);
         api->cb_answer(ctx, en ? (s.auto_role ? "Auto-roles: ON ✅" : "Auto-roles: OFF ❌")
                                : (s.auto_role ? "Авто-роли: ВКЛ ✅" : "Авто-роли: ВЫКЛ ❌"), 0);
+        render_msettings(ctx, api, s);
+        api->c_edit(ctx, 0);
+        return;
+    }
+
+    if (data == "mcfg:autounknown") {
+        Settings s = load_settings(ctx, api);
+        s.auto_unknown = !s.auto_unknown;
+        save_settings(ctx, api, s);
+        api->cb_answer(ctx, en ? (s.auto_unknown ? "Unknowns list: ON ✅" : "Unknowns list: OFF ❌")
+                               : (s.auto_unknown ? "Неизвестные: ВКЛ ✅" : "Неизвестные: ВЫКЛ ❌"), 0);
         render_msettings(ctx, api, s);
         api->c_edit(ctx, 0);
         return;
