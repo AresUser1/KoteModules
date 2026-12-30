@@ -25,7 +25,7 @@
 #include <mutex>
 
 static const char* MODULE_NAME = "mafia_multitool";
-static const char* MODULE_VERSION = "1.7.0";
+static const char* MODULE_VERSION = "1.7.1";
 
 static const char* COMBAT_BOT = "CombatMafiaSOBot";
 static const char* TRUE_BOT   = "TrueMafiaBlackBot";
@@ -555,6 +555,7 @@ struct UnknownTrackerState {
     bool unknown_posted = false;
     bool handling_alive = false;
     time_t game_started_at = 0;
+    time_t post_due_at = 0;
     long long alive_msg_id = 0;
     std::string my_color;
     std::vector<AlivePlayerEntry> alive_players;
@@ -3726,7 +3727,7 @@ static int on_watch(koto_ctx* ctx, const koto_api* api) {
         }
     }
 
-    // 0b. Трекер игры на арене: "Игра начинается!" -> один раз парсим первый "Живые игроки" -> автосписок неизвестных
+    // 0b. Трекер игры на арене: "Игра начинается!" -> один раз парсим первый "Живые игроки" -> неблокирующий таймер автосписка неизвестных
     if (in_arena && !text.empty()) {
         time_t now_ts = std::time(nullptr);
         if (text.find("Игра начинается") != std::string::npos || text.find("Игра началась") != std::string::npos) {
@@ -3737,6 +3738,7 @@ static int on_watch(koto_ctx* ctx, const koto_api* api) {
                 g_unk.unknown_posted = false;
                 g_unk.handling_alive = false;
                 g_unk.game_started_at = now_ts;
+                g_unk.post_due_at = 0;
                 g_unk.alive_msg_id = 0;
                 g_unk.my_color.clear();
                 g_unk.alive_players.clear();
@@ -3747,80 +3749,77 @@ static int on_watch(koto_ctx* ctx, const koto_api* api) {
                     g_unk.known_allies.end());
             }
         } else if (text.find("Живые игроки") != std::string::npos) {
-            bool should_handle = false;
-            bool is_twin_w = is_running_on_twin(ctx, api);
+            bool should_capture = false;
             long long mid_w = api->msg_id ? api->msg_id(ctx) : 0;
-
-            if (!is_twin_w) {
+            {
                 std::lock_guard<std::mutex> lk(g_cache_mu);
                 if (g_unk.waiting_first_alive && !g_unk.handling_alive && (now_ts - g_unk.game_started_at <= 120)) {
                     g_unk.handling_alive = true;
                     g_unk.waiting_first_alive = false;
                     g_unk.alive_msg_id = mid_w;
-                    should_handle = true;
-                }
-            } else {
-                // Если основа не в арене — первый твинк подхватит через 400 мс
-                bool maybe_needed = false;
-                {
-                    std::lock_guard<std::mutex> lk(g_cache_mu);
-                    maybe_needed = g_unk.waiting_first_alive && !g_unk.handling_alive && (now_ts - g_unk.game_started_at <= 120);
-                }
-                if (maybe_needed) {
-                    std::this_thread::sleep_for(std::chrono::milliseconds(400));
-                    std::lock_guard<std::mutex> lk(g_cache_mu);
-                    if (g_unk.waiting_first_alive && !g_unk.handling_alive && (now_ts - g_unk.game_started_at <= 120)) {
-                        g_unk.handling_alive = true;
-                        g_unk.waiting_first_alive = false;
-                        g_unk.alive_msg_id = mid_w;
-                        should_handle = true;
-                    }
+                    should_capture = true;
                 }
             }
 
-            if (should_handle) {
+            if (should_capture) {
                 auto alive = parse_alive_players_block(text);
                 auto accounts = get_active_accounts(ctx, api, s);
                 std::string my_color = detect_my_team_color(alive, accounts, s.color_source);
+                int wait_sec = s.unknown_delay_sec;
+                if (wait_sec < 1) wait_sec = 1;
+                if (wait_sec > 60) wait_sec = 60;
                 {
                     std::lock_guard<std::mutex> lk(g_cache_mu);
                     g_unk.alive_players = alive;
                     g_unk.my_color = my_color;
                     g_unk.alive_captured = !alive.empty();
-                }
-
-                if (s.auto_unknown && s.tourney_chat_id != 0 && !alive.empty()) {
-                    // Ждём настраиваемый таймер (по умолчанию 10 сек), пока все твинки и люди вне юба перешлют роли/союзы в лог-чат
-                    int wait_sec = s.unknown_delay_sec;
-                    if (wait_sec < 1) wait_sec = 1;
-                    if (wait_sec > 60) wait_sec = 60;
-                    std::this_thread::sleep_for(std::chrono::seconds(wait_sec));
-
-                    // Контрольно сканируем лог-чат за последние ~10+ сек, чтобы не упустить ни одной пересланной роли/союза (в т.ч. от игроков вне юба!)
-                    time_t since_ts = 0;
-                    {
-                        std::lock_guard<std::mutex> lk(g_cache_mu);
-                        if (g_unk.game_started_at > 0) since_ts = g_unk.game_started_at - 10;
-                    }
-                    scan_tourney_chat_for_roles(ctx, api, s.tourney_chat_id, since_ts, accounts);
-
-                    std::vector<KnownAllyEntry> allies_snap;
-                    bool post_now = false;
-                    {
-                        std::lock_guard<std::mutex> lk(g_cache_mu);
-                        if (!g_unk.unknown_posted) {
-                            g_unk.unknown_posted = true;
-                            allies_snap = g_unk.known_allies;
-                            post_now = true;
-                        }
-                    }
-                    if (post_now) {
-                        bool en = is_en_lang(ctx, api);
-                        if (build_unknown_report(ctx, api, en, alive, my_color, allies_snap, accounts)) {
-                            api->c_send(ctx, s.tourney_chat_id, 0);
-                        }
+                    if (s.auto_unknown && s.tourney_chat_id != 0 && !alive.empty()) {
+                        // Неблокирующий таймер: НЕ спим в on_watch, чтобы твинки мгновенно переслали все роли и союзы!
+                        g_unk.post_due_at = now_ts + wait_sec;
                     }
                 }
+            }
+        }
+    }
+
+    // 0c. Неблокирующая отправка автосписка неизвестных по истечении таймера (post_due_at)
+    if (s.auto_unknown && s.tourney_chat_id != 0) {
+        time_t now_ts = std::time(nullptr);
+        bool due_now = false;
+        std::vector<AlivePlayerEntry> alive_snap;
+        std::string my_color_snap;
+        time_t since_ts = 0;
+        bool is_twin_w = is_running_on_twin(ctx, api);
+        {
+            std::lock_guard<std::mutex> lk(g_cache_mu);
+            if (g_unk.post_due_at > 0 && !g_unk.unknown_posted && g_unk.alive_captured &&
+                now_ts >= g_unk.post_due_at) {
+                // Первые 2 секунды отдаём приоритет основе; если основа не триггернулась — отправит любой твинк
+                if (!is_twin_w || now_ts >= g_unk.post_due_at + 2) {
+                    g_unk.unknown_posted = true;
+                    g_unk.post_due_at = 0;
+                    alive_snap = g_unk.alive_players;
+                    my_color_snap = g_unk.my_color;
+                    if (g_unk.game_started_at > 0) since_ts = g_unk.game_started_at - 10;
+                    due_now = true;
+                }
+            }
+        }
+        if (due_now && !alive_snap.empty()) {
+            auto accounts = get_active_accounts(ctx, api, s);
+            // Перепроверяем цвет по актуальной настройке color_source (auto/main/twins)
+            std::string det = detect_my_team_color(alive_snap, accounts, s.color_source);
+            if (!det.empty()) my_color_snap = det;
+            // Контрольно добираем все пересланные роли/союзы из лог-чата (включая игроков вне юба)
+            scan_tourney_chat_for_roles(ctx, api, s.tourney_chat_id, since_ts, accounts);
+            std::vector<KnownAllyEntry> allies_snap;
+            {
+                std::lock_guard<std::mutex> lk(g_cache_mu);
+                allies_snap = g_unk.known_allies;
+            }
+            bool en = is_en_lang(ctx, api);
+            if (build_unknown_report(ctx, api, en, alive_snap, my_color_snap, allies_snap, accounts)) {
+                api->c_send(ctx, s.tourney_chat_id, 0);
             }
         }
     }
