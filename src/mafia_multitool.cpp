@@ -25,7 +25,7 @@
 #include <mutex>
 
 static const char* MODULE_NAME = "mafia_multitool";
-static const char* MODULE_VERSION = "1.6.0";
+static const char* MODULE_VERSION = "1.6.1";
 
 static const char* COMBAT_BOT = "CombatMafiaSOBot";
 static const char* TRUE_BOT   = "TrueMafiaBlackBot";
@@ -491,6 +491,7 @@ struct Settings {
     bool enabled_true = false;
     bool auto_role = false;
     bool auto_unknown = false;
+    std::string color_source = "auto"; // "auto", "main", "twins"
     int vote_delay_ms = 0;
     std::string active_bot = "auto"; // "auto", "combat", "true", "baku", "koto", "oso"
     std::string combat_mode = "last"; // "last", "prelast", "name"
@@ -598,6 +599,10 @@ static Settings load_settings(koto_ctx* ctx, const koto_api* api) {
     if (api->db_get(ctx, "combat_mode", buf, sizeof(buf)) > 0) s.combat_mode = buf;
     if (api->db_get(ctx, "combat_target_name", buf, sizeof(buf)) > 0) s.combat_target_name = buf;
     if (api->db_get(ctx, "combat_direction", buf, sizeof(buf)) > 0) s.combat_direction = buf;
+    if (api->db_get(ctx, "color_source", buf, sizeof(buf)) > 0) {
+        std::string cs = to_lower(trim(buf));
+        if (cs == "main" || cs == "twins" || cs == "auto") s.color_source = cs;
+    }
 
     s.human_mode       = api->db_get_int(ctx, "human_mode", 0) != 0;
     s.human_instant    = (int)api->db_get_int(ctx, "human_instant", 0);
@@ -652,6 +657,7 @@ static void save_settings(koto_ctx* ctx, const koto_api* api, const Settings& s)
     api->db_set(ctx, "combat_mode", s.combat_mode.c_str());
     api->db_set(ctx, "combat_target_name", s.combat_target_name.c_str());
     api->db_set(ctx, "combat_direction", s.combat_direction.c_str());
+    api->db_set(ctx, "color_source", s.color_source.c_str());
 
     api->db_set_int(ctx, "human_mode", s.human_mode ? 1 : 0);
     api->db_set_int(ctx, "human_instant", s.human_instant);
@@ -1025,7 +1031,13 @@ static void render_msettings(koto_ctx* ctx, const koto_api* api, const Settings&
     api->c_text(ctx, ("Combat:    " + std::string(en ? (s.enabled_combat ? "✅ ON" : "❌ OFF") : (s.enabled_combat ? "✅ ВКЛ" : "❌ ВЫКЛ")) + "\n").c_str());
     api->c_text(ctx, ("TrueMafia: " + std::string(en ? (s.enabled_true ? "✅ ON" : "❌ OFF") : (s.enabled_true ? "✅ ВКЛ" : "❌ ВЫКЛ")) + "\n").c_str());
     api->c_text(ctx, ((en ? "Auto-roles:   " : "Авто-роли:    ") + std::string(en ? (s.auto_role ? "✅ ON" : "❌ OFF") : (s.auto_role ? "✅ ВКЛ" : "❌ ВЫКЛ")) + "\n").c_str());
-    api->c_text(ctx, ((en ? "Auto-unknown: " : "Неизвестные:  ") + std::string(en ? (s.auto_unknown ? "✅ ON" : "❌ OFF") : (s.auto_unknown ? "✅ ВКЛ" : "❌ ВЫКЛ")) + "\n\n").c_str());
+    auto color_src_label = [&](const std::string& cs) -> std::string {
+        if (cs == "main")  return en ? "Main" : "Основа";
+        if (cs == "twins") return en ? "Twins" : "Твинки";
+        return en ? "Auto" : "Авто";
+    };
+    api->c_text(ctx, ((en ? "Auto-unknown: " : "Неизвестные:  ") + std::string(en ? (s.auto_unknown ? "✅ ON" : "❌ OFF") : (s.auto_unknown ? "✅ ВКЛ" : "❌ ВЫКЛ")) +
+                      " (" + (en ? "color: " : "цвет: ") + color_src_label(s.color_source) + ")\n\n").c_str());
     api->c_text(ctx, ((en ? "Strategy:  " : "Стратегия: ") + strat + "\n").c_str());
     api->c_text(ctx, ((en ? "Delay:     " : "Задержка:  ") + std::to_string(s.vote_delay_ms) + (en ? " ms\n\n" : " мс\n\n")).c_str());
     api->c_text(ctx, ((en ? "🎭 Live players: " : "🎭 Живые игроки: ") + std::string(en ? (s.human_mode ? "✅ ON" : "❌ OFF") : (s.human_mode ? "✅ ВКЛ" : "❌ ВЫКЛ")) + "\n").c_str());
@@ -1086,6 +1098,10 @@ static void render_msettings(koto_ctx* ctx, const koto_api* api, const Settings&
                : (s.auto_unknown ? "❓ Неизвестные: ВКЛ" : "❓ Неизвестные: ВЫКЛ"),
             "mcfg:autounknown", 1,
             s.auto_unknown ? KOTO_BTN_SUCCESS : KOTO_BTN_DEFAULT);
+    add_btn(ctx, api,
+            (en ? "🎨 Color: " : "🎨 Цвет: ") + color_src_label(s.color_source),
+            "mcfg:colorsrc", 0,
+            KOTO_BTN_PRIMARY);
 
     add_btn(ctx, api, en ? "❄️ Freeze" : "❄️ Заморозка", "mcfg:freeze", 1, KOTO_BTN_PRIMARY);
     add_btn(ctx, api, en ? "❌ Close" : "❌ Закрыть", "mcfg:close", 0, KOTO_BTN_DANGER);
@@ -1915,8 +1931,11 @@ static void record_allies_from_text(const std::string& text, time_t now_ts) {
 }
 
 static std::string detect_my_team_color(const std::vector<AlivePlayerEntry>& alive,
-                                        const std::vector<AccountInfo>& accounts) {
+                                        const std::vector<AccountInfo>& accounts,
+                                        const std::string& color_source = "auto") {
     for (const auto& acc : accounts) {
+        if (color_source == "main" && !acc.is_main) continue;
+        if (color_source == "twins" && acc.is_main) continue;
         for (const auto& p : alive) {
             if (!p.color.empty() && is_same_player(acc.name, p.name)) {
                 return p.color;
@@ -2201,6 +2220,41 @@ static bool scan_and_forward_role_for_uid(koto_ctx* ctx, const koto_api* api,
     return any_found;
 }
 
+// ── .mcolorsrc [auto|main|twins] ─────────────────────────────────────────────
+static void cmd_mcolorsrc(koto_ctx* ctx, const koto_api* api) {
+    if (is_running_on_twin(ctx, api)) return;
+    if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = is_en_lang(ctx, api);
+    Settings s = load_settings(ctx, api);
+
+    const char* args_ptr = api->cmd_args(ctx);
+    std::string arg = args_ptr ? to_lower(trim(args_ptr)) : "";
+    if (arg == "main" || arg == "основа") {
+        s.color_source = "main";
+    } else if (arg == "twins" || arg == "twin" || arg == "твинки" || arg == "твинк") {
+        s.color_source = "twins";
+    } else if (arg == "auto" || arg == "авто") {
+        s.color_source = "auto";
+    } else if (arg.empty()) {
+        if (s.color_source == "auto") s.color_source = "main";
+        else if (s.color_source == "main") s.color_source = "twins";
+        else s.color_source = "auto";
+    } else {
+        api->c_reset(ctx);
+        api->c_text(ctx, en ? "❌ Usage: .mcolorsrc [auto|main|twins]" : "❌ Использование: .mcolorsrc [auto|main|twins]");
+        api->c_edit(ctx, 0);
+        return;
+    }
+    save_settings(ctx, api, s);
+
+    std::string lbl = (s.color_source == "main") ? (en ? "Main only" : "Только основа")
+                    : (s.color_source == "twins") ? (en ? "Twins only" : "Только твинки")
+                    : (en ? "Auto (Main + Twins)" : "Авто (Основа + Твинки)");
+    api->c_reset(ctx);
+    api->c_text(ctx, ((en ? "🎨 Team color detection source: " : "🎨 Поиск своего цвета по: ") + lbl).c_str());
+    api->c_edit(ctx, 0);
+}
+
 // ── .mautounknown [on|off] ───────────────────────────────────────────────────
 static void cmd_mautounknown(koto_ctx* ctx, const koto_api* api) {
     if (is_running_on_twin(ctx, api)) return;
@@ -2270,7 +2324,7 @@ static void cmd_munk(koto_ctx* ctx, const koto_api* api) {
                 if (m.text.find("Живые игроки") != std::string::npos) {
                     alive = parse_alive_players_block(m.text);
                     if (!alive.empty()) {
-                        my_color = detect_my_team_color(alive, accounts);
+                        my_color = detect_my_team_color(alive, accounts, s.color_source);
                         std::lock_guard<std::mutex> lk(g_cache_mu);
                         g_unk.alive_players = alive;
                         g_unk.my_color = my_color;
@@ -2291,9 +2345,9 @@ static void cmd_munk(koto_ctx* ctx, const koto_api* api) {
         return;
     }
 
-    if (my_color.empty()) {
-        my_color = detect_my_team_color(alive, accounts);
-    }
+    // Пересчитываем цвет с учётом актуальной настройки color_source (auto/main/twins)
+    std::string detected = detect_my_team_color(alive, accounts, s.color_source);
+    if (!detected.empty()) my_color = detected;
     build_unknown_report(ctx, api, en, alive, my_color, allies, accounts);
     api->c_edit(ctx, 0);
 }
@@ -3534,7 +3588,7 @@ static int on_watch(koto_ctx* ctx, const koto_api* api) {
             if (should_handle) {
                 auto alive = parse_alive_players_block(text);
                 auto accounts = get_active_accounts(ctx, api, s);
-                std::string my_color = detect_my_team_color(alive, accounts);
+                std::string my_color = detect_my_team_color(alive, accounts, s.color_source);
                 {
                     std::lock_guard<std::mutex> lk(g_cache_mu);
                     g_unk.alive_players = alive;
@@ -3795,6 +3849,7 @@ static const koto_command MAFIA_COMMANDS[] = {
     {"mrole",       cmd_mrole,       KOTO_LEVEL_TRUSTED, "[ru] Скан ролей из ЛС в лог-чат [en] Scan roles from bot PM to log chat", "[combat|true|baku|koto|oso]"},
     {"mautorole",   cmd_mautorole,   KOTO_LEVEL_TRUSTED, "[ru] Вкл/выкл авто-слив ролей из ЛС в лог-чат [en] Toggle instant auto-forwarding of roles to log chat", "[on|off]"},
     {"mautounknown",cmd_mautounknown,KOTO_LEVEL_TRUSTED, "[ru] Вкл/выкл автосписок неизвестных противников [en] Toggle auto-list of unknown enemies", "[on|off]"},
+    {"mcolorsrc",   cmd_mcolorsrc,   KOTO_LEVEL_TRUSTED, "[ru] Источник цвета команды (auto/main/twins) [en] Team color detection source (auto/main/twins)", "[auto|main|twins]"},
     {"munk",        cmd_munk,        KOTO_LEVEL_TRUSTED, "[ru] Список неизвестных противников в текущей игре [en] List unknown enemies in the current game", NULL},
     {"munknown",    cmd_munk,        KOTO_LEVEL_TRUSTED, "[ru] Список неизвестных противников (алиас .munk) [en] List unknown enemies (alias for .munk)", NULL},
     {"mlike",     cmd_mlike,     KOTO_LEVEL_TRUSTED, "[ru] Combat/Oso/True/Koto: подтвердить линч [en] Combat/Oso/True/Koto: confirm lynch", "[oso|true|koto]"},
@@ -3910,6 +3965,21 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
         save_settings(ctx, api, s);
         api->cb_answer(ctx, en ? (s.auto_unknown ? "Unknowns list: ON ✅" : "Unknowns list: OFF ❌")
                                : (s.auto_unknown ? "Неизвестные: ВКЛ ✅" : "Неизвестные: ВЫКЛ ❌"), 0);
+        render_msettings(ctx, api, s);
+        api->c_edit(ctx, 0);
+        return;
+    }
+
+    if (data == "mcfg:colorsrc") {
+        Settings s = load_settings(ctx, api);
+        if (s.color_source == "auto") s.color_source = "main";
+        else if (s.color_source == "main") s.color_source = "twins";
+        else s.color_source = "auto";
+        save_settings(ctx, api, s);
+        std::string lbl = (s.color_source == "main") ? (en ? "Color: Main" : "Цвет: Основа")
+                        : (s.color_source == "twins") ? (en ? "Color: Twins" : "Цвет: Твинки")
+                        : (en ? "Color: Auto" : "Цвет: Авто");
+        api->cb_answer(ctx, lbl.c_str(), 0);
         render_msettings(ctx, api, s);
         api->c_edit(ctx, 0);
         return;
