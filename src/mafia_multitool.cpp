@@ -25,7 +25,7 @@
 #include <mutex>
 
 static const char* MODULE_NAME = "mafia_multitool";
-static const char* MODULE_VERSION = "1.8.0";
+static const char* MODULE_VERSION = "1.8.1";
 
 static const char* COMBAT_BOT = "CombatMafiaSOBot";
 static const char* TRUE_BOT   = "TrueMafiaBlackBot";
@@ -532,6 +532,14 @@ static std::map<long long, long long> g_last_pm_vote_msg_by_uid;
 static std::set<std::pair<long long, int>> g_auto_role_forwarded;
 static std::map<std::string, time_t> g_allies_dedup_ts;
 
+struct HumanSlotPlan {
+    std::vector<int> delays_ms;
+    size_t next_slot = 0;
+    std::set<long long> done_uids;
+    time_t created_at = 0;
+};
+static std::map<std::pair<long long, long long>, HumanSlotPlan> g_human_plans;
+
 struct MroleRunState {
     std::set<long long> claimed_uids;
     std::set<long long> done_uids;
@@ -797,7 +805,88 @@ static std::string get_chat_title(koto_ctx* ctx, const koto_api* api, long long 
     return "ID " + std::to_string(cid);
 }
 
-// ── Human scatter ─────────────────────────────────────────────────────────────
+// ── Human scatter (per-twin real-time slot scheduler for sandbox IPC) ────────
+// В песочнице :modsandbox twin_send/twin_click_button уходят хосту при возврате из команды.
+// Поэтому при s.human_mode == true каждый аккаунт (основа + каждый активный твинк)
+// берёт свой слот из общего плана пачек, спит ровно свою дельту, пушит ТОЛЬКО СВОЁ
+// действие и сразу выходит → хост мгновенно выполняет клик/отправку по расписанию!
+static int human_take_slot_delay_ms(koto_ctx* ctx, const koto_api* api,
+                                    long long me_uid, size_t total_accounts,
+                                    const Settings& s) {
+    long long cur_chat = api->chat_id ? api->chat_id(ctx) : 0;
+    long long cmd_mid  = api->msg_id ? api->msg_id(ctx) : 0;
+    auto key = std::make_pair(cur_chat, cmd_mid);
+    time_t now = std::time(nullptr);
+
+    std::lock_guard<std::mutex> lk(g_cache_mu);
+    for (auto it = g_human_plans.begin(); it != g_human_plans.end(); ) {
+        if (now - it->second.created_at > 120) it = g_human_plans.erase(it);
+        else ++it;
+    }
+    auto& plan = g_human_plans[key];
+    if (plan.created_at == 0) {
+        plan.created_at = now;
+        size_t n = std::max<size_t>(1, total_accounts);
+        int instant = std::max(0, s.human_instant);
+        size_t imm = std::min<size_t>((size_t)instant, n);
+        for (size_t i = 0; i < imm; ++i) plan.delays_ms.push_back(0);
+
+        size_t rem = n - imm;
+        if (rem > 0) {
+            int bmin = std::max(1, s.human_batch_min);
+            int bmax = std::max(bmin, s.human_batch_max);
+            double window_ms = std::max(1000.0, (double)s.human_window_sec * 1000.0);
+            std::mt19937 rng((unsigned)std::chrono::system_clock::now().time_since_epoch().count());
+            std::uniform_int_distribution<int> bdist(bmin, bmax);
+            std::uniform_int_distribution<int> intra_dist(90, 260);
+
+            std::vector<size_t> batch_sizes;
+            size_t left = rem;
+            while (left > 0) {
+                size_t sz = std::min<size_t>((size_t)bdist(rng), left);
+                batch_sizes.push_back(sz);
+                left -= sz;
+            }
+            // Минимум 2 пачки, если аккаунтов >= 2, чтобы никогда не уходили одной кучей
+            if (batch_sizes.size() == 1 && rem >= 2) {
+                size_t half = rem / 2;
+                batch_sizes = { half, rem - half };
+            }
+            double step_ms = window_ms / (double)std::max<size_t>(1, batch_sizes.size());
+            std::uniform_real_distribution<double> jdist(0.55, 1.0);
+            for (size_t bi = 0; bi < batch_sizes.size(); ++bi) {
+                int first_delay = (bi == 0 && imm == 0) ? 0 : (int)(step_ms * jdist(rng));
+                for (size_t k = 0; k < batch_sizes[bi]; ++k) {
+                    plan.delays_ms.push_back(k == 0 ? first_delay : intra_dist(rng));
+                }
+            }
+        }
+    }
+    if (!plan.done_uids.insert(me_uid).second) return -1;
+    size_t idx = plan.next_slot++;
+    if (idx < plan.delays_ms.size()) return plan.delays_ms[idx];
+    return 150;
+}
+
+static bool human_prepare_self_account(koto_ctx* ctx, const koto_api* api,
+                                       const Settings& s,
+                                       const std::vector<AccountInfo>& all_active,
+                                       AccountInfo& out_self) {
+    long long me_uid = api->get_me ? api->get_me(ctx) : 0;
+    if (me_uid <= 0) return false;
+    bool found = false;
+    for (const auto& a : all_active) {
+        if (a.uid == me_uid) { out_self = a; found = true; break; }
+    }
+    if (!found) return false;
+    int delay_ms = human_take_slot_delay_ms(ctx, api, me_uid, all_active.size(), s);
+    if (delay_ms < 0) return false;
+    if (delay_ms > 0) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(delay_ms));
+    }
+    return true;
+}
+
 template<typename F>
 static void human_scatter(const std::vector<AccountInfo>& accounts, const Settings& s, F&& task_fn) {
     if (accounts.empty()) return;
@@ -1392,11 +1481,16 @@ static long long safe_resolve_bot(koto_ctx* ctx, const koto_api* api, const std:
 
 // ── .mreg <ссылка или параметр> ──────────────────────────────────────────────
 static void cmd_mreg(koto_ctx* ctx, const koto_api* api) {
-    if (is_running_on_twin(ctx, api)) return;
+    bool is_twin = is_running_on_twin(ctx, api);
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
     bool en = is_en_lang(ctx, api);
     Settings s = load_settings(ctx, api);
-    if (!check_tourney(ctx, api, s)) return;
+    if (is_twin && !s.human_mode) return;
+    if (!is_twin) {
+        if (!check_tourney(ctx, api, s)) return;
+    } else {
+        if (s.tourney_chat_id != 0 && api->chat_id(ctx) != s.tourney_chat_id) return;
+    }
 
     const char* args_ptr = api->cmd_args(ctx);
     std::string args = args_ptr ? trim(args_ptr) : "";
@@ -1484,6 +1578,22 @@ static void cmd_mreg(koto_ctx* ctx, const koto_api* api) {
         return;
     }
 
+    if (s.human_mode) {
+        AccountInfo self_acc;
+        if (human_prepare_self_account(ctx, api, s, accounts, self_acc)) {
+            std::string cmd = "/start " + start_param;
+            api->twin_send(ctx, self_acc.uid, bot_peer_id, cmd.c_str());
+        }
+        if (!is_twin) {
+            api->c_reset(ctx);
+            api->c_text(ctx, (en
+                ? ("🎭 Live mode: sending /start in batches (" + std::to_string(accounts.size()) + " acc., " + std::to_string(s.human_window_sec) + "s window) → @" + bot_username)
+                : ("🎭 Режим живых: /start уходит пачками (" + std::to_string(accounts.size()) + " акк., окно " + std::to_string(s.human_window_sec) + "с) → @" + bot_username)).c_str());
+            api->c_edit(ctx, 0);
+        }
+        return;
+    }
+
     int success_count = 0;
     human_scatter(accounts, s, [&](const AccountInfo& acc) {
         std::string cmd = "/start " + start_param;
@@ -1500,11 +1610,16 @@ static void cmd_mreg(koto_ctx* ctx, const koto_api* api) {
 
 // ── .mbvesh <ник или номер> ──────────────────────────────────────────────────
 static void cmd_mbvesh(koto_ctx* ctx, const koto_api* api) {
-    if (is_running_on_twin(ctx, api)) return;
+    bool is_twin = is_running_on_twin(ctx, api);
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
     bool en = is_en_lang(ctx, api);
     Settings s = load_settings(ctx, api);
-    if (!check_tourney(ctx, api, s)) return;
+    if (is_twin && !s.human_mode) return;
+    if (!is_twin) {
+        if (!check_tourney(ctx, api, s)) return;
+    } else {
+        if (s.tourney_chat_id != 0 && api->chat_id(ctx) != s.tourney_chat_id) return;
+    }
 
     const char* args_ptr = api->cmd_args(ctx);
     std::string target_raw = args_ptr ? trim(args_ptr) : "";
@@ -1540,21 +1655,32 @@ static void cmd_mbvesh(koto_ctx* ctx, const koto_api* api) {
     }
     std::string target_uid_str = (target_uid > 0) ? std::to_string(target_uid) : "";
 
-    api->c_reset(ctx);
-    api->c_text(ctx, (en
-        ? ("🗳 [MultiTool v" + std::string(MODULE_VERSION) + "] Baku: voting for " + target_raw + " (" + std::to_string(accounts.size()) + " acc.)...")
-        : ("🗳 [MultiTool v" + std::string(MODULE_VERSION) + "] Baku: голос за " + target_raw + " (" + std::to_string(accounts.size()) + " акк.)...")).c_str());
-    api->c_edit(ctx, 0);
+    if (!is_twin) {
+        api->c_reset(ctx);
+        api->c_text(ctx, (en
+            ? ("🗳 [MultiTool v" + std::string(MODULE_VERSION) + "] Baku: voting for " + target_raw + " (" + std::to_string(accounts.size()) + " acc.)...")
+            : ("🗳 [MultiTool v" + std::string(MODULE_VERSION) + "] Baku: голос за " + target_raw + " (" + std::to_string(accounts.size()) + " акк.)...")).c_str());
+        api->c_edit(ctx, 0);
+    }
 
     long long bot_id = safe_resolve_bot(ctx, api, BAKU_BOT);
     if (bot_id <= 0) {
-        api->c_reset(ctx);
-        api->c_fmt(ctx, en ? "❌ Error: " : "❌ Ошибка: ", KOTO_ENT_BOLD);
-        api->c_text(ctx, (en
-            ? ("Failed to resolve bot ID for @" + std::string(BAKU_BOT) + ".")
-            : ("Не удалось определить ID бота @" + std::string(BAKU_BOT) + ".")).c_str());
-        api->c_edit(ctx, 0);
+        if (!is_twin) {
+            api->c_reset(ctx);
+            api->c_fmt(ctx, en ? "❌ Error: " : "❌ Ошибка: ", KOTO_ENT_BOLD);
+            api->c_text(ctx, (en
+                ? ("Failed to resolve bot ID for @" + std::string(BAKU_BOT) + ".")
+                : ("Не удалось определить ID бота @" + std::string(BAKU_BOT) + ".")).c_str());
+            api->c_edit(ctx, 0);
+        }
         return;
+    }
+
+    std::vector<AccountInfo> run_accounts = accounts;
+    if (s.human_mode) {
+        AccountInfo self_acc;
+        if (!human_prepare_self_account(ctx, api, s, accounts, self_acc)) return;
+        run_accounts = { self_acc };
     }
 
     int voted_count = 0;
@@ -1575,7 +1701,7 @@ static void cmd_mbvesh(koto_ctx* ctx, const koto_api* api) {
     };
     std::string locked_uid = target_uid_str;
 
-    for (const auto& acc : accounts) {
+    for (const auto& acc : run_accounts) {
         char hbuf[65536];
         int hlen = api->twin_get_history_json(ctx, acc.uid, bot_id, 0, 30, 0, hbuf, sizeof(hbuf));
         if (hlen <= 0) continue;
@@ -1675,21 +1801,31 @@ static void cmd_mbvesh(koto_ctx* ctx, const koto_api* api) {
         }
     }
 
-    api->c_reset(ctx);
-    std::string res_msg = en
-        ? ("✅ [MultiTool v" + std::string(MODULE_VERSION) + "] Baku vote: voted from " + std::to_string(voted_count) + " acc.")
-        : ("✅ [MultiTool v" + std::string(MODULE_VERSION) + "] Baku vesh: проголосовало " + std::to_string(voted_count) + " акк.");
-    if (!matched_target_name.empty()) {
-        res_msg += (en ? "\n🎯 Target: " : "\n🎯 Цель: ") + matched_target_name;
+    if (!is_twin) {
+        api->c_reset(ctx);
+        std::string res_msg;
+        if (s.human_mode) {
+            res_msg = en
+                ? ("🎭 [MultiTool v" + std::string(MODULE_VERSION) + "] Baku vote (live mode): voting in batches (" + std::to_string(accounts.size()) + " acc., " + std::to_string(s.human_window_sec) + "s)")
+                : ("🎭 [MultiTool v" + std::string(MODULE_VERSION) + "] Baku vesh (режим живых): голосуем пачками (" + std::to_string(accounts.size()) + " акк., окно " + std::to_string(s.human_window_sec) + "с)");
+        } else {
+            res_msg = en
+                ? ("✅ [MultiTool v" + std::string(MODULE_VERSION) + "] Baku vote: voted from " + std::to_string(voted_count) + " acc.")
+                : ("✅ [MultiTool v" + std::string(MODULE_VERSION) + "] Baku vesh: проголосовало " + std::to_string(voted_count) + " акк.");
+        }
+        if (!matched_target_name.empty()) {
+            res_msg += (en ? "\n🎯 Target: " : "\n🎯 Цель: ") + matched_target_name;
+        }
+        api->c_text(ctx, res_msg.c_str());
+        api->c_edit(ctx, 0);
     }
-    api->c_text(ctx, res_msg.c_str());
-    api->c_edit(ctx, 0);
 }
 
 static bool match_confirm_button(const MsgButton& btn, const std::string& target_bot, bool is_like);
 
 // ── .mblike / .mbdis ─────────────────────────────────────────────────────────
 static void baku_confirm(koto_ctx* ctx, const koto_api* api, const Settings& s, const std::string& action) {
+    bool is_twin = is_running_on_twin(ctx, api);
     bool en = is_en_lang(ctx, api);
     long long arena_id = s.arena_id ? s.arena_id : api->chat_id(ctx);
     auto accounts = get_active_accounts(ctx, api, s);
@@ -1766,13 +1902,36 @@ static void baku_confirm(koto_ctx* ctx, const koto_api* api, const Settings& s, 
     }
 
     if (target_msg_id == 0 || target_btn_data.empty()) {
-        api->c_reset(ctx);
-        api->c_text(ctx, en ? "❌ Baku vote button not found in the arena." : "❌ Кнопка Baku-голосования не найдена в арене.");
-        api->c_edit(ctx, 0);
+        if (!is_twin) {
+            api->c_reset(ctx);
+            api->c_text(ctx, en ? "❌ Baku vote button not found in the arena." : "❌ Кнопка Baku-голосования не найдена в арене.");
+            api->c_edit(ctx, 0);
+        }
         return;
     }
 
-    api->twin_click_button(ctx, 0, arena_id, target_msg_id, target_btn_data.c_str());
+    if (s.human_mode) {
+        AccountInfo self_acc;
+        if (human_prepare_self_account(ctx, api, s, accounts, self_acc)) {
+            api->twin_click_button(ctx, self_acc.uid, arena_id, target_msg_id, target_btn_data.c_str());
+        }
+        if (!is_twin) {
+            api->c_reset(ctx);
+            api->c_text(ctx, (en
+                ? ("🎭 [MultiTool v" + std::string(MODULE_VERSION) + "] Baku " +
+                   (action == "like" ? std::string("lynch 👍") : std::string("spare 👎")) +
+                   " (live mode): clicking in batches (" + std::to_string(accounts.size()) + " acc., " + std::to_string(s.human_window_sec) + "s)")
+                : ("🎭 [MultiTool v" + std::string(MODULE_VERSION) + "] Baku " +
+                   (action == "like" ? std::string("линч 👍") : std::string("отмена 👎")) +
+                   " (режим живых): нажимаем пачками (" + std::to_string(accounts.size()) + " акк., окно " + std::to_string(s.human_window_sec) + "с)")).c_str());
+            api->c_edit(ctx, 0);
+        }
+        return;
+    }
+
+    for (const auto& acc : accounts) {
+        api->twin_click_button(ctx, acc.uid, arena_id, target_msg_id, target_btn_data.c_str());
+    }
     int count = (int)accounts.size();
 
     api->c_reset(ctx);
@@ -1787,18 +1946,28 @@ static void baku_confirm(koto_ctx* ctx, const koto_api* api, const Settings& s, 
 }
 
 static void cmd_mblike(koto_ctx* ctx, const koto_api* api) {
-    if (is_running_on_twin(ctx, api)) return;
+    bool is_twin = is_running_on_twin(ctx, api);
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
     Settings s = load_settings(ctx, api);
-    if (!check_tourney(ctx, api, s)) return;
+    if (is_twin && !s.human_mode) return;
+    if (!is_twin) {
+        if (!check_tourney(ctx, api, s)) return;
+    } else {
+        if (s.tourney_chat_id != 0 && api->chat_id(ctx) != s.tourney_chat_id) return;
+    }
     baku_confirm(ctx, api, s, "like");
 }
 
 static void cmd_mbdis(koto_ctx* ctx, const koto_api* api) {
-    if (is_running_on_twin(ctx, api)) return;
+    bool is_twin = is_running_on_twin(ctx, api);
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
     Settings s = load_settings(ctx, api);
-    if (!check_tourney(ctx, api, s)) return;
+    if (is_twin && !s.human_mode) return;
+    if (!is_twin) {
+        if (!check_tourney(ctx, api, s)) return;
+    } else {
+        if (s.tourney_chat_id != 0 && api->chat_id(ctx) != s.tourney_chat_id) return;
+    }
     baku_confirm(ctx, api, s, "dislike");
 }
 
@@ -3034,15 +3203,39 @@ static void combat_or_bot_confirm(koto_ctx* ctx, const koto_api* api, const Sett
     }
 
     if (target_msg_id == 0 || target_btn_data.empty()) {
-        api->c_reset(ctx);
-        api->c_text(ctx, en
-            ? "❌ Vote button not found in the arena.\n(Use this command in reply to the bot's message or retry.)"
-            : "❌ Кнопка голосования не найдена в арене.\n(Используйте команду в ответ на сообщение бота или повторите).");
-        api->c_edit(ctx, 0);
+        if (!is_running_on_twin(ctx, api)) {
+            api->c_reset(ctx);
+            api->c_text(ctx, en
+                ? "❌ Vote button not found in the arena.\n(Use this command in reply to the bot's message or retry.)"
+                : "❌ Кнопка голосования не найдена в арене.\n(Используйте команду в ответ на сообщение бота или повторите).");
+            api->c_edit(ctx, 0);
+        }
         return;
     }
 
-    api->twin_click_button(ctx, 0, arena, target_msg_id, target_btn_data.c_str());
+    bool is_twin = is_running_on_twin(ctx, api);
+    if (s.human_mode) {
+        AccountInfo self_acc;
+        if (human_prepare_self_account(ctx, api, s, accounts, self_acc)) {
+            api->twin_click_button(ctx, self_acc.uid, arena, target_msg_id, target_btn_data.c_str());
+        }
+        if (!is_twin) {
+            api->c_reset(ctx);
+            api->c_text(ctx, (en
+                ? ("🎭 [MultiTool v" + std::string(MODULE_VERSION) + "] " + bot_display_label(target_bot, true) +
+                   ": clicking " + (is_like ? std::string("👍") : std::string("👎")) +
+                   " in batches (" + std::to_string(accounts.size()) + " acc., " + std::to_string(s.human_window_sec) + "s)")
+                : ("🎭 [MultiTool v" + std::string(MODULE_VERSION) + "] " + bot_display_label(target_bot, false) +
+                   ": нажимаем " + (is_like ? std::string("👍") : std::string("👎")) +
+                   " пачками (" + std::to_string(accounts.size()) + " акк., окно " + std::to_string(s.human_window_sec) + "с)")).c_str());
+            api->c_edit(ctx, 0);
+        }
+        return;
+    }
+
+    for (const auto& acc : accounts) {
+        api->twin_click_button(ctx, acc.uid, arena, target_msg_id, target_btn_data.c_str());
+    }
     int count = (int)accounts.size();
 
     api->c_reset(ctx);
@@ -3078,20 +3271,30 @@ static std::string detect_target_bot(koto_ctx* ctx, const koto_api* api, const S
 }
 
 static void cmd_mlike(koto_ctx* ctx, const koto_api* api) {
-    if (is_running_on_twin(ctx, api)) return;
+    bool is_twin = is_running_on_twin(ctx, api);
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
     Settings s = load_settings(ctx, api);
-    if (!check_tourney(ctx, api, s)) return;
+    if (is_twin && !s.human_mode) return;
+    if (!is_twin) {
+        if (!check_tourney(ctx, api, s)) return;
+    } else {
+        if (s.tourney_chat_id != 0 && api->chat_id(ctx) != s.tourney_chat_id) return;
+    }
     const char* args_ptr = api->cmd_args(ctx);
     std::string arg = detect_target_bot(ctx, api, s, args_ptr ? to_lower(trim(args_ptr)) : "");
     combat_or_bot_confirm(ctx, api, s, true, arg);
 }
 
 static void cmd_mdis(koto_ctx* ctx, const koto_api* api) {
-    if (is_running_on_twin(ctx, api)) return;
+    bool is_twin = is_running_on_twin(ctx, api);
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
     Settings s = load_settings(ctx, api);
-    if (!check_tourney(ctx, api, s)) return;
+    if (is_twin && !s.human_mode) return;
+    if (!is_twin) {
+        if (!check_tourney(ctx, api, s)) return;
+    } else {
+        if (s.tourney_chat_id != 0 && api->chat_id(ctx) != s.tourney_chat_id) return;
+    }
     const char* args_ptr = api->cmd_args(ctx);
     std::string arg = detect_target_bot(ctx, api, s, args_ptr ? to_lower(trim(args_ptr)) : "");
     combat_or_bot_confirm(ctx, api, s, false, arg);
@@ -3272,11 +3475,16 @@ static void cmd_mkvesh(koto_ctx* ctx, const koto_api* api) {
 
 // ── .movesh <ник/номер/UID/callback> ─────────────────────────────────────────
 static void cmd_movesh(koto_ctx* ctx, const koto_api* api) {
-    if (is_running_on_twin(ctx, api)) return;
+    bool is_twin = is_running_on_twin(ctx, api);
     if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
     bool en = is_en_lang(ctx, api);
     Settings s = load_settings(ctx, api);
-    if (!check_tourney(ctx, api, s)) return;
+    if (is_twin && !s.human_mode) return;
+    if (!is_twin) {
+        if (!check_tourney(ctx, api, s)) return;
+    } else {
+        if (s.tourney_chat_id != 0 && api->chat_id(ctx) != s.tourney_chat_id) return;
+    }
 
     const char* args_ptr = api->cmd_args(ctx);
     std::string target_raw = args_ptr ? trim(args_ptr) : "";
@@ -3360,19 +3568,28 @@ static void cmd_movesh(koto_ctx* ctx, const koto_api* api) {
     std::string target_norm = normalize_nick(target_raw);
     std::string target_raw_lower = to_lower(target_raw);
 
-    api->c_reset(ctx);
-    api->c_text(ctx, (en
-        ? ("🗳 Mafioso: voting for " + target_raw + " (" + std::to_string(accounts.size()) + " acc.)...")
-        : ("🗳 Mafioso: голос за " + target_raw + " (" + std::to_string(accounts.size()) + " акк.)...")).c_str());
-    api->c_edit(ctx, 0);
+    if (!is_twin) {
+        api->c_reset(ctx);
+        api->c_text(ctx, (en
+            ? ("🗳 Mafioso: voting for " + target_raw + " (" + std::to_string(accounts.size()) + " acc.)...")
+            : ("🗳 Mafioso: голос за " + target_raw + " (" + std::to_string(accounts.size()) + " акк.)...")).c_str());
+        api->c_edit(ctx, 0);
+    }
 
     long long bot_id = safe_resolve_bot(ctx, api, OSO_BOT);
     if (bot_id <= 0) bot_id = 5424831786LL; // Официальный ID бота Mafioso
 
+    std::vector<AccountInfo> run_accounts = accounts;
+    if (s.human_mode) {
+        AccountInfo self_acc;
+        if (!human_prepare_self_account(ctx, api, s, accounts, self_acc)) return;
+        run_accounts = { self_acc };
+    }
+
     int count = 0;
     std::string matched_target_name;
 
-    human_scatter(accounts, s, [&](const AccountInfo& acc) {
+    for (const auto& acc : run_accounts) {
         char hbuf[65536];
         int hlen = api->twin_get_history_json(ctx, acc.uid, bot_id, 0, 30, 0, hbuf, sizeof(hbuf));
         if (hlen <= 0) return;
@@ -3480,17 +3697,26 @@ static void cmd_movesh(koto_ctx* ctx, const koto_api* api) {
                 matched_target_name = cur_btn_name;
             }
         }
-    });
-
-    api->c_reset(ctx);
-    std::string res_msg = en
-        ? ("✅ [MultiTool v" + std::string(MODULE_VERSION) + "] Mafioso vote: voted from " + std::to_string(count) + " acc.")
-        : ("✅ [MultiTool v" + std::string(MODULE_VERSION) + "] Mafioso vesh: проголосовало " + std::to_string(count) + " акк.");
-    if (!matched_target_name.empty()) {
-        res_msg += (en ? "\n🎯 Target: " : "\n🎯 Цель: ") + matched_target_name;
     }
-    api->c_text(ctx, res_msg.c_str());
-    api->c_edit(ctx, 0);
+
+    if (!is_twin) {
+        api->c_reset(ctx);
+        std::string res_msg;
+        if (s.human_mode) {
+            res_msg = en
+                ? ("🎭 [MultiTool v" + std::string(MODULE_VERSION) + "] Mafioso vote (live mode): voting in batches (" + std::to_string(accounts.size()) + " acc., " + std::to_string(s.human_window_sec) + "s)")
+                : ("🎭 [MultiTool v" + std::string(MODULE_VERSION) + "] Mafioso vesh (режим живых): голосуем пачками (" + std::to_string(accounts.size()) + " акк., окно " + std::to_string(s.human_window_sec) + "с)");
+        } else {
+            res_msg = en
+                ? ("✅ [MultiTool v" + std::string(MODULE_VERSION) + "] Mafioso vote: voted from " + std::to_string(count) + " acc.")
+                : ("✅ [MultiTool v" + std::string(MODULE_VERSION) + "] Mafioso vesh: проголосовало " + std::to_string(count) + " акк.");
+        }
+        if (!matched_target_name.empty()) {
+            res_msg += (en ? "\n🎯 Target: " : "\n🎯 Цель: ") + matched_target_name;
+        }
+        api->c_text(ctx, res_msg.c_str());
+        api->c_edit(ctx, 0);
+    }
 }
 
 // Сбор сообщений вниз от reply_id до текущего момента
