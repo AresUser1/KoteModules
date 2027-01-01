@@ -25,7 +25,7 @@
 #include <mutex>
 
 static const char* MODULE_NAME = "mafia_multitool";
-static const char* MODULE_VERSION = "1.7.1";
+static const char* MODULE_VERSION = "1.8.0";
 
 static const char* COMBAT_BOT = "CombatMafiaSOBot";
 static const char* TRUE_BOT   = "TrueMafiaBlackBot";
@@ -491,6 +491,8 @@ struct Settings {
     bool enabled_true = false;
     bool auto_role = false;
     bool auto_unknown = false;
+    bool auto_pin_unknown = false;
+    bool dedup_allies = true;
     std::string color_source = "auto"; // "auto", "main", "twins"
     int unknown_delay_sec = 10;        // 1..60 сек ожидания пересланных ролей/союзов
     int vote_delay_ms = 0;
@@ -528,6 +530,7 @@ static long long g_last_vote_chat = 0;
 static long long g_last_vote_msg_id = 0;
 static std::map<long long, long long> g_last_pm_vote_msg_by_uid;
 static std::set<std::pair<long long, int>> g_auto_role_forwarded;
+static std::map<std::string, time_t> g_allies_dedup_ts;
 
 struct MroleRunState {
     std::set<long long> claimed_uids;
@@ -591,6 +594,8 @@ static Settings load_settings(koto_ctx* ctx, const koto_api* api) {
     s.enabled_true    = api->db_get_int(ctx, "enabled_true", 0) != 0;
     s.auto_role         = api->db_get_int(ctx, "auto_role", 0) != 0;
     s.auto_unknown      = api->db_get_int(ctx, "auto_unknown", 0) != 0;
+    s.auto_pin_unknown  = api->db_get_int(ctx, "auto_pin_unknown", 0) != 0;
+    s.dedup_allies      = api->db_get_int(ctx, "dedup_allies", 1) != 0;
     s.unknown_delay_sec = (int)api->db_get_int(ctx, "unknown_delay_sec", 10);
     if (s.unknown_delay_sec < 1) s.unknown_delay_sec = 1;
     if (s.unknown_delay_sec > 60) s.unknown_delay_sec = 60;
@@ -656,6 +661,8 @@ static void save_settings(koto_ctx* ctx, const koto_api* api, const Settings& s)
     api->db_set_int(ctx, "enabled_true", s.enabled_true ? 1 : 0);
     api->db_set_int(ctx, "auto_role", s.auto_role ? 1 : 0);
     api->db_set_int(ctx, "auto_unknown", s.auto_unknown ? 1 : 0);
+    api->db_set_int(ctx, "auto_pin_unknown", s.auto_pin_unknown ? 1 : 0);
+    api->db_set_int(ctx, "dedup_allies", s.dedup_allies ? 1 : 0);
     api->db_set_int(ctx, "unknown_delay_sec", s.unknown_delay_sec);
     api->db_set_int(ctx, "vote_delay_ms", s.vote_delay_ms);
 
@@ -1044,7 +1051,9 @@ static void render_msettings(koto_ctx* ctx, const koto_api* api, const Settings&
     };
     api->c_text(ctx, ((en ? "Auto-unknown: " : "Неизвестные:  ") + std::string(en ? (s.auto_unknown ? "✅ ON" : "❌ OFF") : (s.auto_unknown ? "✅ ВКЛ" : "❌ ВЫКЛ")) +
                       " (" + (en ? "color: " : "цвет: ") + color_src_label(s.color_source) +
-                      ", " + std::to_string(s.unknown_delay_sec) + (en ? "s)\n\n" : "с)\n\n")).c_str());
+                      ", " + std::to_string(s.unknown_delay_sec) + (en ? "s, pin: " : "с, закреп: ") +
+                      std::string(s.auto_pin_unknown ? "✅" : "❌") + ")\n").c_str());
+    api->c_text(ctx, ((en ? "Allies dedup: " : "Антидубль:    ") + std::string(en ? (s.dedup_allies ? "✅ ON" : "❌ OFF") : (s.dedup_allies ? "✅ ВКЛ" : "❌ ВЫКЛ")) + "\n\n").c_str());
     api->c_text(ctx, ((en ? "Strategy:  " : "Стратегия: ") + strat + "\n").c_str());
     api->c_text(ctx, ((en ? "Delay:     " : "Задержка:  ") + std::to_string(s.vote_delay_ms) + (en ? " ms\n\n" : " мс\n\n")).c_str());
     api->c_text(ctx, ((en ? "🎭 Live players: " : "🎭 Живые игроки: ") + std::string(en ? (s.human_mode ? "✅ ON" : "❌ OFF") : (s.human_mode ? "✅ ВКЛ" : "❌ ВЫКЛ")) + "\n").c_str());
@@ -1113,6 +1122,16 @@ static void render_msettings(koto_ctx* ctx, const koto_api* api, const Settings&
             (en ? "⏱ Wait: " : "⏱ Таймер: ") + std::to_string(s.unknown_delay_sec) + (en ? "s" : "с"),
             "mcfg:unkdelay", 0,
             KOTO_BTN_DEFAULT);
+    add_btn(ctx, api,
+            en ? (s.auto_pin_unknown ? "📌 Pin: ON" : "📌 Pin: OFF")
+               : (s.auto_pin_unknown ? "📌 Закреп: ВКЛ" : "📌 Закреп: ВЫКЛ"),
+            "mcfg:autopin", 1,
+            s.auto_pin_unknown ? KOTO_BTN_SUCCESS : KOTO_BTN_DEFAULT);
+    add_btn(ctx, api,
+            en ? (s.dedup_allies ? "🛡 Dedup: ON" : "🛡 Dedup: OFF")
+               : (s.dedup_allies ? "🛡 Антидубль: ВКЛ" : "🛡 Антидубль: ВЫКЛ"),
+            "mcfg:dedup", 0,
+            s.dedup_allies ? KOTO_BTN_SUCCESS : KOTO_BTN_DEFAULT);
 
     add_btn(ctx, api, en ? "❄️ Freeze" : "❄️ Заморозка", "mcfg:freeze", 1, KOTO_BTN_PRIMARY);
     add_btn(ctx, api, en ? "❌ Close" : "❌ Закрыть", "mcfg:close", 0, KOTO_BTN_DANGER);
@@ -1797,7 +1816,9 @@ static bool is_allies_text(const std::string& text) {
         text.find("Запомни своих") != std::string::npos ||
         text.find("запомни своих") != std::string::npos ||
         text.find("Команда Мафия") != std::string::npos ||
-        text.find("Команда Полиция") != std::string::npos) {
+        text.find("Команда Полиция") != std::string::npos ||
+        text.find("Мафия проводит голосование") != std::string::npos ||
+        text.find("проводит голосование за") != std::string::npos) {
         return true;
     }
     if (text.find("Команда ") != std::string::npos &&
@@ -1805,6 +1826,52 @@ static bool is_allies_text(const std::string& text) {
         return true;
     }
     return false;
+}
+
+static std::string allies_content_key(const std::string& text) {
+    std::vector<std::string> items;
+    std::stringstream ss(text);
+    std::string line;
+    while (std::getline(ss, line)) {
+        line = trim(line);
+        if (line.empty()) continue;
+        if (line.find("проводит голосование") != std::string::npos) continue;
+        size_t sep = line.rfind(" — ");
+        if (sep == std::string::npos) sep = line.rfind(" - ");
+        if (sep == std::string::npos || sep == 0) continue;
+        std::string norm = normalize_nick(line);
+        if (!norm.empty()) items.push_back(norm);
+    }
+    if (items.empty()) return normalize_nick(text);
+    std::sort(items.begin(), items.end());
+    std::string key;
+    for (const auto& s : items) { key += s; key += '|'; }
+    return key;
+}
+
+static bool claim_allies_forward_slot(const std::string& text, bool dedup_enabled) {
+    if (!dedup_enabled) return true;
+    std::string key = allies_content_key(text);
+    if (key.empty()) return true;
+    time_t now = std::time(nullptr);
+    std::lock_guard<std::mutex> lk(g_cache_mu);
+    for (auto it = g_allies_dedup_ts.begin(); it != g_allies_dedup_ts.end(); ) {
+        if (now - it->second > 900) it = g_allies_dedup_ts.erase(it);
+        else ++it;
+    }
+    auto it = g_allies_dedup_ts.find(key);
+    if (it != g_allies_dedup_ts.end() && (now - it->second) < 600) {
+        return false; // Такой же состав союза уже переслан в этой игре
+    }
+    g_allies_dedup_ts[key] = now;
+    return true;
+}
+
+static void mark_allies_already_in_log(const std::string& text) {
+    std::string key = allies_content_key(text);
+    if (key.empty()) return;
+    std::lock_guard<std::mutex> lk(g_cache_mu);
+    g_allies_dedup_ts[key] = std::time(nullptr);
 }
 
 static std::string strip_leading_team_color(const std::string& s, std::string& out_color) {
@@ -1827,7 +1894,16 @@ static std::vector<AlivePlayerEntry> parse_alive_players_block(const std::string
     std::vector<AlivePlayerEntry> res;
     size_t start = text.find("Живые игроки");
     if (start == std::string::npos) return res;
-    size_t end = text.find("Из них", start);
+    size_t end = std::string::npos;
+    static const char* STOP_MARKERS[] = {
+        "Из них", "За мафию", "За мирных", "Одиночки", "Всего:"
+    };
+    for (const char* mk : STOP_MARKERS) {
+        size_t p = text.find(mk, start);
+        if (p != std::string::npos && (end == std::string::npos || p < end)) {
+            end = p;
+        }
+    }
     std::string section = (end != std::string::npos && end > start)
                           ? text.substr(start, end - start)
                           : text.substr(start);
@@ -1898,7 +1974,8 @@ static void record_allies_from_text(const std::string& text, time_t now_ts) {
             line.find("союзник") != std::string::npos ||
             line.find("Союзник") != std::string::npos ||
             line.find("Запомни своих") != std::string::npos ||
-            line.find("напарник") != std::string::npos) {
+            line.find("напарник") != std::string::npos ||
+            line.find("проводит голосование") != std::string::npos) {
             continue;
         }
         // Ищем разделитель " — " (em-dash) или " - " с конца строки
@@ -2217,9 +2294,10 @@ static bool role_might_have_allies(const std::string& text) {
 static bool scan_and_forward_role_for_uid(koto_ctx* ctx, const koto_api* api,
                                           long long uid, long long bot_id,
                                           const std::string& bot_key,
-                                          long long dest_chat, time_t now_ts) {
+                                          long long dest_chat, time_t now_ts,
+                                          bool dedup_allies = true) {
     auto fetch_once = [&](int& role_mid, int& role_date, std::string& role_text,
-                          int& allies_mid, bool& has_fresh_start) -> bool {
+                          int& allies_mid, std::string& allies_text, bool& has_fresh_start) -> bool {
         char hbuf[65536];
         int hlen = api->twin_get_history_json(ctx, uid, bot_id, 0, 15, 0, hbuf, sizeof(hbuf));
         if (hlen <= 0) return false;
@@ -2229,6 +2307,7 @@ static bool scan_and_forward_role_for_uid(koto_ctx* ctx, const koto_api* api,
         role_date = 0;
         role_text.clear();
         allies_mid = 0;
+        allies_text.clear();
         has_fresh_start = false;
 
         for (const auto& m : msgs) {
@@ -2252,6 +2331,7 @@ static bool scan_and_forward_role_for_uid(koto_ctx* ctx, const koto_api* api,
             }
             if (allies_mid == 0 && is_allies_text(m.text)) {
                 allies_mid = m.id;
+                allies_text = m.text;
                 record_allies_from_text(m.text, now_ts);
             }
             if (role_mid != 0 && allies_mid != 0) break;
@@ -2278,17 +2358,19 @@ static bool scan_and_forward_role_for_uid(koto_ctx* ctx, const koto_api* api,
     };
 
     int role_mid = 0, role_date = 0, allies_mid = 0;
-    std::string role_text;
+    std::string role_text, allies_text;
     bool has_fresh_start = false;
 
-    if (!fetch_once(role_mid, role_date, role_text, allies_mid, has_fresh_start)) {
+    if (!fetch_once(role_mid, role_date, role_text, allies_mid, allies_text, has_fresh_start)) {
         return false;
     }
 
     bool any_found = false;
     std::vector<int> initial_ids;
     if (role_mid != 0) initial_ids.push_back(role_mid);
-    if (allies_mid != 0) initial_ids.push_back(allies_mid);
+    if (allies_mid != 0 && claim_allies_forward_slot(allies_text, dedup_allies)) {
+        initial_ids.push_back(allies_mid);
+    }
     if (!initial_ids.empty()) {
         forward_unique(initial_ids);
         any_found = true;
@@ -2311,9 +2393,9 @@ static bool scan_and_forward_role_for_uid(koto_ctx* ctx, const koto_api* api,
         for (int attempt = 0; attempt < max_polls; ++attempt) {
             std::this_thread::sleep_for(std::chrono::milliseconds(900));
             int r2 = 0, rd2 = 0, a2 = 0;
-            std::string rt2;
+            std::string rt2, at2;
             bool fs2 = false;
-            if (!fetch_once(r2, rd2, rt2, a2, fs2)) break;
+            if (!fetch_once(r2, rd2, rt2, a2, at2, fs2)) break;
 
             std::vector<int> delta;
             if (r2 != 0 && role_mid == 0) {
@@ -2324,7 +2406,10 @@ static bool scan_and_forward_role_for_uid(koto_ctx* ctx, const koto_api* api,
             }
             if (a2 != 0 && allies_mid == 0) {
                 allies_mid = a2;
-                delta.push_back(a2);
+                allies_text = at2;
+                if (claim_allies_forward_slot(at2, dedup_allies)) {
+                    delta.push_back(a2);
+                }
             }
             if (!delta.empty()) {
                 forward_unique(delta);
@@ -2335,6 +2420,59 @@ static bool scan_and_forward_role_for_uid(koto_ctx* ctx, const koto_api* api,
     }
 
     return any_found;
+}
+
+// ── .mautopin [on|off] ───────────────────────────────────────────────────────
+static void cmd_mautopin(koto_ctx* ctx, const koto_api* api) {
+    if (is_running_on_twin(ctx, api)) return;
+    if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = is_en_lang(ctx, api);
+    Settings s = load_settings(ctx, api);
+
+    const char* args_ptr = api->cmd_args(ctx);
+    std::string arg = args_ptr ? to_lower(trim(args_ptr)) : "";
+    if (arg == "on" || arg == "1" || arg == "вкл") s.auto_pin_unknown = true;
+    else if (arg == "off" || arg == "0" || arg == "выкл") s.auto_pin_unknown = false;
+    else if (arg.empty()) s.auto_pin_unknown = !s.auto_pin_unknown;
+    else {
+        api->c_reset(ctx);
+        api->c_text(ctx, en ? "❌ Usage: .mautopin [on|off]" : "❌ Использование: .mautopin [on|off]");
+        api->c_edit(ctx, 0);
+        return;
+    }
+    save_settings(ctx, api, s);
+    api->c_reset(ctx);
+    api->c_text(ctx, s.auto_pin_unknown
+        ? (en ? "📌 Auto-pin for unknown enemies list ENABLED." : "📌 Автозакреп списка неизвестных в лог-чате ВКЛЮЧЁН.")
+        : (en ? "❌ Auto-pin for unknown enemies list DISABLED." : "❌ Автозакреп списка неизвестных ВЫКЛЮЧЕН."));
+    api->c_edit(ctx, 0);
+}
+
+// ── .mallydedup [on|off] ─────────────────────────────────────────────────────
+static void cmd_mallydedup(koto_ctx* ctx, const koto_api* api) {
+    if (is_running_on_twin(ctx, api)) return;
+    if (!api->check_permission(ctx, KOTO_LEVEL_TRUSTED)) return;
+    bool en = is_en_lang(ctx, api);
+    Settings s = load_settings(ctx, api);
+
+    const char* args_ptr = api->cmd_args(ctx);
+    std::string arg = args_ptr ? to_lower(trim(args_ptr)) : "";
+    if (arg == "on" || arg == "1" || arg == "вкл") s.dedup_allies = true;
+    else if (arg == "off" || arg == "0" || arg == "выкл") s.dedup_allies = false;
+    else if (arg.empty()) s.dedup_allies = !s.dedup_allies;
+    else {
+        api->c_reset(ctx);
+        api->c_text(ctx, en ? "❌ Usage: .mallydedup [on|off]" : "❌ Использование: .mallydedup [on|off]");
+        api->c_edit(ctx, 0);
+        return;
+    }
+    save_settings(ctx, api, s);
+    api->c_reset(ctx);
+    api->c_text(ctx, s.dedup_allies
+        ? (en ? "🛡 Allies duplicate blocker ENABLED (identical allies lists won't spam the log chat)."
+              : "🛡 Антидубль союзов ВКЛЮЧЁН (одинаковый список союза перешлёт только 1 аккаунт).")
+        : (en ? "❌ Allies duplicate blocker DISABLED." : "❌ Антидубль союзов ВЫКЛЮЧЕН."));
+    api->c_edit(ctx, 0);
 }
 
 // ── .munkdelay <sec> ─────────────────────────────────────────────────────────
@@ -2655,7 +2793,7 @@ static void cmd_mrole(koto_ctx* ctx, const koto_api* api) {
         long long bot_id = safe_resolve_bot(ctx, api, target_bot_username);
         bool ok = false;
         if (bot_id > 0) {
-            ok = scan_and_forward_role_for_uid(ctx, api, me_uid, bot_id, target_bot_key, dest_chat, now_ts);
+            ok = scan_and_forward_role_for_uid(ctx, api, me_uid, bot_id, target_bot_key, dest_chat, now_ts, s.dedup_allies);
         }
 
         {
@@ -2707,7 +2845,7 @@ static void cmd_mrole(koto_ctx* ctx, const koto_api* api) {
     }
 
     if (main_active && me_uid > 0) {
-        bool ok = scan_and_forward_role_for_uid(ctx, api, me_uid, bot_id, target_bot_key, dest_chat, now_ts);
+        bool ok = scan_and_forward_role_for_uid(ctx, api, me_uid, bot_id, target_bot_key, dest_chat, now_ts, s.dedup_allies);
         std::lock_guard<std::mutex> lk(g_cache_mu);
         auto it = g_mrole_runs.find(run_key);
         if (it != g_mrole_runs.end()) {
@@ -2756,7 +2894,7 @@ static void cmd_mrole(koto_ctx* ctx, const koto_api* api) {
             }
         }
         if (need_fallback) {
-            bool ok = scan_and_forward_role_for_uid(ctx, api, acc.uid, bot_id, target_bot_key, dest_chat, now_ts);
+            bool ok = scan_and_forward_role_for_uid(ctx, api, acc.uid, bot_id, target_bot_key, dest_chat, now_ts, s.dedup_allies);
             std::lock_guard<std::mutex> lk(g_cache_mu);
             auto it = g_mrole_runs.find(run_key);
             if (it != g_mrole_runs.end()) {
@@ -3693,18 +3831,37 @@ static int on_watch(koto_ctx* ctx, const koto_api* api) {
                         should_fwd = g_auto_role_forwarded.insert({me_uid, mid_i}).second;
                     }
                     if (should_fwd) {
-                        api->twin_forward_messages(ctx, me_uid, cur_chat, &mid_i, 1, s.tourney_chat_id);
+                        bool allow_fwd = true;
+                        if (is_ally) {
+                            allow_fwd = claim_allies_forward_slot(text, s.dedup_allies);
+                        }
+                        if (allow_fwd) {
+                            api->twin_forward_messages(ctx, me_uid, cur_chat, &mid_i, 1, s.tourney_chat_id);
+                        }
                     }
                 }
             }
         }
     }
 
-    // 0a2. Сбор пересланных ролей и союзов прямо в турнирном лог-чате (включая игроков вне юзербота!)
+    // 0a2. Сбор пересланных ролей и союзов прямо в турнирном лог-чате (включая игроков вне юзербота!) + автозакреп неизвестных
     if (s.tourney_chat_id != 0 && cur_chat == s.tourney_chat_id && !text.empty()) {
         time_t now_tc = std::time(nullptr);
+        bool is_out = (api->is_outgoing && api->is_outgoing(ctx));
+        if (s.auto_pin_unknown && is_out && api->host_action_json &&
+            (text.rfind("❓ Неизвестные", 0) == 0 || text.rfind("❓ Unknown enemies", 0) == 0)) {
+            long long pmid = api->msg_id ? api->msg_id(ctx) : 0;
+            if (pmid > 0) {
+                char pin_req[256];
+                std::snprintf(pin_req, sizeof(pin_req),
+                              "{\"chat_id\":%lld,\"msg_id\":%lld,\"unpin\":false,\"silent\":true}",
+                              s.tourney_chat_id, pmid);
+                api->host_action_json(ctx, "telegram.messages.pin.v1", pin_req);
+            }
+        }
         if (is_allies_text(text)) {
             record_allies_from_text(text, now_tc);
+            mark_allies_already_in_log(text);
         } else if (is_any_role_text(text)) {
             std::string sender_name;
             if (api->is_outgoing && api->is_outgoing(ctx)) {
@@ -3730,7 +3887,10 @@ static int on_watch(koto_ctx* ctx, const koto_api* api) {
     // 0b. Трекер игры на арене: "Игра начинается!" -> один раз парсим первый "Живые игроки" -> неблокирующий таймер автосписка неизвестных
     if (in_arena && !text.empty()) {
         time_t now_ts = std::time(nullptr);
-        if (text.find("Игра начинается") != std::string::npos || text.find("Игра началась") != std::string::npos) {
+        if (text.find("Игра начинается") != std::string::npos ||
+            text.find("Игра началась") != std::string::npos ||
+            text.find("начинает свою игру") != std::string::npos ||
+            text.find("Город ветров") != std::string::npos) {
             std::lock_guard<std::mutex> lk(g_cache_mu);
             if (now_ts - g_unk.game_started_at > 5) {
                 g_unk.waiting_first_alive = true;
@@ -3742,6 +3902,7 @@ static int on_watch(koto_ctx* ctx, const koto_api* api) {
                 g_unk.alive_msg_id = 0;
                 g_unk.my_color.clear();
                 g_unk.alive_players.clear();
+                g_allies_dedup_ts.clear();
                 // Оставляем только сверхсвежие союзы (<=20 сек), пришедшие одновременно со стартом игры
                 g_unk.known_allies.erase(
                     std::remove_if(g_unk.known_allies.begin(), g_unk.known_allies.end(),
@@ -4035,6 +4196,8 @@ static const koto_command MAFIA_COMMANDS[] = {
     {"mautounknown",cmd_mautounknown,KOTO_LEVEL_TRUSTED, "[ru] Вкл/выкл автосписок неизвестных противников [en] Toggle auto-list of unknown enemies", "[on|off]"},
     {"mcolorsrc",   cmd_mcolorsrc,   KOTO_LEVEL_TRUSTED, "[ru] Источник цвета команды (auto/main/twins) [en] Team color detection source (auto/main/twins)", "[auto|main|twins]"},
     {"munkdelay",   cmd_munkdelay,   KOTO_LEVEL_TRUSTED, "[ru] Таймер сбора ролей для неизвестных (1-60 сек) [en] Unknowns collection timer (1-60 sec)", "[sec]"},
+    {"mautopin",    cmd_mautopin,    KOTO_LEVEL_TRUSTED, "[ru] Вкл/выкл автозакреп списка неизвестных в лог-чате [en] Toggle auto-pin for unknown enemies list", "[on|off]"},
+    {"mallydedup",  cmd_mallydedup,  KOTO_LEVEL_TRUSTED, "[ru] Вкл/выкл антидубль пересылки союзов [en] Toggle duplicate blocker for allies forwarding", "[on|off]"},
     {"munk",        cmd_munk,        KOTO_LEVEL_TRUSTED, "[ru] Список неизвестных противников в текущей игре [en] List unknown enemies in the current game", NULL},
     {"munknown",    cmd_munk,        KOTO_LEVEL_TRUSTED, "[ru] Список неизвестных противников (алиас .munk) [en] List unknown enemies (alias for .munk)", NULL},
     {"mlike",     cmd_mlike,     KOTO_LEVEL_TRUSTED, "[ru] Combat/Oso/True/Koto: подтвердить линч [en] Combat/Oso/True/Koto: confirm lynch", "[oso|true|koto]"},
@@ -4181,6 +4344,28 @@ static void on_callback(koto_ctx* ctx, const koto_api* api) {
         save_settings(ctx, api, s);
         std::string lbl = (en ? "⏱ Wait: " : "⏱ Таймер: ") + std::to_string(s.unknown_delay_sec) + (en ? "s" : "с");
         api->cb_answer(ctx, lbl.c_str(), 0);
+        render_msettings(ctx, api, s);
+        api->c_edit(ctx, 0);
+        return;
+    }
+
+    if (data == "mcfg:autopin") {
+        Settings s = load_settings(ctx, api);
+        s.auto_pin_unknown = !s.auto_pin_unknown;
+        save_settings(ctx, api, s);
+        api->cb_answer(ctx, en ? (s.auto_pin_unknown ? "📌 Pin: ON ✅" : "📌 Pin: OFF ❌")
+                               : (s.auto_pin_unknown ? "📌 Закреп: ВКЛ ✅" : "📌 Закреп: ВЫКЛ ❌"), 0);
+        render_msettings(ctx, api, s);
+        api->c_edit(ctx, 0);
+        return;
+    }
+
+    if (data == "mcfg:dedup") {
+        Settings s = load_settings(ctx, api);
+        s.dedup_allies = !s.dedup_allies;
+        save_settings(ctx, api, s);
+        api->cb_answer(ctx, en ? (s.dedup_allies ? "🛡 Dedup: ON ✅" : "🛡 Dedup: OFF ❌")
+                               : (s.dedup_allies ? "🛡 Антидубль: ВКЛ ✅" : "🛡 Антидубль: ВЫКЛ ❌"), 0);
         render_msettings(ctx, api, s);
         api->c_edit(ctx, 0);
         return;
