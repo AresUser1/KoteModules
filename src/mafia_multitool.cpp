@@ -25,7 +25,7 @@
 #include <mutex>
 
 static const char* MODULE_NAME = "mafia_multitool";
-static const char* MODULE_VERSION = "1.8.1";
+static const char* MODULE_VERSION = "1.8.2";
 
 static const char* COMBAT_BOT = "CombatMafiaSOBot";
 static const char* TRUE_BOT   = "TrueMafiaBlackBot";
@@ -1495,18 +1495,20 @@ static void cmd_mreg(koto_ctx* ctx, const koto_api* api) {
     const char* args_ptr = api->cmd_args(ctx);
     std::string args = args_ptr ? trim(args_ptr) : "";
     if (args.empty()) {
-        api->c_reset(ctx);
-        api->c_fmt(ctx, en ? "❌ Specify a link or start parameter.\n\n" : "❌ Укажите ссылку или старт-параметр.\n\n", KOTO_ENT_BOLD);
-        api->c_text(ctx, en
-            ? "Examples:\n"
-              "  .mreg https://t.me/KoteMafiaBot?start=jointeam_-100123_orange\n"
-              "  .mreg https://t.me/CombatMafiaSOBot?start=vsrandom_-100123\n"
-              "  .mreg -1002404766570_1  (→ Baku)"
-            : "Примеры:\n"
-              "  .mreg https://t.me/KoteMafiaBot?start=jointeam_-100123_orange\n"
-              "  .mreg https://t.me/CombatMafiaSOBot?start=vsrandom_-100123\n"
-              "  .mreg -1002404766570_1  (→ Baku)");
-        api->c_edit(ctx, 0);
+        if (!is_twin) {
+            api->c_reset(ctx);
+            api->c_fmt(ctx, en ? "❌ Specify a link or start parameter.\n\n" : "❌ Укажите ссылку или старт-параметр.\n\n", KOTO_ENT_BOLD);
+            api->c_text(ctx, en
+                ? "Examples:\n"
+                  "  .mreg https://t.me/KoteMafiaBot?start=jointeam_-100123_orange\n"
+                  "  .mreg https://t.me/CombatMafiaSOBot?start=vsrandom_-100123\n"
+                  "  .mreg -1002404766570_1  (→ Baku)"
+                : "Примеры:\n"
+                  "  .mreg https://t.me/KoteMafiaBot?start=jointeam_-100123_orange\n"
+                  "  .mreg https://t.me/CombatMafiaSOBot?start=vsrandom_-100123\n"
+                  "  .mreg -1002404766570_1  (→ Baku)");
+            api->c_edit(ctx, 0);
+        }
         return;
     }
 
@@ -1548,33 +1550,39 @@ static void cmd_mreg(koto_ctx* ctx, const koto_api* api) {
 
     auto accounts = get_active_accounts(ctx, api, s);
     if (accounts.empty()) {
-        api->c_reset(ctx);
-        api->c_text(ctx, en ? "❌ No active accounts (twins) for registration." : "❌ Нет активных аккаунтов (твинов) для регистрации.");
-        api->c_edit(ctx, 0);
+        if (!is_twin) {
+            api->c_reset(ctx);
+            api->c_text(ctx, en ? "❌ No active accounts (twins) for registration." : "❌ Нет активных аккаунтов (твинов) для регистрации.");
+            api->c_edit(ctx, 0);
+        }
         return;
     }
 
-    if (api->db_set) {
-        api->db_set(ctx, "last_registered_bot", bot_username.c_str());
+    if (!is_twin) {
+        if (api->db_set) {
+            api->db_set(ctx, "last_registered_bot", bot_username.c_str());
+        }
+        api->c_reset(ctx);
+        api->c_text(ctx, (en
+            ? ("⏳ Registering " + std::to_string(accounts.size()) + " accounts in @" + bot_username + " (" + start_param + ")...")
+            : ("⏳ Регистрирую " + std::to_string(accounts.size()) + " аккаунтов в @" + bot_username + " (" + start_param + ")...")).c_str());
+        api->c_edit(ctx, 0);
     }
-    api->c_reset(ctx);
-    api->c_text(ctx, (en
-        ? ("⏳ Registering " + std::to_string(accounts.size()) + " accounts in @" + bot_username + " (" + start_param + ")...")
-        : ("⏳ Регистрирую " + std::to_string(accounts.size()) + " аккаунтов в @" + bot_username + " (" + start_param + ")...")).c_str());
-    api->c_edit(ctx, 0);
 
     long long bot_peer_id = safe_resolve_bot(ctx, api, bot_username);
     if (bot_peer_id <= 0) {
-        api->c_reset(ctx);
-        api->c_fmt(ctx, en ? "❌ Registration error:\n" : "❌ Ошибка регистрации:\n", KOTO_ENT_BOLD);
-        api->c_text(ctx, (en
-            ? ("Failed to resolve bot ID for @" + bot_username + " (ID = 0).\n"
-               "⚠️ Sending cancelled to avoid spamming /start in the tournament chat!\n"
-               "💡 Send any message to @" + bot_username + " in PM and retry .mreg.")
-            : ("Не удалось определить ID бота @" + bot_username + " (ID = 0).\n"
-               "⚠️ Отправка отменена, чтобы не спамить /start в турнирный чат!\n"
-               "💡 Напишите боту @" + bot_username + " любое сообщение в ЛС и повторите .mreg.")).c_str());
-        api->c_edit(ctx, 0);
+        if (!is_twin) {
+            api->c_reset(ctx);
+            api->c_fmt(ctx, en ? "❌ Registration error:\n" : "❌ Ошибка регистрации:\n", KOTO_ENT_BOLD);
+            api->c_text(ctx, (en
+                ? ("Failed to resolve bot ID for @" + bot_username + " (ID = 0).\n"
+                   "⚠️ Sending cancelled to avoid spamming /start in the tournament chat!\n"
+                   "💡 Send any message to @" + bot_username + " in PM and retry .mreg.")
+                : ("Не удалось определить ID бота @" + bot_username + " (ID = 0).\n"
+                   "⚠️ Отправка отменена, чтобы не спамить /start в турнирный чат!\n"
+                   "💡 Напишите боту @" + bot_username + " любое сообщение в ЛС и повторите .mreg.")).c_str());
+            api->c_edit(ctx, 0);
+        }
         return;
     }
 
@@ -1850,9 +1858,11 @@ static void baku_confirm(koto_ctx* ctx, const koto_api* api, const Settings& s, 
     }
 
     if (target_msg_id == 0) {
-        api->c_reset(ctx);
-        api->c_text(ctx, ("⏳ Baku " + (action == "like" ? std::string("👍") : std::string("👎")) + "...").c_str());
-        api->c_edit(ctx, 0);
+        if (!is_twin) {
+            api->c_reset(ctx);
+            api->c_text(ctx, ("⏳ Baku " + (action == "like" ? std::string("👍") : std::string("👎")) + "...").c_str());
+            api->c_edit(ctx, 0);
+        }
 
         char hbuf[65536];
         int hlen = api->get_history_json ? api->get_history_json(ctx, arena_id, 0, 15, 0, hbuf, sizeof(hbuf)) : 0;
@@ -3152,9 +3162,11 @@ static void combat_or_bot_confirm(koto_ctx* ctx, const koto_api* api, const Sett
     }
 
     if (target_msg_id == 0) {
-        api->c_reset(ctx);
-        api->c_text(ctx, ((en ? "⏳ Clicking " : "⏳ Нажимаю ") + (is_like ? std::string("👍") : std::string("👎")) + "...").c_str());
-        api->c_edit(ctx, 0);
+        if (!is_running_on_twin(ctx, api)) {
+            api->c_reset(ctx);
+            api->c_text(ctx, ((en ? "⏳ Clicking " : "⏳ Нажимаю ") + (is_like ? std::string("👍") : std::string("👎")) + "...").c_str());
+            api->c_edit(ctx, 0);
+        }
 
         // Сканируем последние сообщения арены (основа -> fallback через твинов, если основы нет в чате)
         char hbuf[65536];
